@@ -26,3 +26,11 @@ Dokumentasi pembaruan antarmuka sistem `req_rsab` ke bahasa desain modern **Liqu
   - `GlassAppBar`: Header adaptif tembus pandang dengan specular 1px border.
   - `GlassScaffold`: Scaffold terintegrasi dengan `extendBody: true` dan latar belakang aurora mesh.
   - Redesign `HomePage` dengan struktur shell Liquid Glass tanpa mengubah callback dan alur navigasi.
+- **Fase 3 — Komponen Bersama**: Pembuatan pustaka widget kontrol dan presentasi:
+  - `GlassCard`: Kartu frosted glass adaptif dengan interaksi tap haptic.
+  - `GlassButton`: Tombol interaktif dengan spring scale feedback, touch target minimal 48dp, dan indikator loading terintegrasi.
+  - `GlassTextFormField`: Input teks transparan dengan focused border blue glow dan specular border 1px.
+  - `GlassChip`: Chip filter & seleksi dengan transisi spring.
+  - `showGlassBottomSheet`: Modal bottom sheet dengan rounded top radius 32 dan pill drag handle.
+  - `showGlassDialog`: Popup dialog dengan frosted glass surface dan spring scale.
+  - `showGlassSnackBar`: Floating pill notification bar.

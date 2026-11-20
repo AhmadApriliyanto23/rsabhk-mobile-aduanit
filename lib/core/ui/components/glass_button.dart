@@ -1,0 +1,177 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../tokens/liquid_glass_tokens.dart';
+
+enum GlassButtonVariant {
+  primary,
+  secondary,
+  glass,
+  destructive,
+  ghost,
+}
+
+/// Tombol Liquid Glass dengan efek spring feedback saat ditekan,
+/// target tap minimal 48dp (WCAG AA), dan indikator loading terintegrasi.
+class GlassButton extends StatefulWidget {
+  const GlassButton({
+    super.key,
+    required this.onPressed,
+    required this.label,
+    this.icon,
+    this.variant = GlassButtonVariant.primary,
+    this.isLoading = false,
+    this.width,
+    this.height = 48.0, // Minimal 48dp untuk aksesibilitas WCAG
+    this.borderRadius,
+  });
+
+  final VoidCallback? onPressed;
+  final String label;
+  final IconData? icon;
+  final GlassButtonVariant variant;
+  final bool isLoading;
+  final double? width;
+  final double height;
+  final BorderRadius? borderRadius;
+
+  @override
+  State<GlassButton> createState() => _GlassButtonState();
+}
+
+class _GlassButtonState extends State<GlassButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final effectiveRadius = widget.borderRadius ?? LiquidGlassTokens.borderRadiusMd;
+
+    // Menentukan warna tombol berdasarkan varian
+    final (Color bg, Color fg, Border? border) = switch (widget.variant) {
+      GlassButtonVariant.primary => (
+          isDark
+              ? LiquidGlassTokens.primaryBlueDark
+              : LiquidGlassTokens.primaryBlue,
+          Colors.white,
+          Border.all(
+            color: Colors.white.withValues(alpha: isDark ? 0.25 : 0.4),
+            width: 1,
+          ),
+        ),
+      GlassButtonVariant.secondary => (
+          isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+          Border.all(
+            color: (isDark ? Colors.white : Colors.black)
+                .withValues(alpha: 0.08),
+            width: 1,
+          ),
+        ),
+      GlassButtonVariant.glass => (
+          isDark
+              ? LiquidGlassTokens.glassFillDark
+              : LiquidGlassTokens.glassFillLight,
+          isDark
+              ? LiquidGlassTokens.primaryBlueDark
+              : LiquidGlassTokens.primaryBlue,
+          Border.all(
+            color: (isDark ? Colors.white : Colors.black)
+                .withValues(alpha: isDark ? 0.2 : 0.15),
+            width: 1,
+          ),
+        ),
+      GlassButtonVariant.destructive => (
+          LiquidGlassTokens.accentRed,
+          Colors.white,
+          Border.all(
+            color: Colors.white.withValues(alpha: 0.3),
+            width: 1,
+          ),
+        ),
+      GlassButtonVariant.ghost => (
+          Colors.transparent,
+          isDark
+              ? LiquidGlassTokens.primaryBlueDark
+              : LiquidGlassTokens.primaryBlue,
+          null,
+        ),
+    };
+
+    final content = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.isLoading) ...[
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.2,
+              valueColor: AlwaysStoppedAnimation<Color>(fg),
+            ),
+          ),
+          const SizedBox(width: 10),
+        ] else if (widget.icon != null) ...[
+          Icon(widget.icon, size: 18, color: fg),
+          const SizedBox(width: 8),
+        ],
+        Text(
+          widget.label,
+          style: TextStyle(
+            color: fg,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
+        ),
+      ],
+    );
+
+    return AnimatedScale(
+      duration: reduceMotion ? Duration.zero : LiquidGlassTokens.durationFast,
+      curve: LiquidGlassTokens.springCurve,
+      scale: _isPressed ? 0.97 : 1.0,
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: effectiveRadius,
+          border: border,
+          boxShadow: widget.variant == GlassButtonVariant.primary
+              ? [
+                  BoxShadow(
+                    color: LiquidGlassTokens.primaryBlue
+                        .withValues(alpha: isDark ? 0.35 : 0.25),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: effectiveRadius,
+            onTapDown: (_) => setState(() => _isPressed = true),
+            onTapUp: (_) => setState(() => _isPressed = false),
+            onTapCancel: () => setState(() => _isPressed = false),
+            onTap: widget.isLoading || widget.onPressed == null
+                ? null
+                : () {
+                    HapticFeedback.lightImpact();
+                    widget.onPressed!();
+                  },
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: content,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

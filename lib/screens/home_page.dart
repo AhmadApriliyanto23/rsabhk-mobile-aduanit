@@ -1,122 +1,306 @@
-
 import 'package:flutter/material.dart';
-import '../req_permintaan/form.dart';
+import '../core/ui/glass/liquid_glass_surface.dart';
+import '../core/ui/shell/glass_app_bar.dart';
+import '../core/ui/shell/glass_floating_nav_bar.dart';
+import '../core/ui/shell/glass_scaffold.dart';
+import '../core/ui/tokens/liquid_glass_tokens.dart';
 import '../cek_status/form.dart';
-import '../req_komplain/form.dart';
 import '../dashboard_req/index.dart';
+import '../req_komplain/form.dart';
+import '../req_permintaan/form.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
   @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  int _currentNavIndex = 0;
+
+  void _navigateTo(Widget page, int navIndex) {
+    setState(() => _currentNavIndex = navIndex);
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => page),
+    ).then((_) {
+      if (mounted) {
+        setState(() => _currentNavIndex = 0);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dashboard'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final navItems = const [
+      GlassNavItem(
+        icon: Icons.dashboard_outlined,
+        selectedIcon: Icons.dashboard_rounded,
+        label: 'Beranda',
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            buildCard(
-              icon: Icons.add_box_rounded,
-              title: 'Request Permintaan Baru',
-              subtitle: 'Buat dan ajukan permintaan layanan IT baru',
-              color: Colors.blue,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const RequestFormPage(),
-                  ),
-                );
-              },
-            ),
+      GlassNavItem(
+        icon: Icons.add_box_outlined,
+        selectedIcon: Icons.add_box_rounded,
+        label: 'Permintaan',
+      ),
+      GlassNavItem(
+        icon: Icons.pending_actions_outlined,
+        selectedIcon: Icons.pending_actions_rounded,
+        label: 'Status',
+      ),
+      GlassNavItem(
+        icon: Icons.build_circle_outlined,
+        selectedIcon: Icons.build_circle_rounded,
+        label: 'Komplain',
+      ),
+    ];
 
-            buildCard(
-              icon: Icons.pending_actions_rounded,
-              title: 'Cek Status Permintaan',
-              subtitle: 'Pantau status dan progres permintaan IT',
-              color: Colors.green,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const CekStatusPage(),
-                  ),
-                );
-              },
+    return GlassScaffold(
+      extendBodyBehindAppBar: true,
+      extendBody: true,
+      appBar: GlassAppBar(
+        title: const Text('Dashboard'),
+        actions: [
+          IconButton(
+            icon: Icon(
+              Icons.notifications_none_rounded,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
             ),
+            tooltip: 'Notifikasi',
+            onPressed: () {},
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      bottomNavigationBar: GlassFloatingNavBar(
+        items: navItems,
+        currentIndex: _currentNavIndex,
+        onTap: (index) {
+          switch (index) {
+            case 0:
+              // Tetap di halaman home
+              setState(() => _currentNavIndex = 0);
+              break;
+            case 1:
+              _navigateTo(const RequestFormPage(), index);
+              break;
+            case 2:
+              _navigateTo(const CekStatusPage(), index);
+              break;
+            case 3:
+              _navigateTo(const KomplainFormPage(), index);
+              break;
+          }
+        },
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            LiquidGlassTokens.space16,
+            LiquidGlassTokens.space16,
+            LiquidGlassTokens.space16,
+            // Berikan padding bawah ekstra agar konten tidak tertutup floating nav bar
+            100 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Welcome Glass Banner
+              LiquidGlassSurface(
+                quality: GlassQuality.standard,
+                padding: const EdgeInsets.all(LiquidGlassTokens.space20),
+                elevation: 2.0,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [
+                            LiquidGlassTokens.primaryBlue,
+                            LiquidGlassTokens.auroraCyan,
+                          ],
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.medical_services_rounded,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Portal Layanan IT',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'RSAB Harapan Kita',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
-            buildCard(
-              icon: Icons.build_circle_rounded,
-              title: 'Permintaan Komplain Hardware',
-              subtitle: 'Laporkan kendala atau kerusakan perangkat hardware',
-              color: Colors.orange,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const KomplainFormPage(),
-                  ),
-                );
-              },
-            ),
+              const SizedBox(height: LiquidGlassTokens.space24),
 
-            buildCard(
-              icon: Icons.dashboard_rounded,
-              title: 'Dashboard Permintaan',
-              subtitle: 'Lihat ringkasan dan statistik seluruh permintaan IT',
-              color: Colors.purple,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const DashboardReqPage(),
-                  ),
-                );
-              },
-            ),
-          ],
+              Text(
+                'Menu Utama',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                  letterSpacing: -0.2,
+                ),
+              ),
+
+              const SizedBox(height: LiquidGlassTokens.space12),
+
+              // 4 Action Cards
+              buildGlassCard(
+                icon: Icons.add_box_rounded,
+                title: 'Request Permintaan Baru',
+                subtitle: 'Buat dan ajukan permintaan layanan IT baru',
+                color: LiquidGlassTokens.primaryBlue,
+                onTap: () {
+                  _navigateTo(const RequestFormPage(), 1);
+                },
+              ),
+
+              buildGlassCard(
+                icon: Icons.pending_actions_rounded,
+                title: 'Cek Status Permintaan',
+                subtitle: 'Pantau status dan progres permintaan IT',
+                color: LiquidGlassTokens.accentGreen,
+                onTap: () {
+                  _navigateTo(const CekStatusPage(), 2);
+                },
+              ),
+
+              buildGlassCard(
+                icon: Icons.build_circle_rounded,
+                title: 'Permintaan Komplain Hardware',
+                subtitle: 'Laporkan kendala atau kerusakan perangkat hardware',
+                color: LiquidGlassTokens.accentOrange,
+                onTap: () {
+                  _navigateTo(const KomplainFormPage(), 3);
+                },
+              ),
+
+              buildGlassCard(
+                icon: Icons.dashboard_rounded,
+                title: 'Dashboard Permintaan',
+                subtitle: 'Lihat ringkasan dan statistik seluruh permintaan IT',
+                color: LiquidGlassTokens.accentPurple,
+                onTap: () {
+                  _navigateTo(const DashboardReqPage(), 0);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget buildCard({
+  Widget buildGlassCard({
     required IconData icon,
     required String title,
     required String subtitle,
     required Color color,
     required VoidCallback onTap,
   }) {
-    return Card(
-      elevation: 3,
-      margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: ListTile(
-          contentPadding: const EdgeInsets.all(16),
-          leading: CircleAvatar(
-            backgroundColor: color.withOpacity(0.15),
-            child: Icon(icon, color: color),
-          ),
-          title: Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: LiquidGlassTokens.space16),
+      child: LiquidGlassSurface(
+        quality: GlassQuality.standard,
+        elevation: 1.5,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: LiquidGlassTokens.borderRadiusLg,
+            child: Padding(
+              padding: const EdgeInsets.all(LiquidGlassTokens.space16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color.withValues(alpha: isDark ? 0.25 : 0.12),
+                    ),
+                    child: Icon(icon, color: color, size: 24),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A),
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 14,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8),
+                  ),
+                ],
+              ),
             ),
-          ),
-          subtitle: Text(subtitle),
-          trailing: const Icon(
-            Icons.arrow_forward_ios,
-            size: 16,
           ),
         ),
       ),

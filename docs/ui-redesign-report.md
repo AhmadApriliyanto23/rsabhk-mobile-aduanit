@@ -21,3 +21,8 @@ Dokumentasi pembaruan antarmuka sistem `req_rsab` ke bahasa desain modern **Liqu
 
 - **Fase 0 — Audit (Read-Only)**: Pemetaan seluruh 6 layar, identifikasi test identifiers, dan analisis dependensi.
 - **Fase 1 — Fondasi**: Pembangunan design tokens, adapter LiquidGlassSurface, aurora background, ThemeData Light/Dark, dan pencatatan dependensi.
+- **Fase 2 — App Shell**: Pembuatan komponen shell:
+  - `GlassFloatingNavBar`: Bottom dock pill bar mengambang dengan spring indicator morphing dan haptic feedback.
+  - `GlassAppBar`: Header adaptif tembus pandang dengan specular 1px border.
+  - `GlassScaffold`: Scaffold terintegrasi dengan `extendBody: true` dan latar belakang aurora mesh.
+  - Redesign `HomePage` dengan struktur shell Liquid Glass tanpa mengubah callback dan alur navigasi.

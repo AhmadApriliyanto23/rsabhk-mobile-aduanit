@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../glass/liquid_glass_surface.dart';
+import 'package:flutter/services.dart';
+import '../glass/glass_surface.dart';
 import '../motion/liquid_motion.dart';
+import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
 /// Item data model untuk [GlassFloatingNavBar]
@@ -18,8 +20,9 @@ class GlassNavItem {
   final String? badge;
 }
 
-/// Floating Pill Bottom Navigation Bar dengan refraksi Liquid Glass dan
-/// indikator tab morphing berbasis spring animation (iOS 26 Style).
+/// Floating Pill Bottom Navigation Bar (Dashboard v2 Liquid Glass).
+/// Memakai [GlassSurface] varian `bar` (blur 30, saturasi 2.0) dan kapsul aktif putih
+/// dengan animasi spring halus + haptic feedback.
 class GlassFloatingNavBar extends StatelessWidget {
   const GlassFloatingNavBar({
     super.key,
@@ -39,8 +42,8 @@ class GlassFloatingNavBar extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomSafe = MediaQuery.paddingOf(context).bottom;
 
-    // Animasi muncul / sembunyi saat scroll
     return AnimatedSlide(
       duration: LiquidMotion.duration(context, LiquidGlassTokens.durationSpring),
       curve: LiquidGlassTokens.springCurve,
@@ -48,121 +51,102 @@ class GlassFloatingNavBar extends StatelessWidget {
       child: AnimatedOpacity(
         duration: LiquidMotion.duration(context, LiquidGlassTokens.durationFast),
         opacity: visible ? 1.0 : 0.0,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: LiquidGlassTokens.space20,
-              vertical: LiquidGlassTokens.space12,
-            ),
-            child: LiquidGlassSurface(
-              quality: GlassQuality.premium,
-              borderRadius: LiquidGlassTokens.borderRadiusPill,
-              elevation: 4.0,
-              padding: const EdgeInsets.all(LiquidGlassTokens.space4),
-              child: SizedBox(
-                height: 60,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final itemWidth = constraints.maxWidth / items.length;
-                    final activeIndex = currentIndex.clamp(0, items.length - 1);
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, 26 + bottomSafe),
+          child: GlassSurface(
+            variant: GlassSurfaceVariant.bar,
+            tier: GlassSurfaceTier.premium,
+            height: 72,
+            borderRadius: BorderRadius.circular(36),
+            padding: const EdgeInsets.all(8),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final itemWidth = constraints.maxWidth / items.length;
+                final activeIndex = currentIndex.clamp(0, items.length - 1);
 
-                    return Stack(
-                      alignment: Alignment.centerLeft,
-                      children: [
-                        // Spring Morphing Active Pill Indicator
-                        AnimatedPositioned(
-                          duration: LiquidMotion.duration(
-                            context,
-                            LiquidGlassTokens.durationSpring,
+                return Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    // Kapsul tab aktif dengan animasi spring (200-300 ms)
+                    AnimatedPositioned(
+                      duration: LiquidMotion.duration(
+                        context,
+                        const Duration(milliseconds: 240),
+                      ),
+                      curve: LiquidGlassTokens.springBounceCurve,
+                      left: itemWidth * activeIndex,
+                      width: itemWidth,
+                      top: 0,
+                      bottom: 0,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(28),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: isDark
+                                ? [
+                                    Colors.white.withValues(alpha: 0.20),
+                                    Colors.white.withValues(alpha: 0.10),
+                                  ]
+                                : [
+                                    Colors.white.withValues(alpha: 0.96),
+                                    Colors.white.withValues(alpha: 0.62),
+                                  ],
                           ),
-                          curve: LiquidGlassTokens.springBounceCurve,
-                          left: itemWidth * activeIndex,
-                          width: itemWidth,
-                          top: 2,
-                          bottom: 2,
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: BoxDecoration(
-                              borderRadius: LiquidGlassTokens.borderRadiusPill,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: isDark
-                                    ? [
-                                        LiquidGlassTokens.primaryBlueDark
-                                            .withValues(alpha: 0.35),
-                                        LiquidGlassTokens.auroraIndigo
-                                            .withValues(alpha: 0.25),
-                                      ]
-                                    : [
-                                        LiquidGlassTokens.primaryBlue
-                                            .withValues(alpha: 0.18),
-                                        LiquidGlassTokens.auroraCyan
-                                            .withValues(alpha: 0.12),
-                                      ],
-                              ),
-                              border: Border.all(
-                                color: (isDark
-                                        ? LiquidGlassTokens.primaryBlueDark
-                                        : LiquidGlassTokens.primaryBlue)
-                                    .withValues(alpha: 0.4),
-                                width: 1.0,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: LiquidGlassTokens.primaryBlue
-                                      .withValues(alpha: isDark ? 0.3 : 0.15),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.30)
+                                : Colors.white,
+                            width: 1.0,
                           ),
+                          boxShadow: const [DashboardV2Tokens.navActiveShadow],
                         ),
+                      ),
+                    ),
 
-                        // Navigation Items Row
-                        Row(
-                          children: List.generate(items.length, (index) {
-                            final item = items[index];
-                            final isSelected = index == activeIndex;
+                    // Baris 4 tab selebar sama
+                    Row(
+                      children: List.generate(items.length, (index) {
+                        final item = items[index];
+                        final isSelected = index == activeIndex;
+                        final activeColor =
+                            DashboardV2Tokens.primaryIcon(context);
+                        final inactiveColor =
+                            DashboardV2Tokens.subtitleText(context);
+                        final semanticLabel = item.badge != null
+                            ? '${item.label}, ${item.badge} notifikasi'
+                            : item.label;
 
-                            final activeColor =
-                                LiquidGlassTokens.primaryAccent(context);
-                            final inactiveColor =
-                                LiquidGlassTokens.textSecondary(context);
-                            final semanticLabel = item.badge != null
-                                ? '${item.label}, ${item.badge} notifikasi'
-                                : item.label;
-
-                            return Expanded(
-                              child: Semantics(
-                                button: true,
-                                selected: isSelected,
-                                label: semanticLabel,
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius:
-                                        LiquidGlassTokens.borderRadiusPill,
-                                    onTap: () {
-                                      if (!isSelected) {
-                                        LiquidHaptics.selection();
-                                        onTap(index);
-                                      }
-                                    },
-                                    child: Center(
+                        return Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: isSelected,
+                            label: semanticLabel,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(28),
+                                onTap: () {
+                                  if (!isSelected) {
+                                    HapticFeedback.selectionClick();
+                                    onTap(index);
+                                  }
+                                },
+                                child: SizedBox.expand(
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
                                       child: Column(
                                         mainAxisAlignment:
                                             MainAxisAlignment.center,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          // Icon dengan spring scale & badge bila ada
                                           Stack(
                                             clipBehavior: Clip.none,
                                             children: [
                                               AnimatedScale(
-                                                scale: isSelected ? 1.08 : 1.0,
+                                                scale: isSelected ? 1.06 : 1.0,
                                                 duration: LiquidMotion.duration(
                                                   context,
                                                   LiquidGlassTokens.durationFast,
@@ -174,7 +158,7 @@ class GlassFloatingNavBar extends StatelessWidget {
                                                       ? (item.selectedIcon ??
                                                           item.icon)
                                                       : item.icon,
-                                                  size: 22,
+                                                  size: 21,
                                                   color: isSelected
                                                       ? activeColor
                                                       : inactiveColor,
@@ -216,7 +200,7 @@ class GlassFloatingNavBar extends StatelessWidget {
                                                 ),
                                             ],
                                           ),
-                                          const SizedBox(height: 3),
+                                          const SizedBox(height: 2),
                                           Text(
                                             item.label,
                                             maxLines: 1,
@@ -228,11 +212,11 @@ class GlassFloatingNavBar extends StatelessWidget {
                                               fontSize: 11,
                                               fontWeight: isSelected
                                                   ? FontWeight.w700
-                                                  : FontWeight.w500,
+                                                  : FontWeight.w600,
                                               color: isSelected
                                                   ? activeColor
                                                   : inactiveColor,
-                                              letterSpacing: -0.2,
+                                              letterSpacing: -0.1,
                                             ),
                                           ),
                                         ],
@@ -241,14 +225,14 @@ class GlassFloatingNavBar extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                            );
-                          }),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

@@ -1,4 +1,7 @@
+export '../background/aurora_background.dart';
+export '../glass/glass_surface.dart';
 export '../motion/liquid_motion.dart';
+export '../tokens/dashboard_v2_tokens.dart';
 export 'glass_button.dart';
 export 'glass_card.dart';
 export 'glass_chip.dart';

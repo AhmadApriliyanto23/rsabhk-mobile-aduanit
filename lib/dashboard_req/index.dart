@@ -552,33 +552,80 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
         title: Text('Daftar Komplain IT'),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header Logo & Judul
-              buildHeaderLogo(),
-
-              if (_optionsError != null || _ticketError != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  [_optionsError, _ticketError].whereType<String>().join('\n'),
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+        child: RefreshIndicator.adaptive(
+          onRefresh: () => applyFilter(),
+          color: LiquidGlassTokens.primaryBlue,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header Logo & Judul
+                LiquidStaggeredEntrance(
+                  index: 0,
+                  child: buildHeaderLogo(),
                 ),
+
+                if (_optionsError != null || _ticketError != null) ...[
+                  const SizedBox(height: 12),
+                  GlassCard(
+                    quality: GlassQuality.fallback,
+                    borderColor: LiquidGlassTokens.accentRed.withValues(alpha: 0.35),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          color: LiquidGlassTokens.accentRed,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            [_optionsError, _ticketError]
+                                .whereType<String>()
+                                .join('\n'),
+                            style: const TextStyle(
+                              color: LiquidGlassTokens.accentRed,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          tooltip: 'Muat ulang',
+                          onPressed: () {
+                            LiquidHaptics.tap();
+                            _loadRemoteData();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 16),
+
+                // Filter Card
+                LiquidStaggeredEntrance(
+                  index: 1,
+                  child: buildFilterCard(),
+                ),
+
+                const SizedBox(height: 16),
+
+                // Tabel Data Komplain
+                LiquidStaggeredEntrance(
+                  index: 2,
+                  child: buildTableCard(),
+                ),
+                const SizedBox(height: 24),
               ],
-
-              const SizedBox(height: 16),
-
-              // Filter Card
-              buildFilterCard(),
-
-              const SizedBox(height: 16),
-
-              // Tabel Data Komplain
-              buildTableCard(),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
         ),
       ),
@@ -671,7 +718,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   children: [
                     buildFieldLabel('Tanggal Awal'),
                     InkWell(
-                      onTap: () => pickDate(isStart: true),
+                      onTap: () {
+                        LiquidHaptics.selection();
+                        pickDate(isStart: true);
+                      },
                       borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
                       child: Container(
                         height: 44,
@@ -720,7 +770,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   children: [
                     buildFieldLabel('Tanggal Akhir'),
                     InkWell(
-                      onTap: () => pickDate(isStart: false),
+                      onTap: () {
+                        LiquidHaptics.selection();
+                        pickDate(isStart: false);
+                      },
                       borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
                       child: Container(
                         height: 44,
@@ -799,6 +852,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         );
                       }).toList(),
                       onChanged: (val) {
+                        LiquidHaptics.selection();
                         setState(() {
                           selectedStatus = val;
                         });
@@ -839,6 +893,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         );
                       }).toList(),
                       onChanged: (val) {
+                        LiquidHaptics.selection();
                         setState(() {
                           selectedRuangan = val;
                         });
@@ -857,7 +912,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
           Row(
             children: [
               ElevatedButton.icon(
-                onPressed: applyFilter,
+                onPressed: () {
+                  LiquidHaptics.tap();
+                  applyFilter();
+                },
                 icon: const Icon(Icons.search, size: 16),
                 label: const Text(
                   'Cari',
@@ -878,7 +936,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
               ),
               const SizedBox(width: 8),
               OutlinedButton(
-                onPressed: resetFilter,
+                onPressed: () {
+                  LiquidHaptics.tap();
+                  resetFilter();
+                },
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -893,6 +954,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
               const Spacer(),
               ElevatedButton.icon(
                 onPressed: () {
+                  LiquidHaptics.tap();
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -976,208 +1038,228 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
             color: Theme.of(context).dividerColor.withValues(alpha: 0.08),
           ),
 
-          if (_isLoadingTickets)
-            Skeletonizer(
-              enabled: true,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  horizontalMargin: 16,
-                  columnSpacing: 18,
-                  columns: const [
-                    DataColumn(label: Text('Nomor Tiket')),
-                    DataColumn(label: Text('Nama Pengusul')),
-                    DataColumn(label: Text('Ruangan')),
-                    DataColumn(label: Text('Kategori Komplain')),
-                    DataColumn(label: Text('Kerusakan')),
-                    DataColumn(label: Text('Teknisi')),
-                    DataColumn(label: Text('Status')),
-                    DataColumn(label: Text('Tanggal Dibuat')),
-                    DataColumn(label: Text('Keterangan')),
-                    DataColumn(label: Text('#')),
-                  ],
-                  rows: List.generate(4, (index) {
-                    return const DataRow(
-                      cells: [
-                        DataCell(Text('TKT-2026-0001')),
-                        DataCell(Text('Dr. John Doe')),
-                        DataCell(Text('Ruang Teratai')),
-                        DataCell(Text('Hardware')),
-                        DataCell(Text('Printer tidak merespon')),
-                        DataCell(Text('Teknisi IT')),
-                        DataCell(Text('Proses')),
-                        DataCell(Text('11/20/2026')),
-                        DataCell(Text('Keterangan singkat')),
-                        DataCell(Icon(Icons.remove_red_eye_outlined, size: 18)),
-                      ],
-                    );
-                  }),
-                ),
-              ),
-            )
-          else if (displayedTiketList.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-              child: Center(
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.08),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.inbox_rounded,
-                        size: 36,
-                        color: LiquidGlassTokens.primaryBlue,
+          LiquidContentTransition(
+            child: _isLoadingTickets
+                ? Skeletonizer(
+                    key: const ValueKey('dashboard-skeleton'),
+                    enabled: true,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: DataTable(
+                        horizontalMargin: 16,
+                        columnSpacing: 18,
+                        columns: const [
+                          DataColumn(label: Text('Nomor Tiket')),
+                          DataColumn(label: Text('Nama Pengusul')),
+                          DataColumn(label: Text('Ruangan')),
+                          DataColumn(label: Text('Kategori Komplain')),
+                          DataColumn(label: Text('Kerusakan')),
+                          DataColumn(label: Text('Teknisi')),
+                          DataColumn(label: Text('Status')),
+                          DataColumn(label: Text('Tanggal Dibuat')),
+                          DataColumn(label: Text('Keterangan')),
+                          DataColumn(label: Text('#')),
+                        ],
+                        rows: List.generate(4, (index) {
+                          return const DataRow(
+                            cells: [
+                              DataCell(Text('TKT-2026-0001')),
+                              DataCell(Text('Dr. John Doe')),
+                              DataCell(Text('Ruang Teratai')),
+                              DataCell(Text('Hardware')),
+                              DataCell(Text('Printer tidak merespon')),
+                              DataCell(Text('Teknisi IT')),
+                              DataCell(Text('Proses')),
+                              DataCell(Text('11/20/2026')),
+                              DataCell(Text('Keterangan singkat')),
+                              DataCell(
+                                  Icon(Icons.remove_red_eye_outlined, size: 18)),
+                            ],
+                          );
+                        }),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Tidak ada data komplain yang sesuai',
-                      style: TextStyle(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.6),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                headingRowColor: WidgetStateProperty.all(
-                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.3),
-                ),
-                headingTextStyle: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-                dataTextStyle: const TextStyle(
-                  fontSize: 12,
-                ),
-                horizontalMargin: 16,
-                columnSpacing: 18,
-                sortColumnIndex: 0,
-                sortAscending: isSortedAscending,
-                columns: [
-                  DataColumn(
-                    label: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Nomor Tiket'),
-                        SizedBox(width: 4),
-                        Icon(
-                          Icons.arrow_upward,
-                          size: 12,
-                          color: LiquidGlassTokens.primaryBlue,
+                  )
+                : displayedTiketList.isEmpty
+                    ? Padding(
+                        key: const ValueKey('dashboard-empty'),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 40),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: LiquidGlassTokens.primaryBlue
+                                      .withValues(alpha: 0.08),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.inbox_rounded,
+                                  size: 36,
+                                  color: LiquidGlassTokens.primaryBlue,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Tidak ada data komplain yang sesuai',
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface
+                                      .withValues(alpha: 0.6),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
-                    onSort: (columnIndex, ascending) {
-                      setState(() {
-                        isSortedAscending = !isSortedAscending;
-                        displayedTiketList.sort((a, b) {
-                          return isSortedAscending
-                              ? (a['noTiket'] as String).compareTo(
-                                  b['noTiket'] as String,
-                                )
-                              : (b['noTiket'] as String).compareTo(
-                                  a['noTiket'] as String,
-                                );
-                        });
-                      });
-                    },
-                  ),
-                  const DataColumn(label: Text('Nama Pengusul')),
-                  const DataColumn(label: Text('Ruangan')),
-                  const DataColumn(label: Text('Kategori Komplain')),
-                  const DataColumn(label: Text('Kerusakan')),
-                  const DataColumn(label: Text('Teknisi')),
-                  const DataColumn(label: Text('Status')),
-                  const DataColumn(label: Text('Tanggal Dibuat')),
-                  const DataColumn(label: Text('Keterangan')),
-                  const DataColumn(label: Text('#')),
-                ],
-                rows: displayedTiketList.map((item) {
-                  return DataRow(
-                    cells: [
-                      DataCell(
-                        Text(
-                          item['noTiket'],
-                          style: const TextStyle(
+                      )
+                    : SingleChildScrollView(
+                        key: const ValueKey('dashboard-table'),
+                        scrollDirection: Axis.horizontal,
+                        child: DataTable(
+                          headingRowColor: WidgetStateProperty.all(
+                            Theme.of(context)
+                                .colorScheme
+                                .surface
+                                .withValues(alpha: 0.3),
+                          ),
+                          headingTextStyle: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: LiquidGlassTokens.primaryBlue,
+                            fontSize: 12,
                           ),
-                        ),
-                        onTap: () => showDetailDialog(item),
-                      ),
-                      DataCell(Text(item['namaPengusul'])),
-                      DataCell(Text(item['ruangan'])),
-                      DataCell(Text(item['kategori'])),
-                      DataCell(
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 160),
-                          child: Text(
-                            item['kerusakan'],
-                            overflow: TextOverflow.ellipsis,
+                          dataTextStyle: const TextStyle(
+                            fontSize: 12,
                           ),
-                        ),
-                      ),
-                      DataCell(Text(item['teknisi'])),
-                      DataCell(
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: getStatusBgColor(item['status']),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            item['status'],
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: getStatusTextColor(item['status']),
+                          horizontalMargin: 16,
+                          columnSpacing: 18,
+                          sortColumnIndex: 0,
+                          sortAscending: isSortedAscending,
+                          columns: [
+                            DataColumn(
+                              label: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('Nomor Tiket'),
+                                  SizedBox(width: 4),
+                                  Icon(
+                                    Icons.arrow_upward,
+                                    size: 12,
+                                    color: LiquidGlassTokens.primaryBlue,
+                                  ),
+                                ],
+                              ),
+                              onSort: (columnIndex, ascending) {
+                                LiquidHaptics.selection();
+                                setState(() {
+                                  isSortedAscending = !isSortedAscending;
+                                  displayedTiketList.sort((a, b) {
+                                    return isSortedAscending
+                                        ? (a['noTiket'] as String).compareTo(
+                                            b['noTiket'] as String,
+                                          )
+                                        : (b['noTiket'] as String).compareTo(
+                                            a['noTiket'] as String,
+                                          );
+                                  });
+                                });
+                              },
                             ),
-                          ),
+                            const DataColumn(label: Text('Nama Pengusul')),
+                            const DataColumn(label: Text('Ruangan')),
+                            const DataColumn(label: Text('Kategori Komplain')),
+                            const DataColumn(label: Text('Kerusakan')),
+                            const DataColumn(label: Text('Teknisi')),
+                            const DataColumn(label: Text('Status')),
+                            const DataColumn(label: Text('Tanggal Dibuat')),
+                            const DataColumn(label: Text('Keterangan')),
+                            const DataColumn(label: Text('#')),
+                          ],
+                          rows: displayedTiketList.map((item) {
+                            return DataRow(
+                              cells: [
+                                DataCell(
+                                  Text(
+                                    item['noTiket'],
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: LiquidGlassTokens.primaryBlue,
+                                    ),
+                                  ),
+                                  onTap: () {
+                                    LiquidHaptics.tap();
+                                    showDetailDialog(item);
+                                  },
+                                ),
+                                DataCell(Text(item['namaPengusul'])),
+                                DataCell(Text(item['ruangan'])),
+                                DataCell(Text(item['kategori'])),
+                                DataCell(
+                                  ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 160),
+                                    child: Text(
+                                      item['kerusakan'],
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                                DataCell(Text(item['teknisi'])),
+                                DataCell(
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: getStatusBgColor(item['status']),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      item['status'],
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color:
+                                            getStatusTextColor(item['status']),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                DataCell(Text(formatDate(item['tanggal']))),
+                                DataCell(
+                                  ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 180),
+                                    child: Text(
+                                      item['keterangan'],
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                                DataCell(
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.remove_red_eye_rounded,
+                                      size: 18,
+                                      color: LiquidGlassTokens.primaryBlue,
+                                    ),
+                                    tooltip: 'Lihat Detail',
+                                    onPressed: () {
+                                      LiquidHaptics.tap();
+                                      showDetailDialog(item);
+                                    },
+                                  ),
+                                ),
+                              ],
+                            );
+                          }).toList(),
                         ),
                       ),
-                      DataCell(Text(formatDate(item['tanggal']))),
-                      DataCell(
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 180),
-                          child: Text(
-                            item['keterangan'],
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        IconButton(
-                          icon: const Icon(
-                            Icons.remove_red_eye_rounded,
-                            size: 18,
-                            color: LiquidGlassTokens.primaryBlue,
-                          ),
-                          tooltip: 'Lihat Detail',
-                          onPressed: () => showDetailDialog(item),
-                        ),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
+          ),
         ],
       ),
     );

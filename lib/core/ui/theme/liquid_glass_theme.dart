@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../tokens/liquid_glass_tokens.dart';
@@ -5,6 +6,22 @@ import '../tokens/liquid_glass_tokens.dart';
 /// Konfigurasi ThemeData Liquid Glass untuk Light & Dark Mode.
 class LiquidGlassTheme {
   LiquidGlassTheme._();
+
+  static PageTransitionsTheme _buildPageTransitionsTheme(Color fillColor) {
+    final builder = SharedAxisPageTransitionsBuilder(
+      transitionType: SharedAxisTransitionType.horizontal,
+      fillColor: fillColor,
+    );
+    return PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: builder,
+        TargetPlatform.iOS: builder,
+        TargetPlatform.windows: builder,
+        TargetPlatform.macOS: builder,
+        TargetPlatform.linux: builder,
+      },
+    );
+  }
 
   // ---------------------------------------------------------------------------
   // LIGHT THEME
@@ -20,6 +37,9 @@ class LiquidGlassTheme {
       brightness: Brightness.light,
       primaryColor: LiquidGlassTokens.primaryBlue,
       scaffoldBackgroundColor: LiquidGlassTokens.backgroundLight,
+      pageTransitionsTheme: _buildPageTransitionsTheme(
+        LiquidGlassTokens.backgroundLight,
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: LiquidGlassTokens.primaryBlue,
         brightness: Brightness.light,
@@ -126,6 +146,9 @@ class LiquidGlassTheme {
       brightness: Brightness.dark,
       primaryColor: LiquidGlassTokens.primaryBlueDark,
       scaffoldBackgroundColor: LiquidGlassTokens.backgroundDark,
+      pageTransitionsTheme: _buildPageTransitionsTheme(
+        LiquidGlassTokens.backgroundDark,
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: LiquidGlassTokens.primaryBlueDark,
         brightness: Brightness.dark,

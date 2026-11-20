@@ -36,6 +36,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   List<PlatformFile> selectedFiles = [];
   bool _isLoading = false;
+  double _captchaTurns = 0;
   List<String>? _apiUnits;
   List<String>? _apiPermintaan;
 
@@ -154,11 +155,12 @@ class _RequestFormPageState extends State<RequestFormPage> {
     }
   }
 
-  void generateCaptcha() {
+  void generateCaptcha({bool animate = false}) {
     final random = Random();
     final code = (1000 + random.nextInt(9000)).toString();
     setState(() {
       currentCaptcha = code;
+      if (animate) _captchaTurns += 1;
     });
   }
 
@@ -186,6 +188,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
   }
 
   void hapusFile(int index) {
+    LiquidHaptics.selection();
     setState(() {
       selectedFiles.removeAt(index);
     });
@@ -256,6 +259,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
       if (!mounted) return;
 
+      LiquidHaptics.confirm();
       showGlassDialog(
         context: context,
         title: const Text('Berhasil'),
@@ -367,443 +371,476 @@ class _RequestFormPageState extends State<RequestFormPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Header Glass Card
-                GlassCard(
-                  quality: GlassQuality.premium,
-                  padding: const EdgeInsets.all(20),
-                  borderRadius: LiquidGlassTokens.borderRadiusXl,
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: LiquidGlassTokens.primaryBlue
-                              .withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(16),
+                LiquidStaggeredEntrance(
+                  index: 0,
+                  child: GlassCard(
+                    quality: GlassQuality.premium,
+                    padding: const EdgeInsets.all(20),
+                    borderRadius: LiquidGlassTokens.borderRadiusXl,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: LiquidGlassTokens.primaryBlue
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(
+                            Icons.post_add_rounded,
+                            color: LiquidGlassTokens.primaryBlue,
+                            size: 28,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.post_add_rounded,
-                          color: LiquidGlassTokens.primaryBlue,
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Form Permintaan Layanan IT',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: -0.3,
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Form Permintaan Layanan IT',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -0.3,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Silakan lengkapi data berikut untuk mengajukan permintaan layanan IT.',
-                              style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurface
-                                    .withValues(alpha: 0.6),
-                                fontSize: 12,
+                              const SizedBox(height: 4),
+                              Text(
+                                'Silakan lengkapi data berikut untuk mengajukan permintaan layanan IT.',
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface
+                                      .withValues(alpha: 0.6),
+                                  fontSize: 12,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
                 const SizedBox(height: 18),
 
                 // Form Section Card
-                GlassCard(
-                  quality: GlassQuality.standard,
-                  padding: const EdgeInsets.all(20),
-                  borderRadius: LiquidGlassTokens.borderRadiusXl,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // UNIT KERJA
-                      buildLabel('Unit Kerja'),
-                      TextFormField(
-                        controller: unitDisplayController,
-                        readOnly: true,
-                        onTap: () async {
-                          final picked = await showPilihUnitBottomSheet();
-                          if (picked != null) {
-                            setState(() {
-                              selectedUnit = picked;
-                              unitDisplayController.text = picked;
-                              if (picked != 'Lainnya') {
-                                unitLainnyaController.clear();
-                              }
-                            });
-                          }
-                        },
-                        decoration: inputDecoration(
-                          'Pilih Unit Kerja',
-                          Icons.business_rounded,
-                        ).copyWith(
-                          suffixIcon: const Icon(
-                            Icons.arrow_drop_down_rounded,
-                            color: LiquidGlassTokens.primaryBlue,
-                          ),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Unit kerja wajib dipilih';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      if (selectedUnit == 'Lainnya') ...[
-                        const SizedBox(height: 14),
-                        buildLabel('Nama Unit Kerja'),
+                LiquidStaggeredEntrance(
+                  index: 1,
+                  child: GlassCard(
+                    quality: GlassQuality.standard,
+                    padding: const EdgeInsets.all(20),
+                    borderRadius: LiquidGlassTokens.borderRadiusXl,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // UNIT KERJA
+                        buildLabel('Unit Kerja'),
                         TextFormField(
-                          controller: unitLainnyaController,
+                          controller: unitDisplayController,
+                          readOnly: true,
+                          onTap: () async {
+                            final picked = await showPilihUnitBottomSheet();
+                            if (picked != null) {
+                              LiquidHaptics.selection();
+                              setState(() {
+                                selectedUnit = picked;
+                                unitDisplayController.text = picked;
+                                if (picked != 'Lainnya') {
+                                  unitLainnyaController.clear();
+                                }
+                              });
+                            }
+                          },
                           decoration: inputDecoration(
-                            'Masukkan nama unit kerja',
-                            Icons.edit_rounded,
+                            'Pilih Unit Kerja',
+                            Icons.business_rounded,
+                          ).copyWith(
+                            suffixIcon: const Icon(
+                              Icons.arrow_drop_down_rounded,
+                              color: LiquidGlassTokens.primaryBlue,
+                            ),
                           ),
                           validator: (value) {
-                            if (selectedUnit == 'Lainnya' &&
-                                (value == null || value.trim().isEmpty)) {
-                              return 'Nama unit kerja wajib diisi';
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Unit kerja wajib dipilih';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        LiquidAnimatedExpand(
+                          show: selectedUnit == 'Lainnya',
+                          child: Column(
+                            key: const ValueKey('unit-lainnya-field'),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 14),
+                              buildLabel('Nama Unit Kerja'),
+                              TextFormField(
+                                controller: unitLainnyaController,
+                                decoration: inputDecoration(
+                                  'Masukkan nama unit kerja',
+                                  Icons.edit_rounded,
+                                ),
+                                validator: (value) {
+                                  if (selectedUnit == 'Lainnya' &&
+                                      (value == null || value.trim().isEmpty)) {
+                                    return 'Nama unit kerja wajib diisi';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // JENIS PERMINTAAN (DropdownButtonFormField required by widget tests)
+                        buildLabel('Jenis Permintaan'),
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedPermintaan,
+                          isExpanded: true,
+                          decoration: inputDecoration(
+                            'Pilih Jenis Permintaan',
+                            Icons.assignment_outlined,
+                          ),
+                          items: _availablePermintaan
+                              .map(
+                                (permintaan) => DropdownMenuItem<String>(
+                                  value: permintaan,
+                                  child: Text(
+                                    permintaan,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            LiquidHaptics.selection();
+                            setState(() {
+                              selectedPermintaan = value;
+                            });
+                          },
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // NAMA PENGUSUL
+                        buildLabel('Nama Pengusul'),
+                        TextFormField(
+                          controller: namaController,
+                          decoration: inputDecoration(
+                            'Masukkan nama lengkap',
+                            Icons.person_rounded,
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Nama pengusul wajib diisi';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // EMAIL
+                        buildLabel('Email'),
+                        TextFormField(
+                          controller: emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: inputDecoration(
+                            'Masukkan email aktif',
+                            Icons.email_rounded,
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Email wajib diisi';
+                            }
+                            if (!RegExp(r'^[\w.-]+@[\w.-]+\.\w+$')
+                                .hasMatch(value.trim())) {
+                              return 'Format email tidak valid';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // NOMOR TELEPON
+                        buildLabel('No. Telepon'),
+                        TextFormField(
+                          controller: teleponController,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(13),
+                          ],
+                          decoration: inputDecoration(
+                            'Masukkan nomor telepon (maks. 13 angka)',
+                            Icons.phone_rounded,
+                          ).copyWith(errorText: teleponError),
+                          onChanged: (value) {
+                            setState(() {
+                              teleponError = null;
+                            });
+                          },
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Nomor telepon wajib diisi';
+                            }
+                            if (value.length < 10) {
+                              return 'Nomor telepon minimal 10 angka';
+                            }
+                            if (value.length > 13) {
+                              return 'Nomor telepon maksimal 13 angka';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // KETERANGAN
+                        buildLabel('Keterangan'),
+                        TextFormField(
+                          controller: keteranganController,
+                          maxLines: 4,
+                          maxLength: 500,
+                          decoration: inputDecoration(
+                            'Jelaskan detail permintaan Anda',
+                            Icons.description_rounded,
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Keterangan wajib diisi';
                             }
                             return null;
                           },
                         ),
                       ],
-
-                      const SizedBox(height: 18),
-
-                      // JENIS PERMINTAAN (DropdownButtonFormField required by widget tests)
-                      buildLabel('Jenis Permintaan'),
-                      DropdownButtonFormField<String>(
-                        initialValue: selectedPermintaan,
-                        isExpanded: true,
-                        decoration: inputDecoration(
-                          'Pilih Jenis Permintaan',
-                          Icons.assignment_outlined,
-                        ),
-                        items: _availablePermintaan
-                            .map(
-                              (permintaan) => DropdownMenuItem<String>(
-                                value: permintaan,
-                                child: Text(
-                                  permintaan,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 14),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          setState(() {
-                            selectedPermintaan = value;
-                          });
-                        },
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // NAMA PENGUSUL
-                      buildLabel('Nama Pengusul'),
-                      TextFormField(
-                        controller: namaController,
-                        decoration: inputDecoration(
-                          'Masukkan nama lengkap',
-                          Icons.person_rounded,
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Nama pengusul wajib diisi';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // EMAIL
-                      buildLabel('Email'),
-                      TextFormField(
-                        controller: emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: inputDecoration(
-                          'Masukkan email aktif',
-                          Icons.email_rounded,
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Email wajib diisi';
-                          }
-                          if (!RegExp(r'^[\w.-]+@[\w.-]+\.\w+$')
-                              .hasMatch(value.trim())) {
-                            return 'Format email tidak valid';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // NOMOR TELEPON
-                      buildLabel('No. Telepon'),
-                      TextFormField(
-                        controller: teleponController,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(13),
-                        ],
-                        decoration: inputDecoration(
-                          'Masukkan nomor telepon (maks. 13 angka)',
-                          Icons.phone_rounded,
-                        ).copyWith(errorText: teleponError),
-                        onChanged: (value) {
-                          setState(() {
-                            teleponError = null;
-                          });
-                        },
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Nomor telepon wajib diisi';
-                          }
-                          if (value.length < 10) {
-                            return 'Nomor telepon minimal 10 angka';
-                          }
-                          if (value.length > 13) {
-                            return 'Nomor telepon maksimal 13 angka';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // KETERANGAN
-                      buildLabel('Keterangan'),
-                      TextFormField(
-                        controller: keteranganController,
-                        maxLines: 4,
-                        maxLength: 500,
-                        decoration: inputDecoration(
-                          'Jelaskan detail permintaan Anda',
-                          Icons.description_rounded,
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Keterangan wajib diisi';
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
+                    ),
                   ),
                 ),
 
                 const SizedBox(height: 18),
 
                 // Card Lampiran File
-                GlassCard(
-                  quality: GlassQuality.standard,
-                  padding: const EdgeInsets.all(20),
-                  borderRadius: LiquidGlassTokens.borderRadiusXl,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      buildLabel('Lampiran Pendukung'),
-                      Text(
-                        'Format file: PNG, JPG, JPEG, PDF. Maksimal 5 MB per file.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.6),
+                LiquidStaggeredEntrance(
+                  index: 2,
+                  child: GlassCard(
+                    quality: GlassQuality.standard,
+                    padding: const EdgeInsets.all(20),
+                    borderRadius: LiquidGlassTokens.borderRadiusXl,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        buildLabel('Lampiran Pendukung'),
+                        Text(
+                          'Format file: PNG, JPG, JPEG, PDF. Maksimal 5 MB per file.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: 0.6),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      GlassButton(
-                        variant: GlassButtonVariant.glass,
-                        onPressed: pilihFile,
-                        icon: Icons.upload_file_rounded,
-                        label: 'Pilih File',
-                      ),
-                      if (selectedFiles.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        ...List.generate(selectedFiles.length, (index) {
-                          final file = selectedFiles[index];
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .surface
-                                  .withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Theme.of(context)
-                                    .dividerColor
-                                    .withValues(alpha: 0.08),
+                        GlassButton(
+                          variant: GlassButtonVariant.glass,
+                          onPressed: pilihFile,
+                          icon: Icons.upload_file_rounded,
+                          label: 'Pilih File',
+                        ),
+                        if (selectedFiles.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          ...List.generate(selectedFiles.length, (index) {
+                            final file = selectedFiles[index];
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
                               ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.insert_drive_file_rounded,
-                                  color: LiquidGlassTokens.primaryBlue,
-                                  size: 22,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surface
+                                    .withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Theme.of(context)
+                                      .dividerColor
+                                      .withValues(alpha: 0.08),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        file.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      const Text(
-                                        'File lampiran',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ],
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.insert_drive_file_rounded,
+                                    color: LiquidGlassTokens.primaryBlue,
+                                    size: 22,
                                   ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline_rounded,
-                                    color: Colors.redAccent,
-                                    size: 20,
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          file.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        const Text(
+                                          'File lampiran',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  onPressed: () => hapusFile(index),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: Colors.redAccent,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => hapusFile(index),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
 
                 const SizedBox(height: 18),
 
                 // Card Captcha & Actions
-                GlassCard(
-                  quality: GlassQuality.premium,
-                  padding: const EdgeInsets.all(20),
-                  borderRadius: LiquidGlassTokens.borderRadiusXl,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      buildLabel('Captcha'),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            height: 48,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: LiquidGlassTokens.primaryBlue
-                                  .withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
+                LiquidStaggeredEntrance(
+                  index: 3,
+                  child: GlassCard(
+                    quality: GlassQuality.premium,
+                    padding: const EdgeInsets.all(20),
+                    borderRadius: LiquidGlassTokens.borderRadiusXl,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        buildLabel('Captcha'),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              height: 48,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 14),
+                              decoration: BoxDecoration(
                                 color: LiquidGlassTokens.primaryBlue
-                                    .withValues(alpha: 0.2),
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  currentCaptcha.split('').join(' '),
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                    fontStyle: FontStyle.italic,
-                                    letterSpacing: 2,
-                                  ),
+                                    .withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: LiquidGlassTokens.primaryBlue
+                                      .withValues(alpha: 0.2),
                                 ),
-                                const SizedBox(width: 10),
-                                InkWell(
-                                  onTap: generateCaptcha,
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(4),
-                                    child: Icon(
-                                      Icons.refresh_rounded,
-                                      size: 18,
-                                      color: LiquidGlassTokens.primaryBlue,
+                              ),
+                              alignment: Alignment.center,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    currentCaptcha.split('').join(' '),
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w800,
+                                      fontStyle: FontStyle.italic,
+                                      letterSpacing: 2,
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextFormField(
-                              controller: captchaController,
-                              keyboardType: TextInputType.number,
-                              decoration: inputDecoration(
-                                'Masukkan captcha',
-                                Icons.security_rounded,
+                                  const SizedBox(width: 10),
+                                  InkWell(
+                                    onTap: () {
+                                      LiquidHaptics.selection();
+                                      generateCaptcha(animate: true);
+                                    },
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: AnimatedRotation(
+                                      turns: _captchaTurns,
+                                      duration: LiquidMotion.duration(
+                                        context,
+                                        LiquidGlassTokens.durationSpring,
+                                      ),
+                                      curve: LiquidGlassTokens.springCurve,
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.refresh_rounded,
+                                          size: 18,
+                                          color: LiquidGlassTokens.primaryBlue,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Captcha wajib diisi';
-                                }
-                                if (value.trim() != currentCaptcha) {
-                                  return 'Captcha tidak sesuai';
-                                }
-                                return null;
-                              },
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextFormField(
+                                controller: captchaController,
+                                keyboardType: TextInputType.number,
+                                decoration: inputDecoration(
+                                  'Masukkan captcha',
+                                  Icons.security_rounded,
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Captcha wajib diisi';
+                                  }
+                                  if (value.trim() != currentCaptcha) {
+                                    return 'Captcha tidak sesuai';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
 
-                      // Submit Button
-                      GlassButton(
-                        onPressed: _isLoading ? null : submitForm,
-                        isLoading: _isLoading,
-                        icon: Icons.send_rounded,
-                        label: 'Kirim Permintaan',
-                      ),
+                        // Submit Button
+                        GlassButton(
+                          onPressed: _isLoading ? null : submitForm,
+                          isLoading: _isLoading,
+                          icon: Icons.send_rounded,
+                          label: 'Kirim Permintaan',
+                        ),
 
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 12),
 
-                      // Kembali Button
-                      GlassButton(
-                        variant: GlassButtonVariant.glass,
-                        onPressed: () => Navigator.pop(context),
-                        label: 'Kembali',
-                      ),
-                    ],
+                        // Kembali Button
+                        GlassButton(
+                          variant: GlassButtonVariant.glass,
+                          onPressed: () => Navigator.pop(context),
+                          label: 'Kembali',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
 

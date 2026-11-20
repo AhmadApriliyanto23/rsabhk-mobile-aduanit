@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../glass/liquid_glass_surface.dart';
+import '../motion/liquid_motion.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
 /// Item data model untuk [GlassFloatingNavBar]
@@ -39,15 +39,14 @@ class GlassFloatingNavBar extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
     // Animasi muncul / sembunyi saat scroll
     return AnimatedSlide(
-      duration: LiquidGlassTokens.durationSpring,
+      duration: LiquidMotion.duration(context, LiquidGlassTokens.durationSpring),
       curve: LiquidGlassTokens.springCurve,
       offset: visible ? Offset.zero : const Offset(0, 1.8),
       child: AnimatedOpacity(
-        duration: LiquidGlassTokens.durationFast,
+        duration: LiquidMotion.duration(context, LiquidGlassTokens.durationFast),
         opacity: visible ? 1.0 : 0.0,
         child: SafeArea(
           top: false,
@@ -73,10 +72,11 @@ class GlassFloatingNavBar extends StatelessWidget {
                       children: [
                         // Spring Morphing Active Pill Indicator
                         AnimatedPositioned(
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : LiquidGlassTokens.durationSpring,
-                          curve: LiquidGlassTokens.springCurve,
+                          duration: LiquidMotion.duration(
+                            context,
+                            LiquidGlassTokens.durationSpring,
+                          ),
+                          curve: LiquidGlassTokens.springBounceCurve,
                           left: itemWidth * activeIndex,
                           width: itemWidth,
                           top: 2,
@@ -142,7 +142,7 @@ class GlassFloatingNavBar extends StatelessWidget {
                                       LiquidGlassTokens.borderRadiusPill,
                                   onTap: () {
                                     if (!isSelected) {
-                                      HapticFeedback.lightImpact();
+                                      LiquidHaptics.selection();
                                       onTap(index);
                                     }
                                   },
@@ -152,19 +152,28 @@ class GlassFloatingNavBar extends StatelessWidget {
                                           MainAxisAlignment.center,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        // Icon dengan badge bila ada
+                                        // Icon dengan spring scale & badge bila ada
                                         Stack(
                                           clipBehavior: Clip.none,
                                           children: [
-                                            Icon(
-                                              isSelected
-                                                  ? (item.selectedIcon ??
-                                                      item.icon)
-                                                  : item.icon,
-                                              size: 22,
-                                              color: isSelected
-                                                  ? activeColor
-                                                  : inactiveColor,
+                                            AnimatedScale(
+                                              scale: isSelected ? 1.08 : 1.0,
+                                              duration: LiquidMotion.duration(
+                                                context,
+                                                LiquidGlassTokens.durationFast,
+                                              ),
+                                              curve: LiquidGlassTokens
+                                                  .springBounceCurve,
+                                              child: Icon(
+                                                isSelected
+                                                    ? (item.selectedIcon ??
+                                                        item.icon)
+                                                    : item.icon,
+                                                size: 22,
+                                                color: isSelected
+                                                    ? activeColor
+                                                    : inactiveColor,
+                                              ),
                                             ),
                                             if (item.badge != null)
                                               Positioned(

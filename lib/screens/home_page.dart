@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import '../core/ui/components/components.dart';
 import '../core/ui/glass/liquid_glass_surface.dart';
 import '../core/ui/shell/glass_app_bar.dart';
 import '../core/ui/shell/glass_floating_nav_bar.dart';
@@ -18,15 +20,22 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _currentNavIndex = 0;
+  bool _isNavVisible = true;
 
   void _navigateTo(Widget page, int navIndex) {
-    setState(() => _currentNavIndex = navIndex);
+    setState(() {
+      _currentNavIndex = navIndex;
+      _isNavVisible = true;
+    });
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => page),
     ).then((_) {
       if (mounted) {
-        setState(() => _currentNavIndex = 0);
+        setState(() {
+          _currentNavIndex = 0;
+          _isNavVisible = true;
+        });
       }
     });
   }
@@ -70,7 +79,9 @@ class _HomePageState extends State<HomePage> {
               color: isDark ? Colors.white : const Color(0xFF0F172A),
             ),
             tooltip: 'Notifikasi',
-            onPressed: () {},
+            onPressed: () {
+              LiquidHaptics.tap();
+            },
           ),
           const SizedBox(width: 8),
         ],
@@ -78,6 +89,7 @@ class _HomePageState extends State<HomePage> {
       bottomNavigationBar: GlassFloatingNavBar(
         items: navItems,
         currentIndex: _currentNavIndex,
+        visible: _isNavVisible,
         onTap: (index) {
           switch (index) {
             case 0:
@@ -98,130 +110,158 @@ class _HomePageState extends State<HomePage> {
       ),
       body: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            LiquidGlassTokens.space16,
-            LiquidGlassTokens.space16,
-            LiquidGlassTokens.space16,
-            // Berikan padding bawah ekstra agar konten tidak tertutup floating nav bar
-            100 + MediaQuery.paddingOf(context).bottom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Welcome Glass Banner
-              LiquidGlassSurface(
-                quality: GlassQuality.standard,
-                padding: const EdgeInsets.all(LiquidGlassTokens.space20),
-                elevation: 2.0,
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [
-                            LiquidGlassTokens.primaryBlue,
-                            LiquidGlassTokens.auroraCyan,
-                          ],
+        child: NotificationListener<UserScrollNotification>(
+          onNotification: (notification) {
+            if (notification.metrics.pixels <= 8 ||
+                notification.direction == ScrollDirection.forward) {
+              if (!_isNavVisible) setState(() => _isNavVisible = true);
+            } else if (notification.direction == ScrollDirection.reverse) {
+              if (_isNavVisible) setState(() => _isNavVisible = false);
+            }
+            return false;
+          },
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              LiquidGlassTokens.space16,
+              LiquidGlassTokens.space16,
+              LiquidGlassTokens.space16,
+              // Berikan padding bawah ekstra agar konten tidak tertutup floating nav bar
+              100 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Welcome Glass Banner
+                LiquidStaggeredEntrance(
+                  index: 0,
+                  child: LiquidGlassSurface(
+                    quality: GlassQuality.standard,
+                    padding: const EdgeInsets.all(LiquidGlassTokens.space20),
+                    elevation: 2.0,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [
+                                LiquidGlassTokens.primaryBlue,
+                                LiquidGlassTokens.auroraCyan,
+                              ],
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.medical_services_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
-                      ),
-                      child: const Icon(
-                        Icons.medical_services_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Portal Layanan IT',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                              letterSpacing: -0.3,
-                            ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Portal Layanan IT',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'RSAB Harapan Kita',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'RSAB Harapan Kita',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isDark
-                                  ? const Color(0xFF94A3B8)
-                                  : const Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: LiquidGlassTokens.space24),
+                const SizedBox(height: LiquidGlassTokens.space24),
 
-              Text(
-                'Menu Utama',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF1E293B),
-                  letterSpacing: -0.2,
+                Text(
+                  'Menu Utama',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF1E293B),
+                    letterSpacing: -0.2,
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: LiquidGlassTokens.space12),
+                const SizedBox(height: LiquidGlassTokens.space12),
 
-              // 4 Action Cards
-              buildGlassCard(
-                icon: Icons.add_box_rounded,
-                title: 'Request Permintaan Baru',
-                subtitle: 'Buat dan ajukan permintaan layanan IT baru',
-                color: LiquidGlassTokens.primaryBlue,
-                onTap: () {
-                  _navigateTo(const RequestFormPage(), 1);
-                },
-              ),
+                // 4 Action Cards
+                LiquidStaggeredEntrance(
+                  index: 1,
+                  child: buildGlassCard(
+                    icon: Icons.add_box_rounded,
+                    title: 'Request Permintaan Baru',
+                    subtitle: 'Buat dan ajukan permintaan layanan IT baru',
+                    color: LiquidGlassTokens.primaryBlue,
+                    onTap: () {
+                      _navigateTo(const RequestFormPage(), 1);
+                    },
+                  ),
+                ),
 
-              buildGlassCard(
-                icon: Icons.pending_actions_rounded,
-                title: 'Cek Status Permintaan',
-                subtitle: 'Pantau status dan progres permintaan IT',
-                color: LiquidGlassTokens.accentGreen,
-                onTap: () {
-                  _navigateTo(const CekStatusPage(), 2);
-                },
-              ),
+                LiquidStaggeredEntrance(
+                  index: 2,
+                  child: buildGlassCard(
+                    icon: Icons.pending_actions_rounded,
+                    title: 'Cek Status Permintaan',
+                    subtitle: 'Pantau status dan progres permintaan IT',
+                    color: LiquidGlassTokens.accentGreen,
+                    onTap: () {
+                      _navigateTo(const CekStatusPage(), 2);
+                    },
+                  ),
+                ),
 
-              buildGlassCard(
-                icon: Icons.build_circle_rounded,
-                title: 'Permintaan Komplain Hardware',
-                subtitle: 'Laporkan kendala atau kerusakan perangkat hardware',
-                color: LiquidGlassTokens.accentOrange,
-                onTap: () {
-                  _navigateTo(const KomplainFormPage(), 3);
-                },
-              ),
+                LiquidStaggeredEntrance(
+                  index: 3,
+                  child: buildGlassCard(
+                    icon: Icons.build_circle_rounded,
+                    title: 'Permintaan Komplain Hardware',
+                    subtitle:
+                        'Laporkan kendala atau kerusakan perangkat hardware',
+                    color: LiquidGlassTokens.accentOrange,
+                    onTap: () {
+                      _navigateTo(const KomplainFormPage(), 3);
+                    },
+                  ),
+                ),
 
-              buildGlassCard(
-                icon: Icons.dashboard_rounded,
-                title: 'Dashboard Permintaan',
-                subtitle: 'Lihat ringkasan dan statistik seluruh permintaan IT',
-                color: LiquidGlassTokens.accentPurple,
-                onTap: () {
-                  _navigateTo(const DashboardReqPage(), 0);
-                },
-              ),
-            ],
+                LiquidStaggeredEntrance(
+                  index: 4,
+                  child: buildGlassCard(
+                    icon: Icons.dashboard_rounded,
+                    title: 'Dashboard Permintaan',
+                    subtitle:
+                        'Lihat ringkasan dan statistik seluruh permintaan IT',
+                    color: LiquidGlassTokens.accentPurple,
+                    onTap: () {
+                      _navigateTo(const DashboardReqPage(), 0);
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -239,69 +279,59 @@ class _HomePageState extends State<HomePage> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: LiquidGlassTokens.space16),
-      child: LiquidGlassSurface(
+      child: GlassCard(
         quality: GlassQuality.standard,
         elevation: 1.5,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: LiquidGlassTokens.borderRadiusLg,
-            child: Padding(
-              padding: const EdgeInsets.all(LiquidGlassTokens.space16),
-              child: Row(
+        onTap: onTap,
+        padding: const EdgeInsets.all(LiquidGlassTokens.space16),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color.withValues(alpha: isDark ? 0.25 : 0.12),
+              ),
+              child: Icon(icon, color: color, size: 24),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: color.withValues(alpha: isDark ? 0.25 : 0.12),
-                    ),
-                    child: Icon(icon, color: color, size: 24),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      letterSpacing: -0.2,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 14,
-                    color: isDark
-                        ? const Color(0xFF64748B)
-                        : const Color(0xFF94A3B8),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
+                      height: 1.3,
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: isDark
+                  ? const Color(0xFF64748B)
+                  : const Color(0xFF94A3B8),
+            ),
+          ],
         ),
       ),
     );

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../glass/liquid_glass_surface.dart';
+import '../motion/liquid_motion.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
 /// Kartu bergaya Liquid Glass dengan permukaan frosted glass adaptif,
-/// 1px specular border gradient, dan interaksi sentuh halus.
-class GlassCard extends StatelessWidget {
+/// 1px specular border gradient, dan interaksi sentuh spring halus.
+class GlassCard extends StatefulWidget {
   const GlassCard({
     super.key,
     required this.child,
@@ -34,41 +34,62 @@ class GlassCard extends StatelessWidget {
   final double? height;
 
   @override
+  State<GlassCard> createState() => _GlassCardState();
+}
+
+class _GlassCardState extends State<GlassCard> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final effectiveRadius = borderRadius ?? LiquidGlassTokens.borderRadiusLg;
+    final effectiveRadius = widget.borderRadius ?? LiquidGlassTokens.borderRadiusLg;
 
     Widget cardContent = Padding(
-      padding: padding,
-      child: child,
+      padding: widget.padding,
+      child: widget.child,
     );
 
-    if (onTap != null) {
+    if (widget.onTap != null) {
       cardContent = Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: effectiveRadius,
+          onTapDown: (_) => setState(() => _isPressed = true),
+          onTapUp: (_) => setState(() => _isPressed = false),
+          onTapCancel: () => setState(() => _isPressed = false),
           onTap: () {
-            HapticFeedback.lightImpact();
-            onTap!();
+            LiquidHaptics.tap();
+            widget.onTap!();
           },
           child: cardContent,
         ),
       );
     }
 
+    Widget surface = LiquidGlassSurface(
+      width: widget.width,
+      height: widget.height,
+      quality: widget.quality,
+      elevation: widget.elevation,
+      borderRadius: effectiveRadius,
+      tint: widget.tint,
+      borderColor: widget.borderColor,
+      padding: EdgeInsets.zero,
+      child: cardContent,
+    );
+
+    if (widget.onTap != null) {
+      surface = AnimatedScale(
+        duration: LiquidMotion.duration(context, LiquidGlassTokens.durationFast),
+        curve: LiquidGlassTokens.springCurve,
+        scale: _isPressed ? 0.985 : 1.0,
+        child: surface,
+      );
+    }
+
     return Padding(
-      padding: margin ?? EdgeInsets.zero,
-      child: LiquidGlassSurface(
-        width: width,
-        height: height,
-        quality: quality,
-        elevation: elevation,
-        borderRadius: effectiveRadius,
-        tint: tint,
-        borderColor: borderColor,
-        padding: EdgeInsets.zero,
-        child: cardContent,
-      ),
+      padding: widget.margin ?? EdgeInsets.zero,
+      child: surface,
     );
   }
 }

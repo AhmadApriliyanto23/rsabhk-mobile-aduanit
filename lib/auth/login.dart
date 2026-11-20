@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/ui/background/liquid_aurora_background.dart';
-import '../core/ui/components/glass_button.dart';
-import '../core/ui/components/glass_card.dart';
-import '../core/ui/components/glass_text_field.dart';
+import '../core/ui/components/components.dart';
 import '../core/ui/glass/liquid_glass_surface.dart';
 import '../core/ui/tokens/liquid_glass_tokens.dart';
 import '../screens/home_page.dart';
@@ -48,18 +46,13 @@ class _LoginPageState extends State<LoginPage> {
         _isLoading = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Selamat datang, ${unitController.text.trim()}!'),
-          backgroundColor: const Color(0xFF10B981),
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            bottom: MediaQuery.sizeOf(context).height - 180,
-          ),
-          duration: const Duration(seconds: 2),
-        ),
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: 'Selamat datang, ${unitController.text.trim()}!',
+        backgroundColor: LiquidGlassTokens.accentGreen,
+        icon: Icons.check_circle_rounded,
+        duration: const Duration(seconds: 2),
       );
 
       // Masuk ke Halaman HomePage (screens/home_page.dart)
@@ -87,9 +80,11 @@ class _LoginPageState extends State<LoginPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // Card Utama Login Liquid Glass
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: GlassCard(
+                  LiquidStaggeredEntrance(
+                    index: 0,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: GlassCard(
                       quality: GlassQuality.standard,
                       borderRadius: LiquidGlassTokens.borderRadiusXl,
                       elevation: 4.0,
@@ -223,6 +218,7 @@ class _LoginPageState extends State<LoginPage> {
                                     color: const Color(0xFF64748B),
                                   ),
                                   onPressed: () {
+                                    LiquidHaptics.selection();
                                     setState(() {
                                       _obscurePassword = !_obscurePassword;
                                     });
@@ -257,6 +253,7 @@ class _LoginPageState extends State<LoginPage> {
                                               BorderRadius.circular(6),
                                         ),
                                         onChanged: (val) {
+                                          LiquidHaptics.selection();
                                           setState(() {
                                             _rememberMe = val ?? false;
                                           });
@@ -277,13 +274,12 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 TextButton(
                                   onPressed: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
+                                    LiquidHaptics.tap();
+                                    showGlassSnackBar(
+                                      context,
+                                      message:
                                           'Silakan hubungi administrator IT untuk reset password.',
-                                        ),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
+                                      icon: Icons.info_outline_rounded,
                                     );
                                   },
                                   style: TextButton.styleFrom(
@@ -322,20 +318,24 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
+                  ),
 
                   const SizedBox(height: 24),
 
                   // Footer
-                  Text(
-                    'RSAB Harapan Kita © 2026\nSistem Layanan dan Monitoring IT',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark
-                          ? const Color(0xFF64748B)
-                          : const Color(0xFF94A3B8),
-                      height: 1.4,
+                  LiquidStaggeredEntrance(
+                    index: 1,
+                    child: Text(
+                      'RSAB Harapan Kita © 2026\nSistem Layanan dan Monitoring IT',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8),
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
                   ),
                 ],
               ),

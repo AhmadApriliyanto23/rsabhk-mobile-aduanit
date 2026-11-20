@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../motion/liquid_motion.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
 enum GlassButtonVariant {
@@ -44,8 +44,8 @@ class _GlassButtonState extends State<GlassButton> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final effectiveRadius = widget.borderRadius ?? LiquidGlassTokens.borderRadiusMd;
+    final bool isInteractive = !widget.isLoading && widget.onPressed != null;
 
     // Menentukan warna tombol berdasarkan varian
     final (Color bg, Color fg, Border? border) = switch (widget.variant) {
@@ -129,9 +129,11 @@ class _GlassButtonState extends State<GlassButton> {
     );
 
     return AnimatedScale(
-      duration: reduceMotion ? Duration.zero : LiquidGlassTokens.durationFast,
-      curve: LiquidGlassTokens.springCurve,
-      scale: _isPressed ? 0.97 : 1.0,
+      duration: LiquidMotion.duration(context, LiquidGlassTokens.durationFast),
+      curve: _isPressed
+          ? LiquidGlassTokens.springCurve
+          : LiquidGlassTokens.springBounceCurve,
+      scale: _isPressed && isInteractive ? 0.965 : 1.0,
       child: Container(
         width: widget.width,
         height: widget.height,
@@ -154,13 +156,19 @@ class _GlassButtonState extends State<GlassButton> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: effectiveRadius,
-            onTapDown: (_) => setState(() => _isPressed = true),
-            onTapUp: (_) => setState(() => _isPressed = false),
-            onTapCancel: () => setState(() => _isPressed = false),
-            onTap: widget.isLoading || widget.onPressed == null
+            onTapDown: isInteractive
+                ? (_) => setState(() => _isPressed = true)
+                : null,
+            onTapUp: isInteractive
+                ? (_) => setState(() => _isPressed = false)
+                : null,
+            onTapCancel: isInteractive
+                ? () => setState(() => _isPressed = false)
+                : null,
+            onTap: !isInteractive
                 ? null
                 : () {
-                    HapticFeedback.lightImpact();
+                    LiquidHaptics.tap();
                     widget.onPressed!();
                   },
             child: Center(

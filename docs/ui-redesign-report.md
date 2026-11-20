@@ -42,3 +42,10 @@ Dokumentasi pembaruan antarmuka sistem `req_rsab` ke bahasa desain modern **Liqu
   - `lib/auth/login.dart`: Terintegrasi penuh dengan `LiquidAuroraBackground`, `GlassCard`, `GlassTextFormField`, dan `GlassButton`.
   - Pembaruan dependensi `skeletonizer: ^3.0.0` untuk kompatibilitas penuh dengan Canvas Flutter SDK terbaru.
   - Seluruh 8 pengujian widget pada `test/widget_test.dart` lulus 100%.
+- **Fase 5 — Motion dan Polish**:
+  - `lib/core/ui/tokens/liquid_glass_tokens.dart`: Penyempurnaan token motion (`durationSpring: 280ms`, `durationPage: 320ms`, `durationStaggerStep: 40ms`) serta pemisahan kurva `springCurve` (*critically damped* untuk fade/translasi aman) dan `springBounceCurve` (*overshoot* ringan khusus transformasi spasial).
+  - `lib/core/ui/motion/liquid_motion.dart`: Pembuatan primitif motion baru tanpa `Timer` (`LiquidMotion`, `LiquidHaptics`, `LiquidStaggeredEntrance`, `LiquidContentTransition`, `LiquidAnimatedExpand`) yang seluruhnya menghormati pengaturan sistem *Reduce Motion*.
+  - `lib/core/ui/theme/liquid_glass_theme.dart` & `lib/core/ui/components/glass_dialog.dart`: Integrasi paket `animations` untuk transisi antar halaman (`SharedAxisPageTransitionsBuilder` horizontal) dan dialog (`FadeScaleTransitionConfiguration` via `showModal`).
+  - Micro-interactions pada komponen & shell: Press-scale spring feedback pada `GlassCard` & `GlassButton`, haptic seleksi pada `GlassChip` & `GlassFloatingNavBar`, serta animasi ikon tab aktif dan show/hide navbar saat scroll di `HomePage`.
+  - Screen polish: Staggered entrance dan `LiquidContentTransition` (skeleton ke data/empty state) di `CekStatusPage`, `DashboardReqPage`, `LoginPage`; `LiquidAnimatedExpand` dan rotasi refresh captcha di `RequestFormPage` dan `KomplainFormPage`; serta `RefreshIndicator.adaptive` pull-to-refresh di `DashboardReqPage`.
+  - Pengujian unit/widget baru di `test/motion_test.dart` untuk staggered animation, transisi konten, navbar scroll visibility, dan preferensi *Reduce Motion*.

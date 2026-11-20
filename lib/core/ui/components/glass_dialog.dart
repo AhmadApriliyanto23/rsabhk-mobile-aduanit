@@ -1,5 +1,7 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import '../glass/liquid_glass_surface.dart';
+import '../motion/liquid_motion.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
 /// Dialog Liquid Glass modern dengan backdrop blur, 1px highlight,
@@ -74,7 +76,7 @@ class GlassDialog extends StatelessWidget {
   }
 }
 
-/// Helper untuk menampilkan [GlassDialog]
+/// Helper untuk menampilkan [GlassDialog] dengan animasi FadeScale
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required Widget title,
@@ -82,9 +84,19 @@ Future<T?> showGlassDialog<T>({
   List<Widget>? actions,
   Widget? icon,
 }) {
-  return showDialog<T>(
+  return showModal<T>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.45),
+    configuration: FadeScaleTransitionConfiguration(
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: LiquidMotion.duration(
+        context,
+        const Duration(milliseconds: 260),
+      ),
+      reverseTransitionDuration: LiquidMotion.duration(
+        context,
+        const Duration(milliseconds: 180),
+      ),
+    ),
     builder: (ctx) => GlassDialog(
       title: title,
       content: content,

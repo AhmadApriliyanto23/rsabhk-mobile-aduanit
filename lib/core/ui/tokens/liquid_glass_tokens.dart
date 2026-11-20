@@ -128,10 +128,14 @@ class LiquidGlassTokens {
   // 8. MOTION & SPRING CURVES (200 - 350 ms)
   // ---------------------------------------------------------------------------
   static const Duration durationFast = Duration(milliseconds: 180);
-  static const Duration durationSpring = Duration(milliseconds: 300);
-  static const Duration durationPage = Duration(milliseconds: 350);
+  static const Duration durationSpring = Duration(milliseconds: 280);
+  static const Duration durationPage = Duration(milliseconds: 320);
+  static const Duration durationStaggerStep = Duration(milliseconds: 40);
 
-  /// iOS-like bouncy fluid deceleration
-  static const Curve springCurve = Curves.easeOutCubic;
+  /// Apple-style critically damped spring deceleration (strictly bounded [0, 1])
+  static const Curve springCurve = Cubic(0.22, 1.0, 0.36, 1.0);
+
+  /// Subtle spring overshoot strictly for spatial transforms (scale / pill slide)
+  static const Curve springBounceCurve = Cubic(0.34, 1.24, 0.64, 1.0);
   static const Curve morphCurve = Curves.easeInOutCubicEmphasized;
 }

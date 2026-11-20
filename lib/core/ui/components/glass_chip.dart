@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../motion/liquid_motion.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
 /// Chip filter & opsi dengan styling Liquid Glass dan transisi spring halus.
@@ -28,7 +28,7 @@ class GlassChip extends StatelessWidget {
             : LiquidGlassTokens.primaryBlue);
 
     return AnimatedContainer(
-      duration: LiquidGlassTokens.durationFast,
+      duration: LiquidMotion.duration(context, LiquidGlassTokens.durationFast),
       curve: LiquidGlassTokens.springCurve,
       decoration: BoxDecoration(
         color: selected
@@ -59,7 +59,7 @@ class GlassChip extends StatelessWidget {
         child: InkWell(
           borderRadius: LiquidGlassTokens.borderRadiusPill,
           onTap: () {
-            HapticFeedback.lightImpact();
+            LiquidHaptics.selection();
             onSelected(!selected);
           },
           child: Padding(

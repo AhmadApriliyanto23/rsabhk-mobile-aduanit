@@ -53,6 +53,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
           ticketType = detectedType;
           isSearching = false;
         });
+        LiquidHaptics.confirm();
         showGlassSnackBar(
           context,
           message: 'Data tiket $code berhasil dimuat',
@@ -109,116 +110,132 @@ class _CekStatusPageState extends State<CekStatusPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Search Glass Card
-              GlassCard(
-                quality: GlassQuality.premium,
-                borderRadius: LiquidGlassTokens.borderRadiusXl,
-                padding: const EdgeInsets.all(22),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: LiquidGlassTokens.primaryBlue
-                                  .withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(14),
+              LiquidStaggeredEntrance(
+                index: 0,
+                child: GlassCard(
+                  quality: GlassQuality.premium,
+                  borderRadius: LiquidGlassTokens.borderRadiusXl,
+                  padding: const EdgeInsets.all(22),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: LiquidGlassTokens.primaryBlue
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.manage_search_rounded,
+                                color: LiquidGlassTokens.primaryBlue,
+                                size: 24,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.manage_search_rounded,
-                              color: LiquidGlassTokens.primaryBlue,
-                              size: 24,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    titleText,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.3,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Lacak proses tiket permohonan atau komplain',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.6),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Input & Submit Button
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            if (constraints.maxWidth < 320) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  buildTextField(),
+                                  const SizedBox(height: 12),
+                                  buildSubmitButton(),
+                                ],
+                              );
+                            }
+
+                            return Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  titleText,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.3,
-                                      ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Lacak proses tiket permohonan atau komplain',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Input & Submit Button
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          if (constraints.maxWidth < 320) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                buildTextField(),
-                                const SizedBox(height: 12),
+                                Expanded(child: buildTextField()),
+                                const SizedBox(width: 10),
                                 buildSubmitButton(),
                               ],
                             );
-                          }
-
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: buildTextField()),
-                              const SizedBox(width: 10),
-                              buildSubmitButton(),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
 
-              // Skeleton loading while searching
-              if (isSearching) ...[
-                const SizedBox(height: 20),
-                Skeletonizer(
-                  enabled: true,
-                  child: buildTrackingResultCard(isDummy: true),
-                ),
-              ] else if (searchedCode != null && ticketDetail != null) ...[
-                const SizedBox(height: 20),
-                buildTrackingResultCard(),
-              ],
+              // Skeleton loading & Result transition
+              LiquidContentTransition(
+                child: isSearching
+                    ? Padding(
+                        key: const ValueKey('tracking-skeleton'),
+                        padding: const EdgeInsets.only(top: 20),
+                        child: Skeletonizer(
+                          enabled: true,
+                          child: buildTrackingResultCard(isDummy: true),
+                        ),
+                      )
+                    : (searchedCode != null && ticketDetail != null)
+                        ? Padding(
+                            key: ValueKey('tracking-result-$searchedCode'),
+                            padding: const EdgeInsets.only(top: 20),
+                            child: buildTrackingResultCard(),
+                          )
+                        : const SizedBox.shrink(
+                            key: ValueKey('tracking-idle'),
+                          ),
+              ),
 
               const SizedBox(height: 32),
 
               // Kembali Button
-              Center(
-                child: GlassButton(
-                  variant: GlassButtonVariant.glass,
-                  onPressed: () {
-                    if (Navigator.canPop(context)) {
-                      Navigator.pop(context);
-                    }
-                  },
-                  label: 'Kembali',
+              LiquidStaggeredEntrance(
+                index: 1,
+                child: Center(
+                  child: GlassButton(
+                    variant: GlassButtonVariant.glass,
+                    onPressed: () {
+                      if (Navigator.canPop(context)) {
+                        Navigator.pop(context);
+                      }
+                    },
+                    label: 'Kembali',
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -378,7 +395,8 @@ class _CekStatusPageState extends State<CekStatusPage> {
               ],
             ),
             const SizedBox(height: 12),
-            ...ticketDetail!.history.map((item) {
+            ...ticketDetail!.history.asMap().entries.map((entry) {
+              final item = entry.value;
               final status = item['status'] ??
                   item['status_name'] ??
                   item['nama_status'] ??
@@ -386,75 +404,78 @@ class _CekStatusPageState extends State<CekStatusPage> {
               final note = item['keterangan'] ?? item['catatan'] ?? '';
               final date = item['created_at'] ?? item['tanggal'] ?? '';
 
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .surface
-                      .withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Theme.of(context).dividerColor.withValues(alpha: 0.05),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.only(top: 4, right: 10),
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: LiquidGlassTokens.primaryBlue,
-                        shape: BoxShape.circle,
-                      ),
+              return LiquidStaggeredEntrance(
+                index: entry.key,
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surface
+                        .withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Theme.of(context).dividerColor.withValues(alpha: 0.05),
                     ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                status.toString(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              if (date.toString().isNotEmpty)
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.only(top: 4, right: 10),
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: LiquidGlassTokens.primaryBlue,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
                                 Text(
-                                  date.toString(),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.5),
+                                  status.toString(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
                                   ),
                                 ),
-                            ],
-                          ),
-                          if (note.toString().isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              note.toString(),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurface
-                                    .withValues(alpha: 0.7),
-                              ),
+                                if (date.toString().isNotEmpty)
+                                  Text(
+                                    date.toString(),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.5),
+                                    ),
+                                  ),
+                              ],
                             ),
+                            if (note.toString().isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                note.toString(),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface
+                                      .withValues(alpha: 0.7),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             }),

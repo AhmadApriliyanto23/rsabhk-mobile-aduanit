@@ -2,46 +2,45 @@ import 'package:flutter/material.dart';
 import '../motion/liquid_motion.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
-/// Chip filter & opsi dengan styling Liquid Glass dan transisi spring halus.
+/// Chip filter & opsi (atau status badge jika [onSelected] == null) dengan
+/// styling Liquid Glass, kontras WCAG AA, dan target sentuh >= 48dp saat interaktif.
 class GlassChip extends StatelessWidget {
   const GlassChip({
     super.key,
     required this.label,
     required this.selected,
-    required this.onSelected,
+    this.onSelected,
     this.icon,
     this.selectedColor,
   });
 
   final String label;
   final bool selected;
-  final ValueChanged<bool> onSelected;
+  final ValueChanged<bool>? onSelected;
   final IconData? icon;
   final Color? selectedColor;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = selectedColor ??
-        (isDark
-            ? LiquidGlassTokens.primaryBlueDark
-            : LiquidGlassTokens.primaryBlue);
+    final primary = selectedColor ?? LiquidGlassTokens.primaryAccent(context);
 
-    return AnimatedContainer(
+    final pill = AnimatedContainer(
       duration: LiquidMotion.duration(context, LiquidGlassTokens.durationFast),
       curve: LiquidGlassTokens.springCurve,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         color: selected
-            ? primary.withValues(alpha: isDark ? 0.3 : 0.15)
+            ? primary.withValues(alpha: isDark ? 0.24 : 0.14)
             : (isDark
-                ? const Color(0xFF131A29).withValues(alpha: 0.6)
-                : Colors.white.withValues(alpha: 0.7)),
+                ? LiquidGlassTokens.surfaceSolidDark.withValues(alpha: 0.78)
+                : Colors.white.withValues(alpha: 0.85)),
         borderRadius: LiquidGlassTokens.borderRadiusPill,
         border: Border.all(
           color: selected
-              ? primary.withValues(alpha: 0.6)
+              ? primary.withValues(alpha: 0.65)
               : (isDark ? Colors.white : Colors.black)
-                  .withValues(alpha: isDark ? 0.12 : 0.08),
+                  .withValues(alpha: isDark ? 0.16 : 0.12),
           width: 1.0,
         ),
         boxShadow: selected
@@ -54,42 +53,57 @@ class GlassChip extends StatelessWidget {
               ]
             : null,
       ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? primary : LiquidGlassTokens.textSecondary(context),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                color: selected ? primary : LiquidGlassTokens.textPrimary(context),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (onSelected == null) {
+      return Semantics(
+        label: label,
+        child: pill,
+      );
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: LiquidGlassTokens.borderRadiusPill,
           onTap: () {
             LiquidHaptics.selection();
-            onSelected(!selected);
+            onSelected!(!selected);
           },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: selected
-                        ? primary
-                        : (isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B)),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                    color: selected
-                        ? primary
-                        : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                  ),
-                ),
-              ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              widthFactor: 1.0,
+              child: pill,
             ),
           ),
         ),

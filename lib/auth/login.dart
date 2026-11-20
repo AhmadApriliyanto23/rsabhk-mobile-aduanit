@@ -50,7 +50,7 @@ class _LoginPageState extends State<LoginPage> {
       showGlassSnackBar(
         context,
         message: 'Selamat datang, ${unitController.text.trim()}!',
-        backgroundColor: LiquidGlassTokens.accentGreen,
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.check_circle_rounded,
         duration: const Duration(seconds: 2),
       );
@@ -118,11 +118,15 @@ class _LoginPageState extends State<LoginPage> {
                                 child: Image.asset(
                                   'assets/icons/logo-fullname.png',
                                   height: 48,
+                                  cacheHeight: 144,
+                                  semanticLabel: 'Logo RSAB Harapan Kita',
                                   fit: BoxFit.contain,
                                   errorBuilder: (context, error, stackTrace) {
                                     return Image.asset(
                                       'web/icons/logo-fullname.png',
                                       height: 48,
+                                      cacheHeight: 144,
+                                      semanticLabel: 'Logo RSAB Harapan Kita',
                                       fit: BoxFit.contain,
                                     );
                                   },
@@ -138,9 +142,7 @@ class _LoginPageState extends State<LoginPage> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? LiquidGlassTokens.primaryBlueDark
-                                    : LiquidGlassTokens.primaryBlue,
+                                color: LiquidGlassTokens.primaryAccent(context),
                                 letterSpacing: 0.5,
                               ),
                               textAlign: TextAlign.center,
@@ -151,9 +153,7 @@ class _LoginPageState extends State<LoginPage> {
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
+                                color: LiquidGlassTokens.textPrimary(context),
                                 letterSpacing: -0.3,
                               ),
                               textAlign: TextAlign.center,
@@ -163,9 +163,7 @@ class _LoginPageState extends State<LoginPage> {
                               'Silakan masukkan username dan password Anda',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: isDark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
+                                color: LiquidGlassTokens.textSecondary(context),
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -210,12 +208,16 @@ class _LoginPageState extends State<LoginPage> {
                                   color: LiquidGlassTokens.primaryBlue,
                                 ),
                                 suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Tampilkan password'
+                                      : 'Sembunyikan password',
                                   icon: Icon(
                                     _obscurePassword
                                         ? Icons.visibility_off_outlined
                                         : Icons.visibility_outlined,
                                     size: 20,
-                                    color: const Color(0xFF64748B),
+                                    color:
+                                        LiquidGlassTokens.textMuted(context),
                                   ),
                                   onPressed: () {
                                     LiquidHaptics.selection();
@@ -233,44 +235,72 @@ class _LoginPageState extends State<LoginPage> {
                               },
                             ),
 
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
 
-                            // Ingat Saya & Lupa Password
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            // Ingat Saya & Lupa Password (Wrap mencegah overflow di skala teks besar + target sentuh >= 48dp)
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
                               children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    SizedBox(
-                                      height: 24,
-                                      width: 24,
-                                      child: Checkbox(
-                                        value: _rememberMe,
-                                        activeColor: LiquidGlassTokens.primaryBlue,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(6),
+                                Semantics(
+                                  checked: _rememberMe,
+                                  label: 'Ingat Saya',
+                                  child: InkWell(
+                                    borderRadius:
+                                        LiquidGlassTokens.borderRadiusSm,
+                                    onTap: () {
+                                      LiquidHaptics.selection();
+                                      setState(() {
+                                        _rememberMe = !_rememberMe;
+                                      });
+                                    },
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(right: 8),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            ExcludeSemantics(
+                                              child: Checkbox(
+                                                value: _rememberMe,
+                                                activeColor: LiquidGlassTokens
+                                                    .primaryAccent(context),
+                                                materialTapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                onChanged: (val) {
+                                                  LiquidHaptics.selection();
+                                                  setState(() {
+                                                    _rememberMe = val ?? false;
+                                                  });
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Ingat Saya',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: LiquidGlassTokens
+                                                    .textSecondary(context),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        onChanged: (val) {
-                                          LiquidHaptics.selection();
-                                          setState(() {
-                                            _rememberMe = val ?? false;
-                                          });
-                                        },
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Ingat Saya',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        color: isDark
-                                            ? const Color(0xFF94A3B8)
-                                            : const Color(0xFF475569),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                                 TextButton(
                                   onPressed: () {
@@ -283,18 +313,19 @@ class _LoginPageState extends State<LoginPage> {
                                     );
                                   },
                                   style: TextButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    minimumSize: Size.zero,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    minimumSize: const Size(48, 48),
+                                    tapTargetSize: MaterialTapTargetSize.padded,
                                   ),
                                   child: Text(
                                     'Lupa Password?',
                                     style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: isDark
-                                          ? LiquidGlassTokens.primaryBlueDark
-                                          : LiquidGlassTokens.primaryBlue,
+                                      fontSize: 13,
+                                      color: LiquidGlassTokens.primaryAccent(
+                                        context,
+                                      ),
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -302,7 +333,7 @@ class _LoginPageState extends State<LoginPage> {
                               ],
                             ),
 
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 18),
 
                             // 4. Tombol Login (Test ident: Masuk ke Akun)
                             GlassButton(
@@ -329,9 +360,7 @@ class _LoginPageState extends State<LoginPage> {
                       'RSAB Harapan Kita © 2026\nSistem Layanan dan Monitoring IT',
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark
-                            ? const Color(0xFF64748B)
-                            : const Color(0xFF94A3B8),
+                        color: LiquidGlassTokens.textMuted(context),
                         height: 1.4,
                       ),
                       textAlign: TextAlign.center,
@@ -347,7 +376,6 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget buildLabel(String text) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
@@ -355,7 +383,7 @@ class _LoginPageState extends State<LoginPage> {
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF1E293B),
+          color: LiquidGlassTokens.textSecondary(context),
         ),
       ),
     );

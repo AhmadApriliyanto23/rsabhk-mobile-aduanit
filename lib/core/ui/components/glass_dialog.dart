@@ -43,9 +43,7 @@ class GlassDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white
-                    : const Color(0xFF0F172A),
+                color: LiquidGlassTokens.textPrimary(context),
                 letterSpacing: -0.3,
               ),
               textAlign: TextAlign.center,
@@ -55,9 +53,7 @@ class GlassDialog extends StatelessWidget {
             DefaultTextStyle(
               style: TextStyle(
                 fontSize: 14,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF94A3B8)
-                    : const Color(0xFF475569),
+                color: LiquidGlassTokens.textSecondary(context),
                 height: 1.4,
               ),
               child: content,

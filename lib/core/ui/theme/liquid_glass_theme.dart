@@ -77,30 +77,30 @@ class LiquidGlassTheme {
         fillColor: const Color(0xFFF8FAFC),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         hintStyle: textTheme.bodyMedium?.copyWith(
-          color: const Color(0xFF94A3B8),
+          color: LiquidGlassTokens.textMutedLight,
           fontSize: 14,
         ),
         labelStyle: textTheme.bodyMedium?.copyWith(
-          color: const Color(0xFF475569),
+          color: LiquidGlassTokens.textSecondaryLight,
           fontWeight: FontWeight.w500,
         ),
         border: OutlineInputBorder(
           borderRadius: LiquidGlassTokens.borderRadiusMd,
-          borderSide: BorderSide(
-            color: const Color(0xFFE2E8F0),
+          borderSide: const BorderSide(
+            color: Color(0xFFE2E8F0),
             width: 1,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: LiquidGlassTokens.borderRadiusMd,
-          borderSide: BorderSide(
-            color: const Color(0xFFE2E8F0),
+          borderSide: const BorderSide(
+            color: Color(0xFFE2E8F0),
             width: 1,
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: LiquidGlassTokens.borderRadiusMd,
-          borderSide: BorderSide(
+          borderSide: const BorderSide(
             color: LiquidGlassTokens.primaryBlue,
             width: 1.5,
           ),
@@ -118,7 +118,8 @@ class LiquidGlassTheme {
           elevation: 0,
           backgroundColor: LiquidGlassTokens.primaryBlue,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(48), // WCAG 48dp minimum
+          minimumSize: const Size(48, 48), // WCAG 48dp minimum tanpa force full-width
+          tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: LiquidGlassTokens.borderRadiusMd,
@@ -127,6 +128,21 @@ class LiquidGlassTheme {
             fontWeight: FontWeight.w600,
             fontSize: 15,
           ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          shape: RoundedRectangleBorder(
+            borderRadius: LiquidGlassTokens.borderRadiusMd,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
       ),
     );
@@ -186,30 +202,30 @@ class LiquidGlassTheme {
         fillColor: const Color(0xFF161F30),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         hintStyle: textTheme.bodyMedium?.copyWith(
-          color: const Color(0xFF64748B),
+          color: LiquidGlassTokens.textMutedDark,
           fontSize: 14,
         ),
         labelStyle: textTheme.bodyMedium?.copyWith(
-          color: const Color(0xFF94A3B8),
+          color: LiquidGlassTokens.textSecondaryDark,
           fontWeight: FontWeight.w500,
         ),
         border: OutlineInputBorder(
           borderRadius: LiquidGlassTokens.borderRadiusMd,
           borderSide: BorderSide(
-            color: Colors.white.withValues(alpha: 0.12),
+            color: Colors.white.withValues(alpha: 0.16),
             width: 1,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: LiquidGlassTokens.borderRadiusMd,
           borderSide: BorderSide(
-            color: Colors.white.withValues(alpha: 0.12),
+            color: Colors.white.withValues(alpha: 0.16),
             width: 1,
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: LiquidGlassTokens.borderRadiusMd,
-          borderSide: BorderSide(
+          borderSide: const BorderSide(
             color: LiquidGlassTokens.primaryBlueDark,
             width: 1.5,
           ),
@@ -218,9 +234,10 @@ class LiquidGlassTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: LiquidGlassTokens.primaryBlueDark,
+          backgroundColor: LiquidGlassTokens.primaryButtonDark,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: LiquidGlassTokens.borderRadiusMd,
@@ -229,6 +246,21 @@ class LiquidGlassTheme {
             fontWeight: FontWeight.w600,
             fontSize: 15,
           ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          shape: RoundedRectangleBorder(
+            borderRadius: LiquidGlassTokens.borderRadiusMd,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
       ),
     );

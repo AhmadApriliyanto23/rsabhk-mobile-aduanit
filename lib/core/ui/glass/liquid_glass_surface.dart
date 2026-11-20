@@ -54,20 +54,34 @@ class LiquidGlassSurface extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final mediaQuery = MediaQuery.maybeOf(context);
 
-    // Cek apakah sistem menyalakan Reduce Transparency / Aksesibilitas
+    // Cek apakah sistem menyalakan Reduce Transparency / High Contrast / Aksesibilitas
+    final bool highContrast = mediaQuery?.highContrast ?? false;
+    final bool reduceTransparency =
+        (mediaQuery?.accessibleNavigation ?? false) || highContrast;
     final bool preferSolid =
-        (mediaQuery?.accessibleNavigation ?? false) ||
-        quality == GlassQuality.fallback;
+        reduceTransparency || quality == GlassQuality.fallback;
 
     final effectiveRadius = borderRadius ?? LiquidGlassTokens.borderRadiusLg;
 
-    // Warna dasar kaca
-    final Color effectiveFill = tint ??
-        (isDark
-            ? LiquidGlassTokens.glassFillDark
-            : LiquidGlassTokens.glassFillLight);
+    // Warna dasar kaca atau solid fallback yang terjamin kontrasnya
+    final Color effectiveFill;
+    if (tint != null) {
+      effectiveFill = highContrast ? tint!.withValues(alpha: 1.0) : tint!;
+    } else if (highContrast) {
+      effectiveFill = isDark
+          ? LiquidGlassTokens.surfaceSolidDark
+          : LiquidGlassTokens.surfaceSolidLight;
+    } else if (preferSolid) {
+      effectiveFill = isDark
+          ? LiquidGlassTokens.fallbackFillDark
+          : LiquidGlassTokens.fallbackFillLight;
+    } else {
+      effectiveFill = isDark
+          ? LiquidGlassTokens.glassFillDark
+          : LiquidGlassTokens.glassFillLight;
+    }
 
-    // Border highlight gradient (Specular light reflecting from top)
+    // Border highlight gradient atau border kontras tinggi untuk solid mode
     final Gradient effectiveBorderGradient = borderGradient ??
         LinearGradient(
           begin: Alignment.topLeft,
@@ -76,6 +90,21 @@ class LiquidGlassSurface extends StatelessWidget {
               ? LiquidGlassTokens.borderGradientDark
               : LiquidGlassTokens.borderGradientLight,
         );
+
+    final double effectiveBorderWidth =
+        highContrast && borderWidth < 1.5 ? 1.5 : borderWidth;
+
+    final Color? effectiveBorderColor;
+    if (highContrast) {
+      effectiveBorderColor = borderColor ??
+          (isDark ? Colors.white : LiquidGlassTokens.textPrimaryLight);
+    } else if (preferSolid && borderColor == null && borderGradient == null) {
+      effectiveBorderColor = isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : LiquidGlassTokens.textPrimaryLight.withValues(alpha: 0.10);
+    } else {
+      effectiveBorderColor = borderColor;
+    }
 
     final double blurSigma = switch (quality) {
       GlassQuality.premium => LiquidGlassTokens.blurPremium,
@@ -98,7 +127,7 @@ class LiquidGlassSurface extends StatelessWidget {
       child: child,
     );
 
-    // Bungkus dengan BackdropFilter jika tidak dalam mode fallback
+    // Bungkus dengan BackdropFilter hanya jika aktif (bukan mode fallback / reduce transparency)
     if (!preferSolid && blurSigma > 0.0) {
       content = BackdropFilter(
         filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
@@ -122,8 +151,8 @@ class LiquidGlassSurface extends StatelessWidget {
           foregroundPainter: _GlassBorderPainter(
             borderRadius: effectiveRadius,
             gradient: effectiveBorderGradient,
-            color: borderColor,
-            borderWidth: borderWidth,
+            color: effectiveBorderColor,
+            borderWidth: effectiveBorderWidth,
           ),
           child: content,
         ),

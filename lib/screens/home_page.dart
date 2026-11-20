@@ -179,9 +179,8 @@ class _HomePageState extends State<HomePage> {
                                 'RSAB Harapan Kita',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B),
+                                  color:
+                                      LiquidGlassTokens.textSecondary(context),
                                 ),
                               ),
                             ],
@@ -194,13 +193,16 @@ class _HomePageState extends State<HomePage> {
 
                 const SizedBox(height: LiquidGlassTokens.space24),
 
-                Text(
-                  'Menu Utama',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF1E293B),
-                    letterSpacing: -0.2,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Menu Utama',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: LiquidGlassTokens.textPrimary(context),
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
 
@@ -226,7 +228,7 @@ class _HomePageState extends State<HomePage> {
                     icon: Icons.pending_actions_rounded,
                     title: 'Cek Status Permintaan',
                     subtitle: 'Pantau status dan progres permintaan IT',
-                    color: LiquidGlassTokens.accentGreen,
+                    color: LiquidGlassTokens.accentGreenAccessible,
                     onTap: () {
                       _navigateTo(const CekStatusPage(), 2);
                     },
@@ -280,7 +282,7 @@ class _HomePageState extends State<HomePage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: LiquidGlassTokens.space16),
       child: GlassCard(
-        quality: GlassQuality.standard,
+        quality: GlassQuality.fallback,
         elevation: 1.5,
         onTap: onTap,
         padding: const EdgeInsets.all(LiquidGlassTokens.space16),
@@ -305,7 +307,7 @@ class _HomePageState extends State<HomePage> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: LiquidGlassTokens.textPrimary(context),
                       letterSpacing: -0.2,
                     ),
                   ),
@@ -314,9 +316,7 @@ class _HomePageState extends State<HomePage> {
                     subtitle,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF64748B),
+                      color: LiquidGlassTokens.textSecondary(context),
                       height: 1.3,
                     ),
                   ),
@@ -327,9 +327,7 @@ class _HomePageState extends State<HomePage> {
             Icon(
               Icons.arrow_forward_ios_rounded,
               size: 14,
-              color: isDark
-                  ? const Color(0xFF64748B)
-                  : const Color(0xFF94A3B8),
+              color: LiquidGlassTokens.textSecondary(context),
             ),
           ],
         ),

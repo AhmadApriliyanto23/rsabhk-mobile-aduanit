@@ -370,11 +370,11 @@ class _RequestFormPageState extends State<RequestFormPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header Glass Card
+                // Header Glass Card (aktif glass 2/3)
                 LiquidStaggeredEntrance(
                   index: 0,
                   child: GlassCard(
-                    quality: GlassQuality.premium,
+                    quality: GlassQuality.standard,
                     padding: const EdgeInsets.all(20),
                     borderRadius: LiquidGlassTokens.borderRadiusXl,
                     child: Row(
@@ -386,9 +386,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                 .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.post_add_rounded,
-                            color: LiquidGlassTokens.primaryBlue,
+                            color: LiquidGlassTokens.primaryAccent(context),
                             size: 28,
                           ),
                         ),
@@ -409,10 +409,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                               Text(
                                 'Silakan lengkapi data berikut untuk mengajukan permintaan layanan IT.',
                                 style: TextStyle(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface
-                                      .withValues(alpha: 0.6),
+                                  color: LiquidGlassTokens.textSecondary(context),
                                   fontSize: 12,
                                 ),
                               ),
@@ -426,11 +423,11 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
                 const SizedBox(height: 18),
 
-                // Form Section Card
+                // Form Section Card (permukaan solid untuk form padat)
                 LiquidStaggeredEntrance(
                   index: 1,
                   child: GlassCard(
-                    quality: GlassQuality.standard,
+                    quality: GlassQuality.fallback,
                     padding: const EdgeInsets.all(20),
                     borderRadius: LiquidGlassTokens.borderRadiusXl,
                     child: Column(
@@ -458,9 +455,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
                             'Pilih Unit Kerja',
                             Icons.business_rounded,
                           ).copyWith(
-                            suffixIcon: const Icon(
+                            suffixIcon: Icon(
                               Icons.arrow_drop_down_rounded,
-                              color: LiquidGlassTokens.primaryBlue,
+                              color: LiquidGlassTokens.primaryAccent(context),
                             ),
                           ),
                           validator: (value) {
@@ -629,11 +626,11 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
                 const SizedBox(height: 18),
 
-                // Card Lampiran File
+                // Card Lampiran File (permukaan solid)
                 LiquidStaggeredEntrance(
                   index: 2,
                   child: GlassCard(
-                    quality: GlassQuality.standard,
+                    quality: GlassQuality.fallback,
                     padding: const EdgeInsets.all(20),
                     borderRadius: LiquidGlassTokens.borderRadiusXl,
                     child: Column(
@@ -644,10 +641,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                           'Format file: PNG, JPG, JPEG, PDF. Maksimal 5 MB per file.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withValues(alpha: 0.6),
+                            color: LiquidGlassTokens.textSecondary(context),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -676,14 +670,15 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                 border: Border.all(
                                   color: Theme.of(context)
                                       .dividerColor
-                                      .withValues(alpha: 0.08),
+                                      .withValues(alpha: 0.12),
                                 ),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.insert_drive_file_rounded,
-                                    color: LiquidGlassTokens.primaryBlue,
+                                    color:
+                                        LiquidGlassTokens.primaryAccent(context),
                                     size: 22,
                                   ),
                                   const SizedBox(width: 12),
@@ -702,20 +697,23 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                           ),
                                         ),
                                         const SizedBox(height: 2),
-                                        const Text(
+                                        Text(
                                           'File lampiran',
                                           style: TextStyle(
                                             fontSize: 11,
-                                            color: Colors.grey,
+                                            color: LiquidGlassTokens.textMuted(
+                                              context,
+                                            ),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
                                   IconButton(
+                                    tooltip: 'Hapus lampiran',
                                     icon: const Icon(
                                       Icons.delete_outline_rounded,
-                                      color: Colors.redAccent,
+                                      color: LiquidGlassTokens.accentRed,
                                       size: 20,
                                     ),
                                     onPressed: () => hapusFile(index),
@@ -732,94 +730,134 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
                 const SizedBox(height: 18),
 
-                // Card Captcha & Actions
+                // Card Captcha & Actions (aktif glass 3/3)
                 LiquidStaggeredEntrance(
                   index: 3,
                   child: GlassCard(
-                    quality: GlassQuality.premium,
+                    quality: GlassQuality.standard,
                     padding: const EdgeInsets.all(20),
                     borderRadius: LiquidGlassTokens.borderRadiusXl,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         buildLabel('Captcha'),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              height: 48,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 14),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final largeText =
+                                MediaQuery.textScalerOf(context).scale(14) > 18;
+                            final captchaDisplay = Container(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              padding: const EdgeInsets.only(left: 14, right: 4),
                               decoration: BoxDecoration(
                                 color: LiquidGlassTokens.primaryBlue
                                     .withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: LiquidGlassTokens.primaryBlue
-                                      .withValues(alpha: 0.2),
+                                      .withValues(alpha: 0.25),
                                 ),
                               ),
-                              alignment: Alignment.center,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    currentCaptcha.split('').join(' '),
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      fontStyle: FontStyle.italic,
-                                      letterSpacing: 2,
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        currentCaptcha.split('').join(' '),
+                                        style: const TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w800,
+                                          fontStyle: FontStyle.italic,
+                                          letterSpacing: 2,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  InkWell(
-                                    onTap: () {
-                                      LiquidHaptics.selection();
-                                      generateCaptcha(animate: true);
-                                    },
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: AnimatedRotation(
-                                      turns: _captchaTurns,
-                                      duration: LiquidMotion.duration(
-                                        context,
-                                        LiquidGlassTokens.durationSpring,
-                                      ),
-                                      curve: LiquidGlassTokens.springCurve,
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(4),
-                                        child: Icon(
-                                          Icons.refresh_rounded,
-                                          size: 18,
-                                          color: LiquidGlassTokens.primaryBlue,
+                                  const SizedBox(width: 4),
+                                  Semantics(
+                                    button: true,
+                                    label: 'Muat ulang captcha',
+                                    child: Tooltip(
+                                      message: 'Muat ulang captcha',
+                                      child: InkWell(
+                                        onTap: () {
+                                          LiquidHaptics.selection();
+                                          generateCaptcha(animate: true);
+                                        },
+                                        borderRadius: BorderRadius.circular(24),
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minWidth: 48,
+                                            minHeight: 48,
+                                          ),
+                                          child: Center(
+                                            child: AnimatedRotation(
+                                              turns: _captchaTurns,
+                                              duration: LiquidMotion.duration(
+                                                context,
+                                                LiquidGlassTokens.durationSpring,
+                                              ),
+                                              curve:
+                                                  LiquidGlassTokens.springCurve,
+                                              child: Icon(
+                                                Icons.refresh_rounded,
+                                                size: 18,
+                                                color: LiquidGlassTokens
+                                                    .primaryAccent(context),
+                                              ),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextFormField(
-                                controller: captchaController,
-                                keyboardType: TextInputType.number,
-                                decoration: inputDecoration(
-                                  'Masukkan captcha',
-                                  Icons.security_rounded,
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Captcha wajib diisi';
-                                  }
-                                  if (value.trim() != currentCaptcha) {
-                                    return 'Captcha tidak sesuai';
-                                  }
-                                  return null;
-                                },
+                            );
+
+                            final captchaField = TextFormField(
+                              controller: captchaController,
+                              keyboardType: TextInputType.number,
+                              decoration: inputDecoration(
+                                'Masukkan captcha',
+                                Icons.security_rounded,
                               ),
-                            ),
-                          ],
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Captcha wajib diisi';
+                                }
+                                if (value.trim() != currentCaptcha) {
+                                  return 'Captcha tidak sesuai';
+                                }
+                                return null;
+                              },
+                            );
+
+                            if (constraints.maxWidth < 300 || largeText) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: captchaDisplay,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  captchaField,
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                captchaDisplay,
+                                const SizedBox(width: 10),
+                                Expanded(child: captchaField),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 24),
 
@@ -858,9 +896,10 @@ class _RequestFormPageState extends State<RequestFormPage> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 13,
+          color: LiquidGlassTokens.textSecondary(context),
           letterSpacing: -0.1,
         ),
       ),
@@ -868,26 +907,41 @@ class _RequestFormPageState extends State<RequestFormPage> {
   }
 
   InputDecoration inputDecoration(String hint, IconData icon) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(icon, size: 20, color: LiquidGlassTokens.primaryBlue),
+      hintStyle: TextStyle(
+        color: LiquidGlassTokens.textMuted(context),
+        fontSize: 14,
+      ),
+      prefixIcon: Icon(
+        icon,
+        size: 20,
+        color: LiquidGlassTokens.primaryAccent(context),
+      ),
       filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.06),
+      fillColor: isDark
+          ? const Color(0xFF131A29).withValues(alpha: 0.72)
+          : Colors.white.withValues(alpha: 0.90),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+        borderSide: BorderSide(
+          color: (isDark ? Colors.white : const Color(0xFF64748B))
+              .withValues(alpha: isDark ? 0.22 : 0.30),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
         borderSide: BorderSide(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+          color: (isDark ? Colors.white : const Color(0xFF64748B))
+              .withValues(alpha: isDark ? 0.22 : 0.30),
         ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
-        borderSide: const BorderSide(
-          color: LiquidGlassTokens.primaryBlue,
+        borderSide: BorderSide(
+          color: LiquidGlassTokens.primaryAccent(context),
           width: 1.5,
         ),
       ),
@@ -901,6 +955,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
         String query = '';
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
             final filteredList = (_apiUnits ?? daftarUnit).where((unit) {
               return unit.toLowerCase().contains(query.toLowerCase());
             }).toList();
@@ -920,6 +975,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Tutup',
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(context),
                       ),
@@ -934,19 +990,39 @@ class _RequestFormPageState extends State<RequestFormPage> {
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: 'Cari nama unit kerja...',
-                      prefixIcon: const Icon(
+                      hintStyle: TextStyle(
+                        color: LiquidGlassTokens.textMuted(context),
+                        fontSize: 14,
+                      ),
+                      prefixIcon: Icon(
                         Icons.search_rounded,
-                        color: LiquidGlassTokens.primaryBlue,
+                        color: LiquidGlassTokens.primaryAccent(context),
                       ),
                       filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.08),
+                      fillColor: isDark
+                          ? const Color(0xFF131A29).withValues(alpha: 0.72)
+                          : Colors.white.withValues(alpha: 0.90),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
+                        borderSide: BorderSide(
+                          color: (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF64748B))
+                              .withValues(alpha: isDark ? 0.22 : 0.30),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF64748B))
+                              .withValues(alpha: isDark ? 0.22 : 0.30),
+                        ),
                       ),
                     ),
                     onChanged: (val) {
@@ -958,10 +1034,13 @@ class _RequestFormPageState extends State<RequestFormPage> {
                 ),
                 Expanded(
                   child: filteredList.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Text(
                             'Unit kerja tidak ditemukan',
-                            style: TextStyle(color: Colors.grey, fontSize: 13),
+                            style: TextStyle(
+                              color: LiquidGlassTokens.textMuted(context),
+                              fontSize: 13,
+                            ),
                           ),
                         )
                       : ListView.separated(
@@ -974,40 +1053,47 @@ class _RequestFormPageState extends State<RequestFormPage> {
                             height: 1,
                             color: Theme.of(context)
                                 .dividerColor
-                                .withValues(alpha: 0.06),
+                                .withValues(alpha: 0.08),
                           ),
                           itemBuilder: (context, index) {
                             final unit = filteredList[index];
                             final isSelected = selectedUnit == unit;
 
-                            return ListTile(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              tileColor: isSelected
-                                  ? LiquidGlassTokens.primaryBlue
-                                      .withValues(alpha: 0.1)
-                                  : null,
-                              title: Text(
-                                unit,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: isSelected
-                                      ? LiquidGlassTokens.primaryBlue
-                                      : null,
+                            return RepaintBoundary(
+                              child: ListTile(
+                                minTileHeight: 52,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
+                                tileColor: isSelected
+                                    ? LiquidGlassTokens.primaryBlue
+                                        .withValues(alpha: 0.1)
+                                    : null,
+                                title: Text(
+                                  unit,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? LiquidGlassTokens.primaryAccent(
+                                            context,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                                trailing: isSelected
+                                    ? Icon(
+                                        Icons.check_circle_rounded,
+                                        color: LiquidGlassTokens.primaryAccent(
+                                          context,
+                                        ),
+                                        size: 20,
+                                      )
+                                    : null,
+                                onTap: () => Navigator.pop(context, unit),
                               ),
-                              trailing: isSelected
-                                  ? const Icon(
-                                      Icons.check_circle_rounded,
-                                      color: LiquidGlassTokens.primaryBlue,
-                                      size: 20,
-                                    )
-                                  : null,
-                              onTap: () => Navigator.pop(context, unit),
                             );
                           },
                         ),

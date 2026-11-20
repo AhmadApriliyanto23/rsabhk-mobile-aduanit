@@ -236,11 +236,11 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Card Utama Form Komplain IT
+              // Card Utama Form Komplain IT (permukaan solid untuk form padat)
               LiquidStaggeredEntrance(
                 index: 0,
                 child: GlassCard(
-                  quality: GlassQuality.premium,
+                  quality: GlassQuality.fallback,
                   borderRadius: LiquidGlassTokens.borderRadiusXl,
                   padding: const EdgeInsets.all(22),
                   child: Form(
@@ -258,9 +258,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                     .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.support_agent_rounded,
-                                color: LiquidGlassTokens.primaryBlue,
+                                color: LiquidGlassTokens.primaryAccent(context),
                                 size: 26,
                               ),
                             ),
@@ -282,10 +282,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                     'Laporkan kendala hardware, software, atau jaringan',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.6),
+                                      color: LiquidGlassTokens.textSecondary(
+                                        context,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -298,15 +297,16 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
 
                         // 1. Jenis Pelapor
                         buildLabel('Jenis Pelapor'),
-                        Row(
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
                           children: [
                             buildRadioOption('Internal'),
-                            const SizedBox(width: 24),
                             buildRadioOption('External'),
                           ],
                         ),
 
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
 
                         LiquidAnimatedExpand(
                           show: selectedJenisPelapor == 'Internal',
@@ -369,12 +369,14 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                             crossAxisCount: 2,
                             crossAxisSpacing: 10,
                             mainAxisSpacing: 10,
-                            childAspectRatio: 2.3,
+                            mainAxisExtent: 64,
                           ),
                           itemCount: daftarKategori.length,
                           itemBuilder: (context, index) {
                             final item = daftarKategori[index];
                             final isSelected = selectedKategori == item['name'];
+                            final accent =
+                                LiquidGlassTokens.primaryAccent(context);
 
                             return InkWell(
                               onTap: () {
@@ -391,7 +393,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                 ),
                                 curve: LiquidGlassTokens.springCurve,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                                  horizontal: 8,
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
@@ -401,14 +403,14 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                       : Theme.of(context)
                                           .colorScheme
                                           .surface
-                                          .withValues(alpha: 0.35),
+                                          .withValues(alpha: 0.45),
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: isSelected
-                                        ? LiquidGlassTokens.primaryBlue
+                                        ? accent
                                         : Theme.of(context)
                                             .dividerColor
-                                            .withValues(alpha: 0.1),
+                                            .withValues(alpha: 0.16),
                                     width: isSelected ? 1.5 : 1,
                                   ),
                                 ),
@@ -417,7 +419,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                     Radio<String>(
                                       value: item['name'],
                                       groupValue: selectedKategori,
-                                      activeColor: LiquidGlassTokens.primaryBlue,
+                                      activeColor: accent,
                                       materialTapTargetSize:
                                           MaterialTapTargetSize.shrinkWrap,
                                       onChanged: (val) {
@@ -430,9 +432,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                     Icon(
                                       item['icon'],
                                       size: 18,
-                                      color: isSelected
-                                          ? LiquidGlassTokens.primaryBlue
-                                          : item['color'],
+                                      color: isSelected ? accent : item['color'],
                                     ),
                                     const SizedBox(width: 6),
                                     Expanded(
@@ -444,8 +444,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                               ? FontWeight.bold
                                               : FontWeight.w500,
                                           color: isSelected
-                                              ? LiquidGlassTokens.primaryBlue
-                                              : null,
+                                              ? accent
+                                              : LiquidGlassTokens.textPrimary(
+                                                  context,
+                                                ),
                                         ),
                                         overflow: TextOverflow.ellipsis,
                                         maxLines: 2,
@@ -483,14 +485,16 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Icon(Icons.info_outline_rounded,
-                                color: Color(0xFFE11D48), size: 14),
+                                color: Color(0xFFBE123C), size: 14),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 'Nomor telepon akan digunakan sebagai verifikasi pembatalan komplain dengan memasukkan 4 digit terakhir.',
                                 style: TextStyle(
-                                  color: const Color(0xFFE11D48)
-                                      .withValues(alpha: 0.9),
+                                  color: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? const Color(0xFFFDA4AF)
+                                      : const Color(0xFFBE123C),
                                   fontSize: 11,
                                   fontStyle: FontStyle.italic,
                                 ),
@@ -533,10 +537,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         Text(
                           'Contoh: Komputer, Printer, Jaringan internet, Monitor, dan lain-lain.',
                           style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withValues(alpha: 0.55),
+                            color: LiquidGlassTokens.textMuted(context),
                             fontSize: 11,
                             fontStyle: FontStyle.italic,
                           ),
@@ -562,10 +563,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         Text(
                           'Contoh: Komputer tidak dapat menyala, Printer tidak bisa mencetak, Jaringan internet lambat, Monitor berkedip, dan lain-lain.',
                           style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withValues(alpha: 0.55),
+                            color: LiquidGlassTokens.textMuted(context),
                             fontSize: 11,
                             fontStyle: FontStyle.italic,
                           ),
@@ -574,77 +572,117 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         const SizedBox(height: 20),
 
                         // 7. Captcha
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              height: 48,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 14),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final largeText =
+                                MediaQuery.textScalerOf(context).scale(14) > 18;
+                            final captchaDisplay = Container(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              padding: const EdgeInsets.only(left: 14, right: 4),
                               decoration: BoxDecoration(
                                 color: LiquidGlassTokens.primaryBlue
                                     .withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: LiquidGlassTokens.primaryBlue
-                                      .withValues(alpha: 0.2),
+                                      .withValues(alpha: 0.25),
                                 ),
                               ),
-                              alignment: Alignment.center,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    currentCaptcha.split('').join(' '),
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      fontStyle: FontStyle.italic,
-                                      letterSpacing: 2,
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        currentCaptcha.split('').join(' '),
+                                        style: const TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w800,
+                                          fontStyle: FontStyle.italic,
+                                          letterSpacing: 2,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  InkWell(
-                                    onTap: () {
-                                      LiquidHaptics.selection();
-                                      generateCaptcha(animate: true);
-                                    },
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: AnimatedRotation(
-                                      turns: _captchaTurns,
-                                      duration: LiquidMotion.duration(
-                                        context,
-                                        LiquidGlassTokens.durationSpring,
-                                      ),
-                                      curve: LiquidGlassTokens.springCurve,
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(4),
-                                        child: Icon(
-                                          Icons.refresh_rounded,
-                                          size: 18,
-                                          color: LiquidGlassTokens.primaryBlue,
+                                  const SizedBox(width: 4),
+                                  Semantics(
+                                    button: true,
+                                    label: 'Muat ulang captcha',
+                                    child: Tooltip(
+                                      message: 'Muat ulang captcha',
+                                      child: InkWell(
+                                        onTap: () {
+                                          LiquidHaptics.selection();
+                                          generateCaptcha(animate: true);
+                                        },
+                                        borderRadius: BorderRadius.circular(24),
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minWidth: 48,
+                                            minHeight: 48,
+                                          ),
+                                          child: Center(
+                                            child: AnimatedRotation(
+                                              turns: _captchaTurns,
+                                              duration: LiquidMotion.duration(
+                                                context,
+                                                LiquidGlassTokens.durationSpring,
+                                              ),
+                                              curve:
+                                                  LiquidGlassTokens.springCurve,
+                                              child: Icon(
+                                                Icons.refresh_rounded,
+                                                size: 18,
+                                                color: LiquidGlassTokens
+                                                    .primaryAccent(context),
+                                              ),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextFormField(
-                                controller: captchaController,
-                                keyboardType: TextInputType.number,
-                                decoration: inputDecoration('Masukkan captcha'),
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Wajib diisi';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                          ],
+                            );
+
+                            final captchaField = TextFormField(
+                              controller: captchaController,
+                              keyboardType: TextInputType.number,
+                              decoration: inputDecoration('Masukkan captcha'),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Wajib diisi';
+                                }
+                                return null;
+                              },
+                            );
+
+                            if (constraints.maxWidth < 300 || largeText) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: captchaDisplay,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  captchaField,
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                captchaDisplay,
+                                const SizedBox(width: 10),
+                                Expanded(child: captchaField),
+                              ],
+                            );
+                          },
                         ),
 
                         const SizedBox(height: 24),
@@ -698,34 +736,37 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
         });
       },
       borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Radio<String>(
-              value: value,
-              groupValue: selectedJenisPelapor,
-              activeColor: LiquidGlassTokens.primaryBlue,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              onChanged: (val) {
-                if (val != null) {
-                  LiquidHaptics.selection();
-                  setState(() {
-                    selectedJenisPelapor = val;
-                  });
-                }
-              },
-            ),
-            const SizedBox(width: 4),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Radio<String>(
+                value: value,
+                groupValue: selectedJenisPelapor,
+                activeColor: LiquidGlassTokens.primaryAccent(context),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (val) {
+                  if (val != null) {
+                    LiquidHaptics.selection();
+                    setState(() {
+                      selectedJenisPelapor = val;
+                    });
+                  }
+                },
               ),
-            ),
-          ],
+              const SizedBox(width: 4),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -741,13 +782,13 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           style: TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 13,
-            color: Theme.of(context).colorScheme.onSurface,
+            color: LiquidGlassTokens.textPrimary(context),
           ),
           children: const [
             TextSpan(
               text: ' *',
               style: TextStyle(
-                color: Color(0xFFE11D48),
+                color: LiquidGlassTokens.accentRed,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -758,38 +799,53 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
   }
 
   InputDecoration inputDecoration(String hint) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InputDecoration(
       hintText: hint,
+      hintStyle: TextStyle(
+        color: LiquidGlassTokens.textMuted(context),
+        fontSize: 14,
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       isDense: true,
       filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.06),
+      fillColor: isDark
+          ? const Color(0xFF131A29).withValues(alpha: 0.72)
+          : Colors.white.withValues(alpha: 0.90),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
         borderSide: BorderSide(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+          color: (isDark ? Colors.white : const Color(0xFF64748B))
+              .withValues(alpha: isDark ? 0.22 : 0.30),
         ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
         borderSide: BorderSide(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+          color: (isDark ? Colors.white : const Color(0xFF64748B))
+              .withValues(alpha: isDark ? 0.22 : 0.30),
         ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
-        borderSide: const BorderSide(
-          color: LiquidGlassTokens.primaryBlue,
+        borderSide: BorderSide(
+          color: LiquidGlassTokens.primaryAccent(context),
           width: 1.5,
         ),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
-        borderSide: const BorderSide(color: Colors.red, width: 1),
+        borderSide: const BorderSide(
+          color: LiquidGlassTokens.accentRed,
+          width: 1,
+        ),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
-        borderSide: const BorderSide(color: Colors.red, width: 1.5),
+        borderSide: const BorderSide(
+          color: LiquidGlassTokens.accentRed,
+          width: 1.5,
+        ),
       ),
     );
   }

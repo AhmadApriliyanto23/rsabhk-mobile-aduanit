@@ -17,12 +17,14 @@ class LiquidAuroraBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool highContrast =
+        MediaQuery.maybeOf(context)?.highContrast ?? false;
 
     final baseColor = isDark
         ? LiquidGlassTokens.backgroundDark
         : LiquidGlassTokens.backgroundLight;
 
-    if (!showAurora) {
+    if (!showAurora || highContrast) {
       return Container(
         color: baseColor,
         child: child,
@@ -36,67 +38,75 @@ class LiquidAuroraBackground extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Ambient Aurora Orbs
-          Positioned(
-            top: -120,
-            left: -80,
-            width: 360,
-            height: 360,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      (isDark
-                              ? LiquidGlassTokens.auroraIndigo
-                              : LiquidGlassTokens.auroraCyan)
-                          .withValues(alpha: isDark ? 0.18 : 0.12),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 220,
-            right: -100,
-            width: 380,
-            height: 380,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      (isDark
-                              ? LiquidGlassTokens.auroraPurple
-                              : LiquidGlassTokens.auroraBlue)
-                          .withValues(alpha: isDark ? 0.16 : 0.08),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -80,
-            left: 20,
-            width: 320,
-            height: 320,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      (isDark
-                              ? LiquidGlassTokens.primaryBlueDark
-                              : LiquidGlassTokens.accentGreen)
-                          .withValues(alpha: isDark ? 0.14 : 0.07),
-                      Colors.transparent,
+          // Ambient Aurora Orbs diisolasi dalam RepaintBoundary agar scroll konten
+          // tidak memicu repaint ulang radial gradient besar, dan dikecualikan dari semantics.
+          Positioned.fill(
+            child: ExcludeSemantics(
+              child: RepaintBoundary(
+                child: IgnorePointer(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Positioned(
+                        top: -120,
+                        left: -80,
+                        width: 360,
+                        height: 360,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                (isDark
+                                        ? LiquidGlassTokens.auroraIndigo
+                                        : LiquidGlassTokens.auroraCyan)
+                                    .withValues(alpha: isDark ? 0.18 : 0.12),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 220,
+                        right: -100,
+                        width: 380,
+                        height: 380,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                (isDark
+                                        ? LiquidGlassTokens.auroraPurple
+                                        : LiquidGlassTokens.auroraBlue)
+                                    .withValues(alpha: isDark ? 0.16 : 0.08),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: -80,
+                        left: 20,
+                        width: 320,
+                        height: 320,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                (isDark
+                                        ? LiquidGlassTokens.primaryBlueDark
+                                        : LiquidGlassTokens.accentGreen)
+                                    .withValues(alpha: isDark ? 0.14 : 0.07),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),

@@ -11,6 +11,7 @@ void showGlassSnackBar(
   SnackBarAction? action,
 }) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
+  final bool highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
   final effectiveBg = backgroundColor ??
       (isDark
           ? const Color(0xFF1E293B)
@@ -27,11 +28,11 @@ void showGlassSnackBar(
       content: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: effectiveBg.withValues(alpha: 0.92),
+          color: effectiveBg.withValues(alpha: highContrast ? 1.0 : 0.94),
           borderRadius: LiquidGlassTokens.borderRadiusPill,
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.18),
-            width: 1.0,
+            color: Colors.white.withValues(alpha: highContrast ? 0.9 : 0.18),
+            width: highContrast ? 1.5 : 1.0,
           ),
           boxShadow: [
             BoxShadow(
@@ -63,9 +64,9 @@ void showGlassSnackBar(
                 onPressed: action.onPressed,
                 style: TextButton.styleFrom(
                   foregroundColor: LiquidGlassTokens.primaryBlueDark,
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                 ),
                 child: Text(
                   action.label,

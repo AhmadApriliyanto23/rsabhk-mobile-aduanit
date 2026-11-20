@@ -127,101 +127,116 @@ class GlassFloatingNavBar extends StatelessWidget {
                             final item = items[index];
                             final isSelected = index == activeIndex;
 
-                            final activeColor = isDark
-                                ? LiquidGlassTokens.primaryBlueDark
-                                : LiquidGlassTokens.primaryBlue;
-                            final inactiveColor = isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B);
+                            final activeColor =
+                                LiquidGlassTokens.primaryAccent(context);
+                            final inactiveColor =
+                                LiquidGlassTokens.textSecondary(context);
+                            final semanticLabel = item.badge != null
+                                ? '${item.label}, ${item.badge} notifikasi'
+                                : item.label;
 
                             return Expanded(
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  borderRadius:
-                                      LiquidGlassTokens.borderRadiusPill,
-                                  onTap: () {
-                                    if (!isSelected) {
-                                      LiquidHaptics.selection();
-                                      onTap(index);
-                                    }
-                                  },
-                                  child: Center(
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        // Icon dengan spring scale & badge bila ada
-                                        Stack(
-                                          clipBehavior: Clip.none,
-                                          children: [
-                                            AnimatedScale(
-                                              scale: isSelected ? 1.08 : 1.0,
-                                              duration: LiquidMotion.duration(
-                                                context,
-                                                LiquidGlassTokens.durationFast,
+                              child: Semantics(
+                                button: true,
+                                selected: isSelected,
+                                label: semanticLabel,
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    borderRadius:
+                                        LiquidGlassTokens.borderRadiusPill,
+                                    onTap: () {
+                                      if (!isSelected) {
+                                        LiquidHaptics.selection();
+                                        onTap(index);
+                                      }
+                                    },
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          // Icon dengan spring scale & badge bila ada
+                                          Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              AnimatedScale(
+                                                scale: isSelected ? 1.08 : 1.0,
+                                                duration: LiquidMotion.duration(
+                                                  context,
+                                                  LiquidGlassTokens.durationFast,
+                                                ),
+                                                curve: LiquidGlassTokens
+                                                    .springBounceCurve,
+                                                child: Icon(
+                                                  isSelected
+                                                      ? (item.selectedIcon ??
+                                                          item.icon)
+                                                      : item.icon,
+                                                  size: 22,
+                                                  color: isSelected
+                                                      ? activeColor
+                                                      : inactiveColor,
+                                                ),
                                               ),
-                                              curve: LiquidGlassTokens
-                                                  .springBounceCurve,
-                                              child: Icon(
-                                                isSelected
-                                                    ? (item.selectedIcon ??
-                                                        item.icon)
-                                                    : item.icon,
-                                                size: 22,
-                                                color: isSelected
-                                                    ? activeColor
-                                                    : inactiveColor,
-                                              ),
-                                            ),
-                                            if (item.badge != null)
-                                              Positioned(
-                                                top: -4,
-                                                right: -8,
-                                                child: Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 5,
-                                                    vertical: 1.5,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: LiquidGlassTokens
-                                                        .accentRed,
-                                                    borderRadius:
-                                                        LiquidGlassTokens
-                                                            .borderRadiusPill,
-                                                  ),
-                                                  child: Text(
-                                                    item.badge!,
-                                                    style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 10,
-                                                      fontWeight:
-                                                          FontWeight.bold,
+                                              if (item.badge != null)
+                                                Positioned(
+                                                  top: -4,
+                                                  right: -8,
+                                                  child: Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 5,
+                                                      vertical: 1.5,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: LiquidGlassTokens
+                                                          .accentRed,
+                                                      borderRadius:
+                                                          LiquidGlassTokens
+                                                              .borderRadiusPill,
+                                                    ),
+                                                    child: Text(
+                                                      item.badge!,
+                                                      textScaler: MediaQuery
+                                                              .textScalerOf(
+                                                                  context)
+                                                          .clamp(
+                                                        maxScaleFactor: 1.2,
+                                                      ),
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
-                                              ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          item.label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: isSelected
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: isSelected
-                                                ? activeColor
-                                                : inactiveColor,
-                                            letterSpacing: -0.2,
+                                            ],
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            item.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textScaler:
+                                                MediaQuery.textScalerOf(context)
+                                                    .clamp(maxScaleFactor: 1.3),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: isSelected
+                                                  ? activeColor
+                                                  : inactiveColor,
+                                              letterSpacing: -0.2,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),

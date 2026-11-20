@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../glass/liquid_glass_surface.dart';
+import '../tokens/liquid_glass_tokens.dart';
 
 /// Glass AppBar modern dengan refraksi Liquid Glass, 1px specular bottom highlight,
-/// dan kompatibel dengan scroll collapse.
+/// semantics header, dan overflow guard pada skala teks besar.
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GlassAppBar({
     super.key,
@@ -42,6 +43,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     Widget? effectiveLeading = leading;
     if (effectiveLeading == null && automaticallyImplyLeading && canPop) {
       effectiveLeading = IconButton(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         icon: Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
@@ -52,7 +54,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           child: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 16,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            color: LiquidGlassTokens.textPrimary(context),
           ),
         ),
         tooltip: 'Kembali',
@@ -60,33 +62,40 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       );
     }
 
-    final titleWidget = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: centerTitle
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      children: [
-        DefaultTextStyle(
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-            letterSpacing: -0.4,
-          ),
-          child: title,
-        ),
-        if (subtitle != null) ...[
-          const SizedBox(height: 2),
+    final titleWidget = Semantics(
+      header: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: centerTitle
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
           DefaultTextStyle(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: LiquidGlassTokens.textPrimary(context),
+              letterSpacing: -0.4,
             ),
-            child: subtitle!,
+            child: title,
           ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            DefaultTextStyle(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: LiquidGlassTokens.textSecondary(context),
+              ),
+              child: subtitle!,
+            ),
+          ],
         ],
-      ],
+      ),
     );
 
     return LiquidGlassSurface(

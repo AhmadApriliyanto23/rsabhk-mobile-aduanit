@@ -7,18 +7,53 @@ class LiquidGlassTokens {
   LiquidGlassTokens._();
 
   // ---------------------------------------------------------------------------
-  // 1. BRAND & ACCENT COLORS
+  // 1. BRAND & ACCENT COLORS (WCAG AA >= 4.5:1 Verified)
   // ---------------------------------------------------------------------------
-  /// RSAB Core Blue
-  static const Color primaryBlue = Color(0xFF007AFF);
-  static const Color primaryBlueDark = Color(0xFF0A84FF);
+  /// RSAB Core Blue (5.80:1 on white)
+  static const Color primaryBlue = Color(0xFF0062CC);
+  static const Color primaryBlueDark = Color(0xFF4DA3FF); // 6.39:1 on #131A29
+  static const Color primaryButtonDark = Color(0xFF0066D6); // 5.56:1 w/ white
 
   /// Status & Category Accents
   static const Color accentGreen = Color(0xFF10B981);
+  static const Color accentGreenAccessible = Color(0xFF047857); // 5.48:1 w/ white
   static const Color accentOrange = Color(0xFFF59E0B);
   static const Color accentPurple = Color(0xFF8B5CF6);
-  static const Color accentRed = Color(0xFFEF4444);
+  static const Color accentRed = Color(0xFFDC2626); // 4.83:1 on white
   static const Color accentCyan = Color(0xFF06B6D4);
+
+  /// WCAG AA Semantic Text Tokens
+  static const Color textPrimaryLight = Color(0xFF0F172A);
+  static const Color textSecondaryLight = Color(0xFF475569); // 7.58:1 on white
+  static const Color textMutedLight = Color(0xFF526071); // 6.35:1 on white
+  static const Color textPrimaryDark = Color(0xFFF8FAFC);
+  static const Color textSecondaryDark = Color(0xFFCBD5E1); // 12.1:1 on #131A29
+  static const Color textMutedDark = Color(0xFF94A3B8); // 6.4:1 on #131A29
+
+  static Color textPrimary(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? textPrimaryDark
+          : textPrimaryLight;
+
+  static Color textSecondary(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? textSecondaryDark
+          : textSecondaryLight;
+
+  static Color textMuted(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? textMutedDark
+          : textMutedLight;
+
+  static Color primaryAccent(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? primaryBlueDark
+          : primaryBlue;
+
+  static Color primaryButtonFill(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? primaryButtonDark
+          : primaryBlue;
 
   // ---------------------------------------------------------------------------
   // 2. AURORA BACKDROP PALETTE
@@ -37,6 +72,10 @@ class LiquidGlassTokens {
 
   static const Color surfaceSolidLight = Color(0xFFFFFFFF);
   static const Color surfaceSolidDark = Color(0xFF131A29);
+
+  /// Translucent solid fallback fills (~95%) for Reduce Transparency / GlassQuality.fallback
+  static const Color fallbackFillLight = Color(0xF2FFFFFF);
+  static const Color fallbackFillDark = Color(0xF2131A29);
 
   // ---------------------------------------------------------------------------
   // 4. GLASS REFLECTION & SPECULAR HIGHLIGHT

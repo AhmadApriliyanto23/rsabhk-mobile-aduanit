@@ -107,39 +107,47 @@ class GlassTextFormField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool highContrast =
+        MediaQuery.maybeOf(context)?.highContrast ?? false;
 
     final baseBorder = OutlineInputBorder(
       borderRadius: LiquidGlassTokens.borderRadiusMd,
       borderSide: BorderSide(
-        color: (isDark ? Colors.white : const Color(0xFF64748B))
-            .withValues(alpha: isDark ? 0.15 : 0.2),
-        width: 1.0,
+        color: highContrast
+            ? (isDark ? Colors.white : LiquidGlassTokens.textPrimaryLight)
+            : (isDark ? Colors.white : const Color(0xFF64748B))
+                .withValues(alpha: isDark ? 0.22 : 0.30),
+        width: highContrast ? 1.5 : 1.0,
       ),
     );
 
     final focusedBorder = OutlineInputBorder(
       borderRadius: LiquidGlassTokens.borderRadiusMd,
       borderSide: BorderSide(
-        color: isDark
-            ? LiquidGlassTokens.primaryBlueDark
-            : LiquidGlassTokens.primaryBlue,
-        width: 1.5,
+        color: LiquidGlassTokens.primaryAccent(context),
+        width: highContrast ? 2.0 : 1.5,
       ),
     );
 
     final errorBorder = OutlineInputBorder(
       borderRadius: LiquidGlassTokens.borderRadiusMd,
-      borderSide: const BorderSide(
+      borderSide: BorderSide(
         color: LiquidGlassTokens.accentRed,
-        width: 1.0,
+        width: highContrast ? 1.5 : 1.0,
       ),
     );
 
+    final Color effectiveFill = highContrast
+        ? (isDark
+            ? LiquidGlassTokens.surfaceSolidDark
+            : LiquidGlassTokens.surfaceSolidLight)
+        : (isDark
+            ? const Color(0xFF131A29).withValues(alpha: 0.78)
+            : Colors.white.withValues(alpha: 0.90));
+
     final effectiveDecoration = decoration.copyWith(
       filled: true,
-      fillColor: isDark
-          ? const Color(0xFF131A29).withValues(alpha: 0.7)
-          : Colors.white.withValues(alpha: 0.85),
+      fillColor: effectiveFill,
       border: decoration.border ?? baseBorder,
       enabledBorder: decoration.enabledBorder ?? baseBorder,
       focusedBorder: decoration.focusedBorder ?? focusedBorder,

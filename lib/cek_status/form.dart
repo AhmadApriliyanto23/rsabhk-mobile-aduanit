@@ -113,7 +113,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
               LiquidStaggeredEntrance(
                 index: 0,
                 child: GlassCard(
-                  quality: GlassQuality.premium,
+                  quality: GlassQuality.standard,
                   borderRadius: LiquidGlassTokens.borderRadiusXl,
                   padding: const EdgeInsets.all(22),
                   child: Form(
@@ -130,9 +130,9 @@ class _CekStatusPageState extends State<CekStatusPage> {
                                     .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.manage_search_rounded,
-                                color: LiquidGlassTokens.primaryBlue,
+                                color: LiquidGlassTokens.primaryAccent(context),
                                 size: 24,
                               ),
                             ),
@@ -156,10 +156,9 @@ class _CekStatusPageState extends State<CekStatusPage> {
                                     'Lacak proses tiket permohonan atau komplain',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.6),
+                                      color: LiquidGlassTokens.textSecondary(
+                                        context,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -172,7 +171,10 @@ class _CekStatusPageState extends State<CekStatusPage> {
                         // Input & Submit Button
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            if (constraints.maxWidth < 320) {
+                            final largeText = MediaQuery.textScalerOf(context)
+                                    .scale(14) >
+                                16.8;
+                            if (constraints.maxWidth < 340 || largeText) {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -283,7 +285,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
           );
 
     return GlassCard(
-      quality: GlassQuality.premium,
+      quality: GlassQuality.fallback,
       borderRadius: LiquidGlassTokens.borderRadiusXl,
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -302,10 +304,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.6),
+                        color: LiquidGlassTokens.textSecondary(context),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -323,7 +322,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
               GlassChip(
                 label: statusText,
                 selected: true,
-                onSelected: (_) {},
+                onSelected: null,
                 icon: Icons.lens,
               ),
             ],
@@ -331,7 +330,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
           const SizedBox(height: 16),
           Divider(
             height: 1,
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.08),
+            color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
           ),
           const SizedBox(height: 16),
           buildInfoRow(
@@ -375,15 +374,15 @@ class _CekStatusPageState extends State<CekStatusPage> {
             const SizedBox(height: 18),
             Divider(
               height: 1,
-              color: Theme.of(context).dividerColor.withValues(alpha: 0.08),
+              color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.history_rounded,
                   size: 18,
-                  color: LiquidGlassTokens.primaryBlue,
+                  color: LiquidGlassTokens.primaryAccent(context),
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -413,10 +412,11 @@ class _CekStatusPageState extends State<CekStatusPage> {
                     color: Theme.of(context)
                         .colorScheme
                         .surface
-                        .withValues(alpha: 0.35),
+                        .withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: Theme.of(context).dividerColor.withValues(alpha: 0.05),
+                      color:
+                          Theme.of(context).dividerColor.withValues(alpha: 0.1),
                     ),
                   ),
                   child: Row(
@@ -426,8 +426,8 @@ class _CekStatusPageState extends State<CekStatusPage> {
                         margin: const EdgeInsets.only(top: 4, right: 10),
                         width: 8,
                         height: 8,
-                        decoration: const BoxDecoration(
-                          color: LiquidGlassTokens.primaryBlue,
+                        decoration: BoxDecoration(
+                          color: LiquidGlassTokens.primaryAccent(context),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -438,11 +438,13 @@ class _CekStatusPageState extends State<CekStatusPage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  status.toString(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
+                                Expanded(
+                                  child: Text(
+                                    status.toString(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
                                 if (date.toString().isNotEmpty)
@@ -450,10 +452,8 @@ class _CekStatusPageState extends State<CekStatusPage> {
                                     date.toString(),
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.5),
+                                      color:
+                                          LiquidGlassTokens.textMuted(context),
                                     ),
                                   ),
                               ],
@@ -464,10 +464,8 @@ class _CekStatusPageState extends State<CekStatusPage> {
                                 note.toString(),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface
-                                      .withValues(alpha: 0.7),
+                                  color:
+                                      LiquidGlassTokens.textSecondary(context),
                                 ),
                               ),
                             ],
@@ -504,7 +502,11 @@ class _CekStatusPageState extends State<CekStatusPage> {
             color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Icon(icon, size: 16, color: LiquidGlassTokens.primaryBlue),
+          child: Icon(
+            icon,
+            size: 16,
+            color: LiquidGlassTokens.primaryAccent(context),
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -516,10 +518,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withValues(alpha: 0.55),
+                  color: LiquidGlassTokens.textSecondary(context),
                 ),
               ),
               const SizedBox(height: 2),

@@ -47,11 +47,11 @@ class _GlassButtonState extends State<GlassButton> {
     final effectiveRadius = widget.borderRadius ?? LiquidGlassTokens.borderRadiusMd;
     final bool isInteractive = !widget.isLoading && widget.onPressed != null;
 
-    // Menentukan warna tombol berdasarkan varian
+    // Menentukan warna tombol berdasarkan varian (memenuhi WCAG AA >= 4.5:1)
     final (Color bg, Color fg, Border? border) = switch (widget.variant) {
       GlassButtonVariant.primary => (
           isDark
-              ? LiquidGlassTokens.primaryBlueDark
+              ? LiquidGlassTokens.primaryButtonDark
               : LiquidGlassTokens.primaryBlue,
           Colors.white,
           Border.all(
@@ -61,23 +61,25 @@ class _GlassButtonState extends State<GlassButton> {
         ),
       GlassButtonVariant.secondary => (
           isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-          isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+          isDark
+              ? LiquidGlassTokens.textPrimaryDark
+              : LiquidGlassTokens.textPrimaryLight,
           Border.all(
             color: (isDark ? Colors.white : Colors.black)
-                .withValues(alpha: 0.08),
+                .withValues(alpha: 0.12),
             width: 1,
           ),
         ),
       GlassButtonVariant.glass => (
           isDark
               ? LiquidGlassTokens.glassFillDark
-              : LiquidGlassTokens.glassFillLight,
+              : LiquidGlassTokens.fallbackFillLight,
           isDark
               ? LiquidGlassTokens.primaryBlueDark
               : LiquidGlassTokens.primaryBlue,
           Border.all(
             color: (isDark ? Colors.white : Colors.black)
-                .withValues(alpha: isDark ? 0.2 : 0.15),
+                .withValues(alpha: isDark ? 0.22 : 0.16),
             width: 1,
           ),
         ),
@@ -116,65 +118,88 @@ class _GlassButtonState extends State<GlassButton> {
           Icon(widget.icon, size: 18, color: fg),
           const SizedBox(width: 8),
         ],
-        Text(
-          widget.label,
-          style: TextStyle(
-            color: fg,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.2,
+        Flexible(
+          child: Text(
+            widget.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: fg,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.2,
+            ),
           ),
         ),
       ],
     );
 
-    return AnimatedScale(
-      duration: LiquidMotion.duration(context, LiquidGlassTokens.durationFast),
-      curve: _isPressed
-          ? LiquidGlassTokens.springCurve
-          : LiquidGlassTokens.springBounceCurve,
-      scale: _isPressed && isInteractive ? 0.965 : 1.0,
-      child: Container(
-        width: widget.width,
-        height: widget.height,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: effectiveRadius,
-          border: border,
-          boxShadow: widget.variant == GlassButtonVariant.primary
-              ? [
-                  BoxShadow(
-                    color: LiquidGlassTokens.primaryBlue
-                        .withValues(alpha: isDark ? 0.35 : 0.25),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
+    final double minH = widget.height < 48.0 ? 48.0 : widget.height;
+
+    return Semantics(
+      button: true,
+      enabled: isInteractive,
+      label: widget.label,
+      child: AnimatedScale(
+        duration: LiquidMotion.duration(context, LiquidGlassTokens.durationFast),
+        curve: _isPressed
+            ? LiquidGlassTokens.springCurve
+            : LiquidGlassTokens.springBounceCurve,
+        scale: _isPressed && isInteractive ? 0.965 : 1.0,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: widget.width ?? 48.0,
+            minHeight: minH,
+          ),
+          child: Container(
+            width: widget.width,
+            height: minH,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: effectiveRadius,
+              boxShadow: widget.variant == GlassButtonVariant.primary
+                  ? [
+                      BoxShadow(
+                        color: LiquidGlassTokens.primaryBlue
+                            .withValues(alpha: isDark ? 0.35 : 0.25),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: effectiveRadius,
+                border: border,
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: effectiveRadius,
+                  onTapDown: isInteractive
+                      ? (_) => setState(() => _isPressed = true)
+                      : null,
+                  onTapUp: isInteractive
+                      ? (_) => setState(() => _isPressed = false)
+                      : null,
+                  onTapCancel: isInteractive
+                      ? () => setState(() => _isPressed = false)
+                      : null,
+                  onTap: !isInteractive
+                      ? null
+                      : () {
+                          LiquidHaptics.tap();
+                          widget.onPressed!();
+                        },
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: content,
+                    ),
                   ),
-                ]
-              : null,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: effectiveRadius,
-            onTapDown: isInteractive
-                ? (_) => setState(() => _isPressed = true)
-                : null,
-            onTapUp: isInteractive
-                ? (_) => setState(() => _isPressed = false)
-                : null,
-            onTapCancel: isInteractive
-                ? () => setState(() => _isPressed = false)
-                : null,
-            onTap: !isInteractive
-                ? null
-                : () {
-                    LiquidHaptics.tap();
-                    widget.onPressed!();
-                  },
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: content,
+                ),
               ),
             ),
           ),

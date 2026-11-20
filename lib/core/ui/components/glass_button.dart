@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../motion/liquid_motion.dart';
+import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
 enum GlassButtonVariant {
@@ -10,8 +11,8 @@ enum GlassButtonVariant {
   ghost,
 }
 
-/// Tombol Liquid Glass dengan efek spring feedback saat ditekan,
-/// target tap minimal 48dp (WCAG AA), dan indikator loading terintegrasi.
+/// Tombol Liquid Glass (v2) dengan gradien tinted biru gelap pada primary,
+/// kapsul kaca putih pada varian glass, spring feedback, dan target tap >= 48dp.
 class GlassButton extends StatefulWidget {
   const GlassButton({
     super.key,
@@ -44,61 +45,117 @@ class _GlassButtonState extends State<GlassButton> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final effectiveRadius = widget.borderRadius ?? LiquidGlassTokens.borderRadiusMd;
+    final bool highContrast =
+        MediaQuery.maybeOf(context)?.highContrast ?? false;
+    final effectiveRadius =
+        widget.borderRadius ?? const BorderRadius.all(Radius.circular(16));
     final bool isInteractive = !widget.isLoading && widget.onPressed != null;
 
-    // Menentukan warna tombol berdasarkan varian (memenuhi WCAG AA >= 4.5:1)
-    final (Color bg, Color fg, Border? border) = switch (widget.variant) {
-      GlassButtonVariant.primary => (
-          isDark
-              ? LiquidGlassTokens.primaryButtonDark
-              : LiquidGlassTokens.primaryBlue,
-          Colors.white,
-          Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.25 : 0.4),
-            width: 1,
+    final Color? solidBg;
+    final Gradient? bgGradient;
+    final Color fg;
+    final Border? border;
+    final List<BoxShadow>? shadows;
+
+    switch (widget.variant) {
+      case GlassButtonVariant.primary:
+        solidBg = highContrast
+            ? const Color(0xFF082C68)
+            : null;
+        bgGradient = highContrast
+            ? null
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? const [
+                        Color(0xFF0066D6),
+                        Color(0xFF093A80),
+                      ]
+                    : const [
+                        DashboardV2Tokens.tintedGradientStart,
+                        DashboardV2Tokens.tintedGradientEnd,
+                      ],
+              );
+        fg = Colors.white;
+        border = Border.all(
+          color: Colors.white.withValues(alpha: highContrast ? 0.9 : 0.45),
+          width: highContrast ? 1.5 : 1.0,
+        );
+        shadows = const [
+          BoxShadow(
+            color: Color.fromRGBO(30, 70, 150, 0.24),
+            blurRadius: 18,
+            offset: Offset(0, 8),
           ),
-        ),
-      GlassButtonVariant.secondary => (
-          isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-          isDark
-              ? LiquidGlassTokens.textPrimaryDark
-              : LiquidGlassTokens.textPrimaryLight,
-          Border.all(
-            color: (isDark ? Colors.white : Colors.black)
-                .withValues(alpha: 0.12),
-            width: 1,
+        ];
+      case GlassButtonVariant.secondary:
+        solidBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+        bgGradient = null;
+        fg = DashboardV2Tokens.primaryText(context);
+        border = Border.all(
+          color: (isDark ? Colors.white : DashboardV2Tokens.textPrimary)
+              .withValues(alpha: 0.14),
+          width: 1.0,
+        );
+        shadows = null;
+      case GlassButtonVariant.glass:
+        solidBg = highContrast
+            ? (isDark ? LiquidGlassTokens.surfaceSolidDark : Colors.white)
+            : null;
+        bgGradient = highContrast
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? [
+                        Colors.white.withValues(alpha: 0.16),
+                        Colors.white.withValues(alpha: 0.08),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.92),
+                        Colors.white.withValues(alpha: 0.62),
+                      ],
+              );
+        fg = DashboardV2Tokens.primaryIcon(context);
+        border = Border.all(
+          color: highContrast
+              ? (isDark ? Colors.white : DashboardV2Tokens.textPrimary)
+              : (isDark
+                  ? Colors.white.withValues(alpha: 0.28)
+                  : Colors.white),
+          width: highContrast ? 1.5 : 1.0,
+        );
+        shadows = const [
+          BoxShadow(
+            color: Color.fromRGBO(30, 70, 150, 0.14),
+            blurRadius: 14,
+            offset: Offset(0, 6),
           ),
-        ),
-      GlassButtonVariant.glass => (
-          isDark
-              ? LiquidGlassTokens.glassFillDark
-              : LiquidGlassTokens.fallbackFillLight,
-          isDark
-              ? LiquidGlassTokens.primaryBlueDark
-              : LiquidGlassTokens.primaryBlue,
-          Border.all(
-            color: (isDark ? Colors.white : Colors.black)
-                .withValues(alpha: isDark ? 0.22 : 0.16),
-            width: 1,
+        ];
+      case GlassButtonVariant.destructive:
+        solidBg = LiquidGlassTokens.accentRed;
+        bgGradient = null;
+        fg = Colors.white;
+        border = Border.all(
+          color: Colors.white.withValues(alpha: 0.35),
+          width: 1.0,
+        );
+        shadows = const [
+          BoxShadow(
+            color: Color.fromRGBO(220, 38, 38, 0.22),
+            blurRadius: 14,
+            offset: Offset(0, 6),
           ),
-        ),
-      GlassButtonVariant.destructive => (
-          LiquidGlassTokens.accentRed,
-          Colors.white,
-          Border.all(
-            color: Colors.white.withValues(alpha: 0.3),
-            width: 1,
-          ),
-        ),
-      GlassButtonVariant.ghost => (
-          Colors.transparent,
-          isDark
-              ? LiquidGlassTokens.primaryBlueDark
-              : LiquidGlassTokens.primaryBlue,
-          null,
-        ),
-    };
+        ];
+      case GlassButtonVariant.ghost:
+        solidBg = Colors.transparent;
+        bgGradient = null;
+        fg = DashboardV2Tokens.primaryIcon(context);
+        border = null;
+        shadows = null;
+    }
 
     final content = Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -126,7 +183,7 @@ class _GlassButtonState extends State<GlassButton> {
             style: TextStyle(
               color: fg,
               fontSize: 15,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.2,
             ),
           ),
@@ -155,18 +212,10 @@ class _GlassButtonState extends State<GlassButton> {
             width: widget.width,
             height: minH,
             decoration: BoxDecoration(
-              color: bg,
+              color: solidBg,
+              gradient: bgGradient,
               borderRadius: effectiveRadius,
-              boxShadow: widget.variant == GlassButtonVariant.primary
-                  ? [
-                      BoxShadow(
-                        color: LiquidGlassTokens.primaryBlue
-                            .withValues(alpha: isDark ? 0.35 : 0.25),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ]
-                  : null,
+              boxShadow: shadows,
             ),
             child: DecoratedBox(
               position: DecorationPosition.foreground,
@@ -178,6 +227,9 @@ class _GlassButtonState extends State<GlassButton> {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: effectiveRadius,
+                  splashColor: widget.variant == GlassButtonVariant.primary
+                      ? Colors.white.withValues(alpha: 0.16)
+                      : null,
                   onTapDown: isInteractive
                       ? (_) => setState(() => _isPressed = true)
                       : null,

@@ -47,6 +47,7 @@ class GlassSurfaceRenderConfig {
     required this.shadows,
     required this.clipBehavior,
     required this.child,
+    this.borderColor,
   });
 
   final GlassSurfaceVariant variant;
@@ -61,6 +62,7 @@ class GlassSurfaceRenderConfig {
   final List<BoxShadow> shadows;
   final Clip clipBehavior;
   final Widget child;
+  final Color? borderColor;
 }
 
 /// Abstraksi adapter agar engine kaca (native dart:ui vs liquid_glass_widgets)
@@ -88,6 +90,7 @@ class GlassSurface extends StatefulWidget {
     this.onTap,
     this.semanticLabel,
     this.tooltip,
+    this.borderColor,
     this.forceFallback = false,
     this.clipBehavior = Clip.antiAlias,
   });
@@ -111,6 +114,7 @@ class GlassSurface extends StatefulWidget {
   final VoidCallback? onTap;
   final String? semanticLabel;
   final String? tooltip;
+  final Color? borderColor;
   final bool forceFallback;
   final Clip clipBehavior;
 
@@ -196,6 +200,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
         height: widget.height,
         shadows: effectiveShadows,
         clipBehavior: widget.clipBehavior,
+        borderColor: widget.borderColor,
         child: innerContent,
       ),
     );
@@ -418,6 +423,9 @@ class _NativeGlassSurfaceAdapter extends GlassSurfaceAdapter {
       outerBorderColor = isTinted
           ? Colors.white
           : (config.isDark ? Colors.white : DashboardV2Tokens.textPrimary);
+    } else if (config.borderColor != null) {
+      outerBorderWidth = 1.0;
+      outerBorderColor = config.borderColor!;
     } else if (isTinted) {
       outerBorderWidth = 1.0;
       outerBorderColor = Colors.white.withValues(alpha: 0.55);

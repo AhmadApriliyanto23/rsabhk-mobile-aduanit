@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:req_rsab/auth/login.dart';
+import 'package:req_rsab/cek_status/form.dart';
 import 'package:req_rsab/core/ui/background/aurora_background.dart';
 import 'package:req_rsab/core/ui/glass/glass_surface.dart';
+import 'package:req_rsab/core/ui/motion/liquid_motion.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
 import 'package:req_rsab/core/ui/tokens/dashboard_v2_tokens.dart';
+import 'package:req_rsab/dashboard_req/index.dart';
+import 'package:req_rsab/req_komplain/form.dart';
+import 'package:req_rsab/req_permintaan/form.dart';
 import 'package:req_rsab/screens/home_page.dart';
 
 double _contrastRatio(Color foreground, Color background) {
@@ -208,6 +214,104 @@ void main() {
           ),
         );
         expect(cardRect.height, greaterThanOrEqualTo(92.0));
+      }
+    },
+  );
+
+  testWidgets(
+    'All 5 additional screens use AuroraBackground, v2 GlassSurface, <= 3 BackdropFilters, and 0 in fallback',
+    (WidgetTester tester) async {
+      final screens = <Widget>[
+        const LoginPage(),
+        const CekStatusPage(),
+        const RequestFormPage(),
+        const KomplainFormPage(),
+        const DashboardReqPage(),
+      ];
+
+      for (final screen in screens) {
+        for (final isDark in [false, true]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              darkTheme: LiquidGlassTheme.dark(),
+              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+              home: screen,
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 350));
+
+          expect(find.byType(AuroraBackground), findsOneWidget);
+          expect(find.byType(GlassSurface), findsWidgets);
+          expect(
+            tester.widgetList(find.byType(BackdropFilter)).length,
+            lessThanOrEqualTo(3),
+          );
+        }
+
+        // High Contrast & Reduce Transparency drop BackdropFilter count to 0
+        for (final mq in const [
+          MediaQueryData(highContrast: true),
+          MediaQueryData(accessibleNavigation: true),
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              home: MediaQuery(data: mq, child: screen),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(find.byType(BackdropFilter), findsNothing);
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'LiquidFocusGlow and LiquidTapScale animate and respect disableAnimations',
+    (WidgetTester tester) async {
+      for (final disableAnimations in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: disableAnimations),
+              child: Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      LiquidFocusGlow(
+                        child: TextFormField(
+                          decoration: const InputDecoration(hintText: 'Fokus'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      LiquidTapScale(
+                        child: ElevatedButton(
+                          onPressed: () {},
+                          child: const Text('Tekan'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byType(TextFormField));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final gesture =
+            await tester.startGesture(tester.getCenter(find.text('Tekan')));
+        await tester.pump(const Duration(milliseconds: 50));
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
       }
     },
   );

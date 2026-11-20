@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
-/// Floating Glass SnackBar utility
+/// Floating Glass SnackBar utility selaras dengan tema Dashboard v2.
 void showGlassSnackBar(
   BuildContext context, {
   required String message,
@@ -14,8 +14,8 @@ void showGlassSnackBar(
   final bool highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
   final effectiveBg = backgroundColor ??
       (isDark
-          ? const Color(0xFF1E293B)
-          : const Color(0xFF0F172A));
+          ? const Color(0xFF0F1D36)
+          : const Color(0xFF093A80));
 
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
   ScaffoldMessenger.of(context).showSnackBar(
@@ -31,14 +31,14 @@ void showGlassSnackBar(
           color: effectiveBg.withValues(alpha: highContrast ? 1.0 : 0.94),
           borderRadius: LiquidGlassTokens.borderRadiusPill,
           border: Border.all(
-            color: Colors.white.withValues(alpha: highContrast ? 0.9 : 0.18),
+            color: Colors.white.withValues(alpha: highContrast ? 0.9 : 0.32),
             width: highContrast ? 1.5 : 1.0,
           ),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+              color: Color.fromRGBO(30, 70, 150, 0.28),
+              blurRadius: 20,
+              offset: Offset(0, 8),
             ),
           ],
         ),

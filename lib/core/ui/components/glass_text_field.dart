@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../motion/liquid_motion.dart';
+import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
-/// Input field dengan styling Liquid Glass (translucent background,
-/// specular border 1px, focused primary blue glow, dan label teks tajam).
+/// Input field bergaya Liquid Glass v2 (translucent white frosted fill,
+/// border 1px halus, animasi focus glow biru lembut, dan teks kontras tinggi).
 class GlassTextFormField extends StatelessWidget {
   const GlassTextFormField({
     super.key,
@@ -109,28 +111,30 @@ class GlassTextFormField extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bool highContrast =
         MediaQuery.maybeOf(context)?.highContrast ?? false;
+    const radius = BorderRadius.all(Radius.circular(16));
 
     final baseBorder = OutlineInputBorder(
-      borderRadius: LiquidGlassTokens.borderRadiusMd,
+      borderRadius: radius,
       borderSide: BorderSide(
         color: highContrast
-            ? (isDark ? Colors.white : LiquidGlassTokens.textPrimaryLight)
-            : (isDark ? Colors.white : const Color(0xFF64748B))
-                .withValues(alpha: isDark ? 0.22 : 0.30),
+            ? (isDark ? Colors.white : DashboardV2Tokens.textPrimary)
+            : (isDark
+                ? Colors.white.withValues(alpha: 0.22)
+                : DashboardV2Tokens.textPrimary.withValues(alpha: 0.14)),
         width: highContrast ? 1.5 : 1.0,
       ),
     );
 
     final focusedBorder = OutlineInputBorder(
-      borderRadius: LiquidGlassTokens.borderRadiusMd,
+      borderRadius: radius,
       borderSide: BorderSide(
-        color: LiquidGlassTokens.primaryAccent(context),
-        width: highContrast ? 2.0 : 1.5,
+        color: DashboardV2Tokens.primaryIcon(context),
+        width: highContrast ? 2.0 : 1.6,
       ),
     );
 
     final errorBorder = OutlineInputBorder(
-      borderRadius: LiquidGlassTokens.borderRadiusMd,
+      borderRadius: radius,
       borderSide: BorderSide(
         color: LiquidGlassTokens.accentRed,
         width: highContrast ? 1.5 : 1.0,
@@ -143,76 +147,88 @@ class GlassTextFormField extends StatelessWidget {
             : LiquidGlassTokens.surfaceSolidLight)
         : (isDark
             ? const Color(0xFF131A29).withValues(alpha: 0.78)
-            : Colors.white.withValues(alpha: 0.90));
+            : Colors.white.withValues(alpha: 0.86));
 
     final effectiveDecoration = decoration.copyWith(
       filled: true,
       fillColor: effectiveFill,
+      hintStyle: decoration.hintStyle ??
+          TextStyle(
+            color: DashboardV2Tokens.chevronColor(context),
+            fontSize: 14,
+          ),
       border: decoration.border ?? baseBorder,
       enabledBorder: decoration.enabledBorder ?? baseBorder,
       focusedBorder: decoration.focusedBorder ?? focusedBorder,
       errorBorder: decoration.errorBorder ?? errorBorder,
+      focusedErrorBorder: decoration.focusedErrorBorder ??
+          OutlineInputBorder(
+            borderRadius: radius,
+            borderSide: const BorderSide(
+              color: LiquidGlassTokens.accentRed,
+              width: 1.6,
+            ),
+          ),
       contentPadding: decoration.contentPadding ??
           const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
 
-    return TextFormField(
-      key: key,
-      controller: controller,
-      initialValue: initialValue,
-      focusNode: focusNode,
-      decoration: effectiveDecoration,
-      keyboardType: keyboardType,
-      textCapitalization: textCapitalization,
-      textInputAction: textInputAction,
-      style: style ??
-          TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-          ),
-      strutStyle: strutStyle,
-      textDirection: textDirection,
-      textAlign: textAlign,
-      textAlignVertical: textAlignVertical,
-      autofocus: autofocus,
-      readOnly: readOnly,
-      showCursor: showCursor,
-      obscuringCharacter: obscuringCharacter,
-      obscureText: obscureText,
-      autocorrect: autocorrect,
-      smartDashesType: smartDashesType,
-      smartQuotesType: smartQuotesType,
-      enableSuggestions: enableSuggestions,
-      maxLengthEnforcement: maxLengthEnforcement,
-      maxLines: maxLines,
-      minLines: minLines,
-      expands: expands,
-      maxLength: maxLength,
-      onChanged: onChanged,
-      onTap: onTap,
-      onTapOutside: onTapOutside,
-      onEditingComplete: onEditingComplete,
-      onFieldSubmitted: onFieldSubmitted,
-      onSaved: onSaved,
-      validator: validator,
-      inputFormatters: inputFormatters?.cast(),
-      enabled: enabled,
-      cursorWidth: cursorWidth,
-      cursorHeight: cursorHeight,
-      cursorRadius: cursorRadius,
-      cursorColor: cursorColor ??
-          (isDark
-              ? LiquidGlassTokens.primaryBlueDark
-              : LiquidGlassTokens.primaryBlue),
-      keyboardAppearance: keyboardAppearance,
-      scrollPadding: scrollPadding,
-      enableInteractiveSelection: enableInteractiveSelection,
-      selectionControls: selectionControls,
-      buildCounter: buildCounter,
-      scrollPhysics: scrollPhysics,
-      autofillHints: autofillHints,
-      autovalidateMode: autovalidateMode,
+    return LiquidFocusGlow(
+      borderRadius: radius,
+      child: TextFormField(
+        controller: controller,
+        initialValue: initialValue,
+        focusNode: focusNode,
+        decoration: effectiveDecoration,
+        keyboardType: keyboardType,
+        textCapitalization: textCapitalization,
+        textInputAction: textInputAction,
+        style: style ??
+            TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: DashboardV2Tokens.primaryText(context),
+            ),
+        strutStyle: strutStyle,
+        textDirection: textDirection,
+        textAlign: textAlign,
+        textAlignVertical: textAlignVertical,
+        autofocus: autofocus,
+        readOnly: readOnly,
+        showCursor: showCursor,
+        obscuringCharacter: obscuringCharacter,
+        obscureText: obscureText,
+        autocorrect: autocorrect,
+        smartDashesType: smartDashesType,
+        smartQuotesType: smartQuotesType,
+        enableSuggestions: enableSuggestions,
+        maxLengthEnforcement: maxLengthEnforcement,
+        maxLines: maxLines,
+        minLines: minLines,
+        expands: expands,
+        maxLength: maxLength,
+        onChanged: onChanged,
+        onTap: onTap,
+        onTapOutside: onTapOutside,
+        onEditingComplete: onEditingComplete,
+        onFieldSubmitted: onFieldSubmitted,
+        onSaved: onSaved,
+        validator: validator,
+        inputFormatters: inputFormatters?.cast(),
+        enabled: enabled,
+        cursorWidth: cursorWidth,
+        cursorHeight: cursorHeight,
+        cursorRadius: cursorRadius,
+        cursorColor: cursorColor ?? DashboardV2Tokens.primaryIcon(context),
+        keyboardAppearance: keyboardAppearance,
+        scrollPadding: scrollPadding,
+        enableInteractiveSelection: enableInteractiveSelection,
+        selectionControls: selectionControls,
+        buildCounter: buildCounter,
+        scrollPhysics: scrollPhysics,
+        autofillHints: autofillHints,
+        autovalidateMode: autovalidateMode,
+      ),
     );
   }
 }

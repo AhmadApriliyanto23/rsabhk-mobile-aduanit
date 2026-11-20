@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../core/ui/background/liquid_aurora_background.dart';
 import '../core/ui/components/components.dart';
 import '../core/ui/glass/liquid_glass_surface.dart';
 import '../core/ui/tokens/liquid_glass_tokens.dart';
@@ -21,6 +20,18 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscurePassword = true;
   bool _rememberMe = false;
   bool _isLoading = false;
+  bool _logoPrecached = false;
+
+  static const String _logoAsset = 'icons/logo-fullname.png';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_logoPrecached) {
+      _logoPrecached = true;
+      precacheImage(const AssetImage(_logoAsset), context);
+    }
+  }
 
   @override
   void dispose() {
@@ -68,10 +79,11 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = DashboardV2Tokens.primaryIcon(context);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: LiquidAuroraBackground(
+      body: AuroraBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -79,279 +91,321 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Card Utama Login Liquid Glass
+                  // Card Utama Login Liquid Glass v2 (1 BackdropFilter aktif)
                   LiquidStaggeredEntrance(
                     index: 0,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 440),
                       child: GlassCard(
-                      quality: GlassQuality.standard,
-                      borderRadius: LiquidGlassTokens.borderRadiusXl,
-                      elevation: 4.0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 32,
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // 1. Logo RSAB
-                            Center(
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(
-                                    alpha: isDark ? 0.08 : 0.9,
-                                  ),
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.04),
-                                      blurRadius: 16,
-                                      offset: const Offset(0, 4),
+                        quality: GlassQuality.standard,
+                        borderRadius: BorderRadius.circular(28),
+                        elevation: 4.0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 30,
+                        ),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // 1. Kapsul Logo RSAB v2
+                              Center(
+                                child: RepaintBoundary(
+                                  child: Container(
+                                    height: 56,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
                                     ),
-                                  ],
-                                ),
-                                child: Image.asset(
-                                  'assets/icons/logo-fullname.png',
-                                  height: 48,
-                                  cacheHeight: 144,
-                                  semanticLabel: 'Logo RSAB Harapan Kita',
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Image.asset(
-                                      'web/icons/logo-fullname.png',
-                                      height: 48,
-                                      cacheHeight: 144,
-                                      semanticLabel: 'Logo RSAB Harapan Kita',
-                                      fit: BoxFit.contain,
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 20),
-
-                            // Judul & Subjudul Login (Test ident: Masuk ke Sistem)
-                            Text(
-                              'Masuk ke Sistem',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: LiquidGlassTokens.primaryAccent(context),
-                                letterSpacing: 0.5,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Login Admin Permintaan IT',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: LiquidGlassTokens.textPrimary(context),
-                                letterSpacing: -0.3,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Silakan masukkan username dan password Anda',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: LiquidGlassTokens.textSecondary(context),
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-
-                            const SizedBox(height: 28),
-
-                            // 2. Input Nama Unit (Test ident: Nama Unit)
-                            buildLabel('Nama Unit'),
-                            GlassTextFormField(
-                              controller: unitController,
-                              textInputAction: TextInputAction.next,
-                              decoration: const InputDecoration(
-                                hintText: 'Masukkan Nama Unit',
-                                prefixIcon: Icon(
-                                  Icons.person_outline,
-                                  size: 20,
-                                  color: LiquidGlassTokens.primaryBlue,
-                                ),
-                              ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'Username wajib diisi';
-                                }
-                                return null;
-                              },
-                            ),
-
-                            const SizedBox(height: 18),
-
-                            // 3. Input Password (Test ident: Password)
-                            buildLabel('Password'),
-                            GlassTextFormField(
-                              controller: passwordController,
-                              obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _handleLogin(),
-                              decoration: InputDecoration(
-                                hintText: 'Masukkan password',
-                                prefixIcon: const Icon(
-                                  Icons.lock_outline_rounded,
-                                  size: 20,
-                                  color: LiquidGlassTokens.primaryBlue,
-                                ),
-                                suffixIcon: IconButton(
-                                  tooltip: _obscurePassword
-                                      ? 'Tampilkan password'
-                                      : 'Sembunyikan password',
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                    size: 20,
-                                    color:
-                                        LiquidGlassTokens.textMuted(context),
-                                  ),
-                                  onPressed: () {
-                                    LiquidHaptics.selection();
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                                ),
-                              ),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return 'Password wajib diisi';
-                                }
-                                return null;
-                              },
-                            ),
-
-                            const SizedBox(height: 10),
-
-                            // Ingat Saya & Lupa Password (Wrap mencegah overflow di skala teks besar + target sentuh >= 48dp)
-                            Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 4,
-                              children: [
-                                Semantics(
-                                  checked: _rememberMe,
-                                  label: 'Ingat Saya',
-                                  child: InkWell(
-                                    borderRadius:
-                                        LiquidGlassTokens.borderRadiusSm,
-                                    onTap: () {
-                                      LiquidHaptics.selection();
-                                      setState(() {
-                                        _rememberMe = !_rememberMe;
-                                      });
-                                    },
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        minHeight: 48,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.90),
+                                      borderRadius: BorderRadius.circular(28),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.94,
+                                        ),
+                                        width: 1.0,
                                       ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(right: 8),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            ExcludeSemantics(
-                                              child: Checkbox(
-                                                value: _rememberMe,
-                                                activeColor: LiquidGlassTokens
-                                                    .primaryAccent(context),
-                                                materialTapTargetSize:
-                                                    MaterialTapTargetSize
-                                                        .shrinkWrap,
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                ),
-                                                onChanged: (val) {
-                                                  LiquidHaptics.selection();
-                                                  setState(() {
-                                                    _rememberMe = val ?? false;
-                                                  });
-                                                },
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              'Ingat Saya',
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                color: LiquidGlassTokens
-                                                    .textSecondary(context),
-                                              ),
-                                            ),
-                                          ],
+                                      boxShadow: const [
+                                        DashboardV2Tokens.logoCapsuleShadow,
+                                      ],
+                                    ),
+                                    child: Center(
+                                      widthFactor: 1.0,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Image.asset(
+                                          _logoAsset,
+                                          height: 38,
+                                          cacheHeight: 114,
+                                          semanticLabel:
+                                              'Logo Kemenkes RSAB Harapan Kita',
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (
+                                            context,
+                                            error,
+                                            stackTrace,
+                                          ) {
+                                            return const SizedBox(
+                                              width: 96,
+                                              height: 38,
+                                            );
+                                          },
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                                TextButton(
-                                  onPressed: () {
-                                    LiquidHaptics.tap();
-                                    showGlassSnackBar(
-                                      context,
-                                      message:
-                                          'Silakan hubungi administrator IT untuk reset password.',
-                                      icon: Icons.info_outline_rounded,
-                                    );
-                                  },
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    minimumSize: const Size(48, 48),
-                                    tapTargetSize: MaterialTapTargetSize.padded,
+                              ),
+
+                              const SizedBox(height: 22),
+
+                              // Judul & Subjudul Login (Test ident: Masuk ke Sistem)
+                              Text(
+                                'Masuk ke Sistem',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: DashboardV2Tokens.eyebrow(context),
+                                  letterSpacing: 0.8,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  'Login Admin Permintaan IT',
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: DashboardV2Tokens.primaryText(context),
+                                    letterSpacing: -0.4,
                                   ),
-                                  child: Text(
-                                    'Lupa Password?',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: LiquidGlassTokens.primaryAccent(
-                                        context,
-                                      ),
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Silakan masukkan username dan password Anda',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: DashboardV2Tokens.subtitleText(context),
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+
+                              const SizedBox(height: 26),
+
+                              // 2. Input Nama Unit (Test ident: Nama Unit)
+                              buildLabel('Nama Unit'),
+                              GlassTextFormField(
+                                controller: unitController,
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  hintText: 'Masukkan Nama Unit',
+                                  prefixIcon: Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 20,
+                                    color: accent,
                                   ),
                                 ),
-                              ],
-                            ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Username wajib diisi';
+                                  }
+                                  return null;
+                                },
+                              ),
 
-                            const SizedBox(height: 18),
+                              const SizedBox(height: 18),
 
-                            // 4. Tombol Login (Test ident: Masuk ke Akun)
-                            GlassButton(
-                              onPressed: _handleLogin,
-                              isLoading: _isLoading,
-                              label: 'Masuk ke Akun',
-                              icon: Icons.login_rounded,
-                              height: 48,
-                              borderRadius: LiquidGlassTokens.borderRadiusMd,
-                            ),
-                          ],
+                              // 3. Input Password (Test ident: Password)
+                              buildLabel('Password'),
+                              GlassTextFormField(
+                                controller: passwordController,
+                                obscureText: _obscurePassword,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => _handleLogin(),
+                                decoration: InputDecoration(
+                                  hintText: 'Masukkan password',
+                                  prefixIcon: Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 20,
+                                    color: accent,
+                                  ),
+                                  suffixIcon: IconButton(
+                                    tooltip: _obscurePassword
+                                        ? 'Tampilkan password'
+                                        : 'Sembunyikan password',
+                                    icon: AnimatedSwitcher(
+                                      duration: LiquidMotion.duration(
+                                        context,
+                                        LiquidGlassTokens.durationFast,
+                                      ),
+                                      transitionBuilder: (child, anim) =>
+                                          ScaleTransition(
+                                        scale: anim,
+                                        child: FadeTransition(
+                                          opacity: anim,
+                                          child: child,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        _obscurePassword
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
+                                        key: ValueKey(_obscurePassword),
+                                        size: 20,
+                                        color: DashboardV2Tokens.chevronColor(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      LiquidHaptics.selection();
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                                  ),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Password wajib diisi';
+                                  }
+                                  return null;
+                                },
+                              ),
+
+                              const SizedBox(height: 10),
+
+                              // Ingat Saya & Lupa Password
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  Semantics(
+                                    checked: _rememberMe,
+                                    label: 'Ingat Saya',
+                                    child: LiquidTapScale(
+                                      child: InkWell(
+                                        borderRadius:
+                                            LiquidGlassTokens.borderRadiusSm,
+                                        onTap: () {
+                                          LiquidHaptics.selection();
+                                          setState(() {
+                                            _rememberMe = !_rememberMe;
+                                          });
+                                        },
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 48,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                ExcludeSemantics(
+                                                  child: Checkbox(
+                                                    value: _rememberMe,
+                                                    activeColor: accent,
+                                                    materialTapTargetSize:
+                                                        MaterialTapTargetSize
+                                                            .shrinkWrap,
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        6,
+                                                      ),
+                                                    ),
+                                                    onChanged: (val) {
+                                                      LiquidHaptics.selection();
+                                                      setState(() {
+                                                        _rememberMe =
+                                                            val ?? false;
+                                                      });
+                                                    },
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  'Ingat Saya',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: DashboardV2Tokens
+                                                        .subtitleText(context),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  LiquidTapScale(
+                                    child: TextButton(
+                                      onPressed: () {
+                                        LiquidHaptics.tap();
+                                        showGlassSnackBar(
+                                          context,
+                                          message:
+                                              'Silakan hubungi administrator IT untuk reset password.',
+                                          icon: Icons.info_outline_rounded,
+                                        );
+                                      },
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        minimumSize: const Size(48, 48),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.padded,
+                                      ),
+                                      child: Text(
+                                        'Lupa Password?',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: accent,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              const SizedBox(height: 18),
+
+                              // 4. Tombol Login (Test ident: Masuk ke Akun)
+                              GlassButton(
+                                onPressed: _handleLogin,
+                                isLoading: _isLoading,
+                                label: 'Masuk ke Akun',
+                                icon: Icons.login_rounded,
+                                height: 50,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
 
                   // Footer
                   LiquidStaggeredEntrance(
@@ -360,7 +414,10 @@ class _LoginPageState extends State<LoginPage> {
                       'RSAB Harapan Kita © 2026\nSistem Layanan dan Monitoring IT',
                       style: TextStyle(
                         fontSize: 12,
-                        color: LiquidGlassTokens.textMuted(context),
+                        fontWeight: FontWeight.w500,
+                        color: isDark
+                            ? DashboardV2Tokens.chevronDark
+                            : DashboardV2Tokens.subheadingText(context),
                         height: 1.4,
                       ),
                       textAlign: TextAlign.center,
@@ -383,7 +440,7 @@ class _LoginPageState extends State<LoginPage> {
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: LiquidGlassTokens.textSecondary(context),
+          color: DashboardV2Tokens.subtitleText(context),
         ),
       ),
     );

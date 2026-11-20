@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import '../glass/glass_surface.dart';
 import '../glass/liquid_glass_surface.dart';
-import '../tokens/liquid_glass_tokens.dart';
+import '../motion/liquid_motion.dart';
+import '../tokens/dashboard_v2_tokens.dart';
 
-/// Glass AppBar modern dengan refraksi Liquid Glass, 1px specular bottom highlight,
-/// semantics header, dan overflow guard pada skala teks besar.
+/// Glass AppBar modern berbasis [GlassSurface] varian `bar` (v2),
+/// lengkap dengan tombol kembali kaca bulat 48dp dan semantics header.
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GlassAppBar({
     super.key,
@@ -34,6 +36,12 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
     return Size.fromHeight(kToolbarHeight + bottomHeight);
   }
 
+  GlassSurfaceTier _mapTier(GlassQuality quality) => switch (quality) {
+        GlassQuality.premium => GlassSurfaceTier.premium,
+        GlassQuality.standard => GlassSurfaceTier.standard,
+        GlassQuality.fallback => GlassSurfaceTier.simulated,
+      };
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -42,23 +50,54 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     Widget? effectiveLeading = leading;
     if (effectiveLeading == null && automaticallyImplyLeading && canPop) {
-      effectiveLeading = IconButton(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: (isDark ? Colors.white : Colors.black)
-                .withValues(alpha: 0.06),
-          ),
-          child: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 16,
-            color: LiquidGlassTokens.textPrimary(context),
+      effectiveLeading = LiquidTapScale(
+        pressedScale: 0.92,
+        child: IconButton(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          tooltip: 'Kembali',
+          onPressed: () {
+            LiquidHaptics.selection();
+            Navigator.maybePop(context);
+          },
+          icon: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? [
+                        Colors.white.withValues(alpha: 0.16),
+                        Colors.white.withValues(alpha: 0.08),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.92),
+                        Colors.white.withValues(alpha: 0.58),
+                      ],
+              ),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.25)
+                    : Colors.white,
+                width: 1.0,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  offset: Offset(0, 4),
+                  blurRadius: 12,
+                  color: Color.fromRGBO(30, 70, 150, 0.12),
+                ),
+              ],
+            ),
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 16,
+              color: DashboardV2Tokens.primaryText(context),
+            ),
           ),
         ),
-        tooltip: 'Kembali',
-        onPressed: () => Navigator.maybePop(context),
       );
     }
 
@@ -75,8 +114,8 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: LiquidGlassTokens.textPrimary(context),
+              fontWeight: FontWeight.w700,
+              color: DashboardV2Tokens.primaryText(context),
               letterSpacing: -0.4,
             ),
             child: title,
@@ -89,7 +128,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: LiquidGlassTokens.textSecondary(context),
+                color: DashboardV2Tokens.subtitleText(context),
               ),
               child: subtitle!,
             ),
@@ -98,11 +137,19 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
 
-    return LiquidGlassSurface(
-      quality: quality,
-      elevation: elevation,
+    return GlassSurface(
+      variant: GlassSurfaceVariant.bar,
+      tier: _mapTier(quality),
       borderRadius: BorderRadius.zero,
-      padding: EdgeInsets.zero,
+      shadows: elevation > 0
+          ? const [
+              BoxShadow(
+                offset: Offset(0, 6),
+                blurRadius: 20,
+                color: Color.fromRGBO(30, 70, 150, 0.08),
+              ),
+            ]
+          : const [],
       child: SafeArea(
         bottom: false,
         child: Column(

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../background/liquid_aurora_background.dart';
+import '../background/aurora_background.dart';
 
-/// Shell Scaffold utama dengan latar belakang Liquid Aurora,
-/// dukungan `extendBody: true`, dan `GlassFloatingNavBar`.
+/// Shell Scaffold utama dengan latar belakang Aurora v2,
+/// dukungan `extendBody: true`, dan navigasi transparan.
 class GlassScaffold extends StatelessWidget {
   const GlassScaffold({
     super.key,
@@ -37,8 +37,8 @@ class GlassScaffold extends StatelessWidget {
       floatingActionButton: floatingActionButton,
       floatingActionButtonLocation: floatingActionButtonLocation,
       bottomNavigationBar: bottomNavigationBar,
-      body: LiquidAuroraBackground(
-        showAurora: showAurora,
+      body: AuroraBackground(
+        showOrbs: showAurora,
         child: body,
       ),
     );

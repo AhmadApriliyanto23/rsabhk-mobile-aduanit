@@ -133,6 +133,18 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
   List<Map<String, dynamic>> displayedTiketList = [];
   bool isSortedAscending = true;
+  bool _logoPrecached = false;
+
+  static const String _logoAsset = 'icons/logo-fullname.png';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_logoPrecached) {
+      _logoPrecached = true;
+      precacheImage(const AssetImage(_logoAsset), context);
+    }
+  }
 
   @override
   void initState() {
@@ -528,16 +540,20 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style: TextStyle(
-                fontSize: 11,
-                color: LiquidGlassTokens.textSecondary(context),
-              )),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: DashboardV2Tokens.subtitleText(context),
+            ),
+          ),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: 13.5,
               fontWeight: FontWeight.w600,
+              color: DashboardV2Tokens.primaryText(context),
             ),
           ),
         ],
@@ -554,7 +570,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       body: SafeArea(
         child: RefreshIndicator.adaptive(
           onRefresh: () => applyFilter(),
-          color: LiquidGlassTokens.primaryBlue,
+          color: DashboardV2Tokens.primaryIcon(context),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -571,7 +587,9 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   const SizedBox(height: 12),
                   GlassCard(
                     quality: GlassQuality.fallback,
-                    borderColor: LiquidGlassTokens.accentRed.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(20),
+                    borderColor:
+                        LiquidGlassTokens.accentRed.withValues(alpha: 0.35),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 10,
@@ -637,31 +655,47 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     return GlassCard(
       quality: GlassQuality.standard,
       padding: const EdgeInsets.all(20),
-      borderRadius: LiquidGlassTokens.borderRadiusXl,
+      borderRadius: BorderRadius.circular(28),
       child: Column(
         children: [
-          Image.asset(
-            'assets/icons/logo-fullname.png',
-            height: 48,
-            cacheHeight: 144,
-            semanticLabel: 'Logo RSAB Harapan Kita',
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) {
-              return Image.asset(
-                'web/icons/logo-fullname.png',
-                height: 48,
-                cacheHeight: 144,
-                semanticLabel: 'Logo RSAB Harapan Kita',
-                fit: BoxFit.contain,
-              );
-            },
+          RepaintBoundary(
+            child: Container(
+              height: 56,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.90),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.94),
+                  width: 1.0,
+                ),
+                boxShadow: const [DashboardV2Tokens.logoCapsuleShadow],
+              ),
+              child: Center(
+                widthFactor: 1.0,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Image.asset(
+                    _logoAsset,
+                    height: 38,
+                    cacheHeight: 114,
+                    semanticLabel: 'Logo Kemenkes RSAB Harapan Kita',
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const SizedBox(width: 96, height: 38);
+                    },
+                  ),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
-          const Text(
+          const SizedBox(height: 14),
+          Text(
             'Daftar Komplain IT',
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              color: DashboardV2Tokens.primaryText(context),
               letterSpacing: -0.3,
             ),
           ),
@@ -669,8 +703,9 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
           Text(
             'Sistem Pelaporan dan Monitoring Komplain IT',
             style: TextStyle(
-              fontSize: 12,
-              color: LiquidGlassTokens.textSecondary(context),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: DashboardV2Tokens.subheadingText(context),
             ),
             textAlign: TextAlign.center,
           ),
@@ -682,6 +717,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
   // 2. Card Filter (aktif glass 3/3)
   Widget buildFilterCard() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = DashboardV2Tokens.primaryIcon(context);
     final apiStatusNames = _apiStatuses
         .map(
           (status) =>
@@ -695,21 +731,25 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
         ? listRuangan
         : ['Semua Ruangan', ..._apiRuangans!];
 
+    const filterFieldRadius = BorderRadius.all(Radius.circular(16));
+
     return GlassCard(
       quality: GlassQuality.standard,
       padding: const EdgeInsets.all(20),
-      borderRadius: LiquidGlassTokens.borderRadiusXl,
+      borderRadius: BorderRadius.circular(28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           buildFieldLabel('Nama Pengusul'),
-          TextFormField(
-            controller: namaController,
-            decoration: inputDecoration(
-              'Cari nama pengusul...',
-              Icons.person_search_rounded,
+          LiquidFocusGlow(
+            child: TextFormField(
+              controller: namaController,
+              decoration: inputDecoration(
+                'Cari nama pengusul...',
+                Icons.person_search_rounded,
+              ),
+              onChanged: (_) => _scheduleFilter(),
             ),
-            onChanged: (_) => _scheduleFilter(),
           ),
 
           const SizedBox(height: 14),
@@ -725,57 +765,58 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     Semantics(
                       button: true,
                       label: 'Pilih Tanggal Awal',
-                      child: InkWell(
-                        onTap: () {
-                          LiquidHaptics.selection();
-                          pickDate(isStart: true);
-                        },
-                        borderRadius:
-                            BorderRadius.circular(LiquidGlassTokens.radiusMd),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF131A29)
-                                    .withValues(alpha: 0.72)
-                                : Colors.white.withValues(alpha: 0.90),
-                            borderRadius: BorderRadius.circular(
-                              LiquidGlassTokens.radiusMd,
+                      child: LiquidTapScale(
+                        child: InkWell(
+                          onTap: () {
+                            LiquidHaptics.selection();
+                            pickDate(isStart: true);
+                          },
+                          borderRadius: filterFieldRadius,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
                             ),
-                            border: Border.all(
-                              color: (isDark
-                                      ? Colors.white
-                                      : const Color(0xFF64748B))
-                                  .withValues(alpha: isDark ? 0.22 : 0.30),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF131A29)
+                                      .withValues(alpha: 0.78)
+                                  : Colors.white.withValues(alpha: 0.86),
+                              borderRadius: filterFieldRadius,
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : DashboardV2Tokens.textPrimary
+                                        .withValues(alpha: 0.14),
+                              ),
                             ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  formatDate(tanggalAwal),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: tanggalAwal == null
-                                        ? LiquidGlassTokens.textMuted(context)
-                                        : LiquidGlassTokens.textPrimary(
-                                            context,
-                                          ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    formatDate(tanggalAwal),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: tanggalAwal == null
+                                          ? DashboardV2Tokens.chevronColor(
+                                              context,
+                                            )
+                                          : DashboardV2Tokens.primaryText(
+                                              context,
+                                            ),
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              Icon(
-                                Icons.calendar_today_rounded,
-                                size: 16,
-                                color: LiquidGlassTokens.primaryAccent(context),
-                              ),
-                            ],
+                                Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 16,
+                                  color: accent,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -792,57 +833,58 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     Semantics(
                       button: true,
                       label: 'Pilih Tanggal Akhir',
-                      child: InkWell(
-                        onTap: () {
-                          LiquidHaptics.selection();
-                          pickDate(isStart: false);
-                        },
-                        borderRadius:
-                            BorderRadius.circular(LiquidGlassTokens.radiusMd),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF131A29)
-                                    .withValues(alpha: 0.72)
-                                : Colors.white.withValues(alpha: 0.90),
-                            borderRadius: BorderRadius.circular(
-                              LiquidGlassTokens.radiusMd,
+                      child: LiquidTapScale(
+                        child: InkWell(
+                          onTap: () {
+                            LiquidHaptics.selection();
+                            pickDate(isStart: false);
+                          },
+                          borderRadius: filterFieldRadius,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
                             ),
-                            border: Border.all(
-                              color: (isDark
-                                      ? Colors.white
-                                      : const Color(0xFF64748B))
-                                  .withValues(alpha: isDark ? 0.22 : 0.30),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF131A29)
+                                      .withValues(alpha: 0.78)
+                                  : Colors.white.withValues(alpha: 0.86),
+                              borderRadius: filterFieldRadius,
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : DashboardV2Tokens.textPrimary
+                                        .withValues(alpha: 0.14),
+                              ),
                             ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  formatDate(tanggalAkhir),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: tanggalAkhir == null
-                                        ? LiquidGlassTokens.textMuted(context)
-                                        : LiquidGlassTokens.textPrimary(
-                                            context,
-                                          ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    formatDate(tanggalAkhir),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: tanggalAkhir == null
+                                          ? DashboardV2Tokens.chevronColor(
+                                              context,
+                                            )
+                                          : DashboardV2Tokens.primaryText(
+                                              context,
+                                            ),
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              Icon(
-                                Icons.calendar_today_rounded,
-                                size: 16,
-                                color: LiquidGlassTokens.primaryAccent(context),
-                              ),
-                            ],
+                                Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 16,
+                                  color: accent,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -863,37 +905,42 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     buildFieldLabel('Status'),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedStatus,
-                      hint: Text(
-                        'Pilih Status',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: LiquidGlassTokens.textMuted(context),
-                        ),
-                      ),
-                      decoration: dropdownDecoration(),
-                      isExpanded: true,
-                      items: statusOptions.map((status) {
-                        return DropdownMenuItem(
-                          value: status,
-                          child: Text(
-                            status,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
+                    LiquidFocusGlow(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: selectedStatus,
+                        hint: Text(
+                          'Pilih Status',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: DashboardV2Tokens.chevronColor(context),
                           ),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        LiquidHaptics.selection();
-                        setState(() {
-                          selectedStatus = val;
-                        });
-                        applyFilter();
-                      },
+                        ),
+                        decoration: dropdownDecoration(),
+                        isExpanded: true,
+                        items: statusOptions.map((status) {
+                          return DropdownMenuItem(
+                            value: status,
+                            child: Text(
+                              status,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: DashboardV2Tokens.primaryText(context),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          LiquidHaptics.selection();
+                          setState(() {
+                            selectedStatus = val;
+                          });
+                          applyFilter();
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -904,37 +951,42 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     buildFieldLabel('Unit Kerja'),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedRuangan,
-                      hint: Text(
-                        'Pilih Ruangan',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: LiquidGlassTokens.textMuted(context),
-                        ),
-                      ),
-                      decoration: dropdownDecoration(),
-                      isExpanded: true,
-                      items: ruanganOptions.map((ruangan) {
-                        return DropdownMenuItem(
-                          value: ruangan,
-                          child: Text(
-                            ruangan,
-                            maxLines: 1,
-                            style: const TextStyle(fontSize: 12),
-                            overflow: TextOverflow.ellipsis,
+                    LiquidFocusGlow(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: selectedRuangan,
+                        hint: Text(
+                          'Pilih Ruangan',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: DashboardV2Tokens.chevronColor(context),
                           ),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        LiquidHaptics.selection();
-                        setState(() {
-                          selectedRuangan = val;
-                        });
-                        applyFilter();
-                      },
+                        ),
+                        decoration: dropdownDecoration(),
+                        isExpanded: true,
+                        items: ruanganOptions.map((ruangan) {
+                          return DropdownMenuItem(
+                            value: ruangan,
+                            child: Text(
+                              ruangan,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: DashboardV2Tokens.primaryText(context),
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          LiquidHaptics.selection();
+                          setState(() {
+                            selectedRuangan = val;
+                          });
+                          applyFilter();
+                        },
+                      ),
                     ),
                   ],
                 ),
@@ -957,81 +1009,104 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        LiquidHaptics.tap();
-                        applyFilter();
-                      },
-                      icon: const Icon(Icons.search, size: 16),
-                      label: const Text(
-                        'Cari',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                    LiquidTapScale(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          LiquidHaptics.tap();
+                          applyFilter();
+                        },
+                        icon: const Icon(Icons.search, size: 16),
+                        label: const Text(
+                          'Cari',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
                         ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: LiquidGlassTokens.primaryBlue,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isDark
+                              ? LiquidGlassTokens.primaryButtonDark
+                              : const Color(0xFF093A80),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                       ),
                     ),
-                    OutlinedButton(
-                      onPressed: () {
-                        LiquidHaptics.tap();
-                        resetFilter();
-                      },
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
+                    LiquidTapScale(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          LiquidHaptics.tap();
+                          resetFilter();
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: DashboardV2Tokens.primaryText(
+                            context,
+                          ),
+                          backgroundColor: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.white.withValues(alpha: 0.78),
+                          side: BorderSide(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.24)
+                                : Colors.white,
+                          ),
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                        child: const Text(
+                          'Reset',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      child: const Text(
-                        'Reset',
-                        style: TextStyle(fontSize: 13),
                       ),
                     ),
                   ],
                 ),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    LiquidHaptics.tap();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const KomplainFormPage(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text(
-                    '+ Buat Baru',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: LiquidGlassTokens.accentGreenAccessible,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
+                LiquidTapScale(
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      LiquidHaptics.tap();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const KomplainFormPage(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text(
+                      '+ Buat Baru',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                   ),
                 ),
@@ -1043,11 +1118,14 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     );
   }
 
-  // 3. Card Tabel Komplain IT (permukaan solid agar teks tabel padat sangat tajam)
+  // 3. Card Tabel Komplain IT (tier simulated - v2 frosted)
   Widget buildTableCard() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = DashboardV2Tokens.primaryIcon(context);
+
     return GlassCard(
       quality: GlassQuality.fallback,
-      borderRadius: LiquidGlassTokens.borderRadiusXl,
+      borderRadius: BorderRadius.circular(24),
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1062,9 +1140,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
               children: [
                 Text(
                   'Data Komplain (${displayedTiketList.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.primaryText(context),
                   ),
                 ),
                 Row(
@@ -1073,14 +1152,14 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     Icon(
                       Icons.swipe_rounded,
                       size: 14,
-                      color: LiquidGlassTokens.textMuted(context),
+                      color: DashboardV2Tokens.chevronColor(context),
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Geser tabel >>',
                       style: TextStyle(
                         fontSize: 11,
-                        color: LiquidGlassTokens.textMuted(context),
+                        color: DashboardV2Tokens.chevronColor(context),
                       ),
                     ),
                   ],
@@ -1091,7 +1170,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
           Divider(
             height: 1,
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+            color: (isDark ? Colors.white : DashboardV2Tokens.textPrimary)
+                .withValues(alpha: 0.10),
           ),
 
           LiquidContentTransition(
@@ -1145,25 +1225,54 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                           child: Column(
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(16),
+                                width: 64,
+                                height: 64,
                                 decoration: BoxDecoration(
-                                  color: LiquidGlassTokens.primaryBlue
-                                      .withValues(alpha: 0.08),
-                                  shape: BoxShape.circle,
+                                  borderRadius: BorderRadius.circular(20),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: isDark
+                                        ? [
+                                            Colors.white
+                                                .withValues(alpha: 0.14),
+                                            Colors.white
+                                                .withValues(alpha: 0.06),
+                                          ]
+                                        : [
+                                            Colors.white
+                                                .withValues(alpha: 0.96),
+                                            Colors.white
+                                                .withValues(alpha: 0.58),
+                                          ],
+                                  ),
+                                  border: Border.all(
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.22)
+                                        : Colors.white,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      offset: Offset(0, 6),
+                                      blurRadius: 16,
+                                      color: Color.fromRGBO(30, 70, 150, 0.12),
+                                    ),
+                                  ],
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.inbox_rounded,
-                                  size: 36,
-                                  color: LiquidGlassTokens.primaryBlue,
+                                  size: 32,
+                                  color: accent,
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
                               Text(
                                 'Tidak ada data komplain yang sesuai',
                                 style: TextStyle(
-                                  color: LiquidGlassTokens.textSecondary(context),
+                                  color:
+                                      DashboardV2Tokens.subtitleText(context),
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
@@ -1175,17 +1284,16 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
                           headingRowColor: WidgetStateProperty.all(
-                            Theme.of(context)
-                                .colorScheme
-                                .surface
-                                .withValues(alpha: 0.3),
+                            accent.withValues(alpha: isDark ? 0.10 : 0.06),
                           ),
-                          headingTextStyle: const TextStyle(
-                            fontWeight: FontWeight.bold,
+                          headingTextStyle: TextStyle(
+                            fontWeight: FontWeight.w700,
                             fontSize: 12,
+                            color: DashboardV2Tokens.primaryText(context),
                           ),
-                          dataTextStyle: const TextStyle(
+                          dataTextStyle: TextStyle(
                             fontSize: 12,
+                            color: DashboardV2Tokens.primaryText(context),
                           ),
                           horizontalMargin: 16,
                           columnSpacing: 18,
@@ -1193,15 +1301,15 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                           sortAscending: isSortedAscending,
                           columns: [
                             DataColumn(
-                              label: const Row(
+                              label: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text('Nomor Tiket'),
-                                  SizedBox(width: 4),
+                                  const Text('Nomor Tiket'),
+                                  const SizedBox(width: 4),
                                   Icon(
                                     Icons.arrow_upward,
                                     size: 12,
-                                    color: LiquidGlassTokens.primaryBlue,
+                                    color: accent,
                                   ),
                                 ],
                               ),
@@ -1237,9 +1345,9 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                                 DataCell(
                                   Text(
                                     item['noTiket'],
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.bold,
-                                      color: LiquidGlassTokens.primaryBlue,
+                                      color: accent,
                                     ),
                                   ),
                                   onTap: () {
@@ -1295,10 +1403,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                                 ),
                                 DataCell(
                                   IconButton(
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.remove_red_eye_rounded,
                                       size: 18,
-                                      color: LiquidGlassTokens.primaryBlue,
+                                      color: accent,
                                     ),
                                     tooltip: 'Lihat Detail',
                                     onPressed: () {
@@ -1324,9 +1432,9 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: 12.5,
           fontWeight: FontWeight.w600,
-          color: LiquidGlassTokens.textSecondary(context),
+          color: DashboardV2Tokens.subtitleText(context),
         ),
       ),
     );
@@ -1334,42 +1442,45 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
   InputDecoration inputDecoration(String hint, IconData icon) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    const radius = BorderRadius.all(Radius.circular(16));
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
-        color: LiquidGlassTokens.textMuted(context),
+        color: DashboardV2Tokens.chevronColor(context),
         fontSize: 12.5,
       ),
       prefixIcon: Icon(
         icon,
         size: 18,
-        color: LiquidGlassTokens.primaryAccent(context),
+        color: DashboardV2Tokens.primaryIcon(context),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       isDense: true,
       filled: true,
       fillColor: isDark
-          ? const Color(0xFF131A29).withValues(alpha: 0.72)
-          : Colors.white.withValues(alpha: 0.90),
+          ? const Color(0xFF131A29).withValues(alpha: 0.78)
+          : Colors.white.withValues(alpha: 0.86),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderRadius: radius,
         borderSide: BorderSide(
-          color: (isDark ? Colors.white : const Color(0xFF64748B))
-              .withValues(alpha: isDark ? 0.22 : 0.30),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.22)
+              : DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
         ),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderRadius: radius,
         borderSide: BorderSide(
-          color: (isDark ? Colors.white : const Color(0xFF64748B))
-              .withValues(alpha: isDark ? 0.22 : 0.30),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.22)
+              : DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
         ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderRadius: radius,
         borderSide: BorderSide(
-          color: LiquidGlassTokens.primaryAccent(context),
-          width: 1.5,
+          color: DashboardV2Tokens.primaryIcon(context),
+          width: 1.6,
         ),
       ),
     );
@@ -1377,32 +1488,35 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
   InputDecoration dropdownDecoration() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    const radius = BorderRadius.all(Radius.circular(16));
     return InputDecoration(
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       isDense: true,
       filled: true,
       fillColor: isDark
-          ? const Color(0xFF131A29).withValues(alpha: 0.72)
-          : Colors.white.withValues(alpha: 0.90),
+          ? const Color(0xFF131A29).withValues(alpha: 0.78)
+          : Colors.white.withValues(alpha: 0.86),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderRadius: radius,
         borderSide: BorderSide(
-          color: (isDark ? Colors.white : const Color(0xFF64748B))
-              .withValues(alpha: isDark ? 0.22 : 0.30),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.22)
+              : DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
         ),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderRadius: radius,
         borderSide: BorderSide(
-          color: (isDark ? Colors.white : const Color(0xFF64748B))
-              .withValues(alpha: isDark ? 0.22 : 0.30),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.22)
+              : DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
         ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderRadius: radius,
         borderSide: BorderSide(
-          color: LiquidGlassTokens.primaryAccent(context),
-          width: 1.5,
+          color: DashboardV2Tokens.primaryIcon(context),
+          width: 1.6,
         ),
       ),
     );

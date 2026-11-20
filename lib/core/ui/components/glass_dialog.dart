@@ -1,11 +1,11 @@
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
-import '../glass/liquid_glass_surface.dart';
+import '../glass/glass_surface.dart';
 import '../motion/liquid_motion.dart';
-import '../tokens/liquid_glass_tokens.dart';
+import '../tokens/dashboard_v2_tokens.dart';
 
-/// Dialog Liquid Glass modern dengan backdrop blur, 1px highlight,
-/// dan tampilan bersih khas iOS 26.
+/// Dialog Liquid Glass (v2) dengan [GlassSurface] premium, highlight specular,
+/// dan tampilan bersih selaras dengan Dashboard v2.
 class GlassDialog extends StatelessWidget {
   const GlassDialog({
     super.key,
@@ -26,40 +26,40 @@ class GlassDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: LiquidGlassSurface(
-        quality: GlassQuality.premium,
-        borderRadius: LiquidGlassTokens.borderRadiusXl,
-        elevation: 6.0,
-        padding: const EdgeInsets.all(LiquidGlassTokens.space24),
+      child: GlassSurface(
+        variant: GlassSurfaceVariant.frosted,
+        tier: GlassSurfaceTier.premium,
+        borderRadius: BorderRadius.circular(28),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (icon != null) ...[
               Center(child: icon!),
-              const SizedBox(height: LiquidGlassTokens.space16),
+              const SizedBox(height: 16),
             ],
             DefaultTextStyle(
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: LiquidGlassTokens.textPrimary(context),
+                fontWeight: FontWeight.w700,
+                color: DashboardV2Tokens.primaryText(context),
                 letterSpacing: -0.3,
               ),
               textAlign: TextAlign.center,
               child: title,
             ),
-            const SizedBox(height: LiquidGlassTokens.space12),
+            const SizedBox(height: 12),
             DefaultTextStyle(
               style: TextStyle(
                 fontSize: 14,
-                color: LiquidGlassTokens.textSecondary(context),
+                color: DashboardV2Tokens.subtitleText(context),
                 height: 1.4,
               ),
               child: content,
             ),
             if (actions != null && actions!.isNotEmpty) ...[
-              const SizedBox(height: LiquidGlassTokens.space24),
+              const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: actions!,

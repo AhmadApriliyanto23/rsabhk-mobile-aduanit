@@ -1,9 +1,10 @@
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
-/// Konfigurasi ThemeData Liquid Glass untuk Light & Dark Mode.
+/// Konfigurasi ThemeData Liquid Glass (v2) untuk Light & Dark Mode.
 class LiquidGlassTheme {
   LiquidGlassTheme._();
 
@@ -29,31 +30,33 @@ class LiquidGlassTheme {
   static ThemeData light() {
     final base = ThemeData.light(useMaterial3: true);
     final textTheme = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(
-      bodyColor: const Color(0xFF0F172A),
-      displayColor: const Color(0xFF0F172A),
+      bodyColor: DashboardV2Tokens.textPrimary,
+      displayColor: DashboardV2Tokens.textPrimary,
     );
+
+    final inputRadius = BorderRadius.circular(16);
 
     return base.copyWith(
       brightness: Brightness.light,
-      primaryColor: LiquidGlassTokens.primaryBlue,
-      scaffoldBackgroundColor: LiquidGlassTokens.backgroundLight,
+      primaryColor: DashboardV2Tokens.iconPrimary,
+      scaffoldBackgroundColor: DashboardV2Tokens.auroraBaseLight.first,
       pageTransitionsTheme: _buildPageTransitionsTheme(
-        LiquidGlassTokens.backgroundLight,
+        DashboardV2Tokens.auroraBaseLight.first,
       ),
       colorScheme: ColorScheme.fromSeed(
-        seedColor: LiquidGlassTokens.primaryBlue,
+        seedColor: DashboardV2Tokens.iconPrimary,
         brightness: Brightness.light,
-        primary: LiquidGlassTokens.primaryBlue,
+        primary: DashboardV2Tokens.iconPrimary,
         surface: LiquidGlassTokens.surfaceSolidLight,
-        onSurface: const Color(0xFF0F172A),
+        onSurface: DashboardV2Tokens.textPrimary,
       ),
       textTheme: textTheme,
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusLg,
+          borderRadius: BorderRadius.circular(24),
           side: BorderSide(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.white.withValues(alpha: 0.72),
             width: 1,
           ),
         ),
@@ -67,46 +70,46 @@ class LiquidGlassTheme {
         centerTitle: false,
         titleTextStyle: textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.bold,
-          color: const Color(0xFF0F172A),
+          color: DashboardV2Tokens.textPrimary,
           fontSize: 20,
         ),
-        iconTheme: const IconThemeData(color: Color(0xFF0F172A)),
+        iconTheme: const IconThemeData(color: DashboardV2Tokens.textPrimary),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: Colors.white.withValues(alpha: 0.86),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         hintStyle: textTheme.bodyMedium?.copyWith(
-          color: LiquidGlassTokens.textMutedLight,
+          color: DashboardV2Tokens.chevron,
           fontSize: 14,
         ),
         labelStyle: textTheme.bodyMedium?.copyWith(
-          color: LiquidGlassTokens.textSecondaryLight,
+          color: DashboardV2Tokens.textSubtitle,
           fontWeight: FontWeight.w500,
         ),
         border: OutlineInputBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusMd,
-          borderSide: const BorderSide(
-            color: Color(0xFFE2E8F0),
+          borderRadius: inputRadius,
+          borderSide: BorderSide(
+            color: DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
             width: 1,
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusMd,
-          borderSide: const BorderSide(
-            color: Color(0xFFE2E8F0),
+          borderRadius: inputRadius,
+          borderSide: BorderSide(
+            color: DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
             width: 1,
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusMd,
+          borderRadius: inputRadius,
           borderSide: const BorderSide(
-            color: LiquidGlassTokens.primaryBlue,
-            width: 1.5,
+            color: DashboardV2Tokens.iconPrimary,
+            width: 1.6,
           ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusMd,
+          borderRadius: inputRadius,
           borderSide: const BorderSide(
             color: LiquidGlassTokens.accentRed,
             width: 1,
@@ -116,13 +119,13 @@ class LiquidGlassTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: LiquidGlassTokens.primaryBlue,
+          backgroundColor: DashboardV2Tokens.iconPrimary,
           foregroundColor: Colors.white,
           minimumSize: const Size(48, 48), // WCAG 48dp minimum tanpa force full-width
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: LiquidGlassTokens.borderRadiusMd,
+            borderRadius: BorderRadius.circular(16),
           ),
           textStyle: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
@@ -135,7 +138,7 @@ class LiquidGlassTheme {
           minimumSize: const Size(48, 48),
           tapTargetSize: MaterialTapTargetSize.padded,
           shape: RoundedRectangleBorder(
-            borderRadius: LiquidGlassTokens.borderRadiusMd,
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
@@ -154,31 +157,33 @@ class LiquidGlassTheme {
   static ThemeData dark() {
     final base = ThemeData.dark(useMaterial3: true);
     final textTheme = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(
-      bodyColor: const Color(0xFFF8FAFC),
-      displayColor: const Color(0xFFF8FAFC),
+      bodyColor: DashboardV2Tokens.textPrimaryDark,
+      displayColor: DashboardV2Tokens.textPrimaryDark,
     );
+
+    final inputRadius = BorderRadius.circular(16);
 
     return base.copyWith(
       brightness: Brightness.dark,
-      primaryColor: LiquidGlassTokens.primaryBlueDark,
-      scaffoldBackgroundColor: LiquidGlassTokens.backgroundDark,
+      primaryColor: DashboardV2Tokens.iconPrimaryDark,
+      scaffoldBackgroundColor: DashboardV2Tokens.auroraBaseDark.first,
       pageTransitionsTheme: _buildPageTransitionsTheme(
-        LiquidGlassTokens.backgroundDark,
+        DashboardV2Tokens.auroraBaseDark.first,
       ),
       colorScheme: ColorScheme.fromSeed(
-        seedColor: LiquidGlassTokens.primaryBlueDark,
+        seedColor: DashboardV2Tokens.iconPrimaryDark,
         brightness: Brightness.dark,
-        primary: LiquidGlassTokens.primaryBlueDark,
+        primary: DashboardV2Tokens.iconPrimaryDark,
         surface: LiquidGlassTokens.surfaceSolidDark,
-        onSurface: const Color(0xFFF8FAFC),
+        onSurface: DashboardV2Tokens.textPrimaryDark,
       ),
       textTheme: textTheme,
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusLg,
+          borderRadius: BorderRadius.circular(24),
           side: BorderSide(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: Colors.white.withValues(alpha: 0.14),
             width: 1,
           ),
         ),
@@ -192,10 +197,10 @@ class LiquidGlassTheme {
         centerTitle: false,
         titleTextStyle: textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.bold,
-          color: const Color(0xFFF8FAFC),
+          color: DashboardV2Tokens.textPrimaryDark,
           fontSize: 20,
         ),
-        iconTheme: const IconThemeData(color: Color(0xFFF8FAFC)),
+        iconTheme: const IconThemeData(color: DashboardV2Tokens.textPrimaryDark),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -210,24 +215,24 @@ class LiquidGlassTheme {
           fontWeight: FontWeight.w500,
         ),
         border: OutlineInputBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusMd,
+          borderRadius: inputRadius,
           borderSide: BorderSide(
             color: Colors.white.withValues(alpha: 0.16),
             width: 1,
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusMd,
+          borderRadius: inputRadius,
           borderSide: BorderSide(
             color: Colors.white.withValues(alpha: 0.16),
             width: 1,
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: LiquidGlassTokens.borderRadiusMd,
+          borderRadius: inputRadius,
           borderSide: const BorderSide(
-            color: LiquidGlassTokens.primaryBlueDark,
-            width: 1.5,
+            color: DashboardV2Tokens.iconPrimaryDark,
+            width: 1.6,
           ),
         ),
       ),
@@ -240,7 +245,7 @@ class LiquidGlassTheme {
           tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: LiquidGlassTokens.borderRadiusMd,
+            borderRadius: BorderRadius.circular(16),
           ),
           textStyle: textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
@@ -253,7 +258,7 @@ class LiquidGlassTheme {
           minimumSize: const Size(48, 48),
           tapTargetSize: MaterialTapTargetSize.padded,
           shape: RoundedRectangleBorder(
-            borderRadius: LiquidGlassTokens.borderRadiusMd,
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),

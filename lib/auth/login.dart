@@ -118,6 +118,17 @@ class _LoginPageState extends State<LoginPage> {
 
                         // Judul & Subjudul Login
                         const Text(
+                          'Masuk ke Sistem',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF007AFF),
+                            letterSpacing: 0.5,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
                           'Login Admin Permintaan IT',
                           style: TextStyle(
                             fontSize: 20,
@@ -139,12 +150,12 @@ class _LoginPageState extends State<LoginPage> {
                         const SizedBox(height: 28),
 
                         // 2. Input Nama Unit
-                        buildLabel('Username'),
+                        buildLabel('Nama Unit'),
                         TextFormField(
                           controller: unitController,
                           textInputAction: TextInputAction.next,
                           decoration: InputDecoration(
-                            hintText: 'Masukan Username',
+                            hintText: 'Masukkan Nama Unit',
                             hintStyle: const TextStyle(
                               color: Color(0xFF94A3B8),
                               fontSize: 13,

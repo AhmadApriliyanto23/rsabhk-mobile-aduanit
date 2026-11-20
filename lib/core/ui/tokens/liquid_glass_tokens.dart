@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+
+/// Design tokens untuk Liquid Glass Design System (iOS 26 Style).
+/// Menyediakan nilai terpusat untuk warna, radiasi, blur, specular highlight,
+/// bayangan, dan kurva motion spring.
+class LiquidGlassTokens {
+  LiquidGlassTokens._();
+
+  // ---------------------------------------------------------------------------
+  // 1. BRAND & ACCENT COLORS
+  // ---------------------------------------------------------------------------
+  /// RSAB Core Blue
+  static const Color primaryBlue = Color(0xFF007AFF);
+  static const Color primaryBlueDark = Color(0xFF0A84FF);
+
+  /// Status & Category Accents
+  static const Color accentGreen = Color(0xFF10B981);
+  static const Color accentOrange = Color(0xFFF59E0B);
+  static const Color accentPurple = Color(0xFF8B5CF6);
+  static const Color accentRed = Color(0xFFEF4444);
+  static const Color accentCyan = Color(0xFF06B6D4);
+
+  // ---------------------------------------------------------------------------
+  // 2. AURORA BACKDROP PALETTE
+  // ---------------------------------------------------------------------------
+  static const Color auroraBlue = Color(0xFF2563EB);
+  static const Color auroraIndigo = Color(0xFF4F46E5);
+  static const Color auroraCyan = Color(0xFF0284C7);
+  static const Color auroraPurple = Color(0xFF7C3AED);
+  static const Color auroraPink = Color(0xFFEC4899);
+
+  // ---------------------------------------------------------------------------
+  // 3. SURFACE & BACKGROUND TOKENS
+  // ---------------------------------------------------------------------------
+  static const Color backgroundLight = Color(0xFFF6F8FC);
+  static const Color backgroundDark = Color(0xFF090D16);
+
+  static const Color surfaceSolidLight = Color(0xFFFFFFFF);
+  static const Color surfaceSolidDark = Color(0xFF131A29);
+
+  // ---------------------------------------------------------------------------
+  // 4. GLASS REFLECTION & SPECULAR HIGHLIGHT
+  // ---------------------------------------------------------------------------
+  /// Light mode glass fill
+  static const Color glassFillLight = Color(0xB2FFFFFF); // ~70% white
+  static const Color glassFillSubtleLight = Color(0x66FFFFFF); // ~40% white
+
+  /// Dark mode glass fill
+  static const Color glassFillDark = Color(0x99121B2B); // ~60% dark navy
+  static const Color glassFillSubtleDark = Color(0x66121B2B);
+
+  /// 1px Specular Border Gradient Colors
+  static const List<Color> borderGradientLight = [
+    Color(0xCCFFFFFF), // Top specular highlight (80%)
+    Color(0x40FFFFFF), // Mid fade (25%)
+    Color(0x2094A3B8), // Bottom rim (12%)
+  ];
+
+  static const List<Color> borderGradientDark = [
+    Color(0x4DFFFFFF), // Top specular highlight (30%)
+    Color(0x1FFFFFFF), // Mid fade (12%)
+    Color(0x10000000), // Bottom rim (6%)
+  ];
+
+  /// Outer soft diffuse shadows
+  static List<BoxShadow> glassShadowLight({double elevation = 1.0}) => [
+        BoxShadow(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.04 * elevation),
+          blurRadius: 16 * elevation,
+          offset: Offset(0, 6 * elevation),
+        ),
+        BoxShadow(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.02 * elevation),
+          blurRadius: 4 * elevation,
+          offset: Offset(0, 2 * elevation),
+        ),
+      ];
+
+  static List<BoxShadow> glassShadowDark({double elevation = 1.0}) => [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.35 * elevation),
+          blurRadius: 20 * elevation,
+          offset: Offset(0, 8 * elevation),
+        ),
+      ];
+
+  // ---------------------------------------------------------------------------
+  // 5. BLUR VALUES (SIGMA)
+  // ---------------------------------------------------------------------------
+  /// Kualitas Premium: Bottom Bar, Dialog, Header
+  static const double blurPremium = 24.0;
+
+  /// Kualitas Standard: Floating Card, Sheets
+  static const double blurStandard = 14.0;
+
+  /// Kualitas Subtle: Chips, small indicators
+  static const double blurSubtle = 8.0;
+
+  // ---------------------------------------------------------------------------
+  // 6. RADII (iOS 26 High Curvature)
+  // ---------------------------------------------------------------------------
+  static const double radiusSm = 12.0;
+  static const double radiusMd = 18.0;
+  static const double radiusLg = 24.0;
+  static const double radiusXl = 32.0;
+  static const double radiusPill = 999.0;
+
+  static BorderRadius get borderRadiusSm => BorderRadius.circular(radiusSm);
+  static BorderRadius get borderRadiusMd => BorderRadius.circular(radiusMd);
+  static BorderRadius get borderRadiusLg => BorderRadius.circular(radiusLg);
+  static BorderRadius get borderRadiusXl => BorderRadius.circular(radiusXl);
+  static BorderRadius get borderRadiusPill => BorderRadius.circular(radiusPill);
+
+  // ---------------------------------------------------------------------------
+  // 7. SPACING TOKENS
+  // ---------------------------------------------------------------------------
+  static const double space2 = 2.0;
+  static const double space4 = 4.0;
+  static const double space8 = 8.0;
+  static const double space12 = 12.0;
+  static const double space16 = 16.0;
+  static const double space20 = 20.0;
+  static const double space24 = 24.0;
+  static const double space32 = 32.0;
+  static const double space40 = 40.0;
+
+  // ---------------------------------------------------------------------------
+  // 8. MOTION & SPRING CURVES (200 - 350 ms)
+  // ---------------------------------------------------------------------------
+  static const Duration durationFast = Duration(milliseconds: 180);
+  static const Duration durationSpring = Duration(milliseconds: 300);
+  static const Duration durationPage = Duration(milliseconds: 350);
+
+  /// iOS-like bouncy fluid deceleration
+  static const Curve springCurve = Curves.easeOutCubic;
+  static const Curve morphCurve = Curves.easeInOutCubicEmphasized;
+}

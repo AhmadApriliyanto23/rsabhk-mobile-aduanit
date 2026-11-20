@@ -937,7 +937,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                 },
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text(
-                  ' Buat Baru',
+                  '+ Buat Baru',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(

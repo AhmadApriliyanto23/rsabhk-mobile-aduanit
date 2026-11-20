@@ -1,0 +1,23 @@
+# Laporan Redesign UI: Liquid Glass (iOS 26 Style)
+
+Dokumentasi pembaruan antarmuka sistem `req_rsab` ke bahasa desain modern **Liquid Glass**.
+
+## 1. Kebijakan & Audit Dependensi Baru
+
+| Package | Versi Terpasang | Lisensi | Alasan & Peran |
+| :--- | :--- | :--- | :--- |
+| `google_fonts` | `^6.3.3` | Apache 2.0 / OFL | Mengaktifkan tipografi modern (Plus Jakarta Sans) yang tajam, sangat terbaca di atas permukaan kaca, dan konsisten di Android & iOS. |
+| `skeletonizer` | `^1.4.3` | MIT | Skeleton loading deklaratif yang mengadopsi struktur widget tree langsung tanpa mengubah alur logika bisnis atau model. |
+| `animations` | `^2.2.0` | BSD-3-Clause | Transisi halaman modern (*SharedAxis*, *FadeThrough*) resmi dari tim Flutter. |
+
+## 2. Struktur Arsitektur Fondasi (`lib/core/ui/`)
+
+- `tokens/liquid_glass_tokens.dart`: Palet warna terpusat, gradient border specular 1px, radiasi iOS 26 (12, 18, 24, 32, Pill), blur sigma (8, 14, 24), dan konstanta motion spring.
+- `glass/liquid_glass_surface.dart`: Komponen adapter kaca adaptif dengan 3 tingkat performa (*Premium*, *Standard*, *Fallback*), specular border gradient, diffuse shadow, dan `RepaintBoundary`.
+- `background/liquid_aurora_background.dart`: Kanvas latar belakang aurora mesh gradient lembut untuk memberikan refraksi kaca yang hidup dengan tetap menjaga rasio kontras teks WCAG AAA.
+- `theme/liquid_glass_theme.dart`: ThemeData lengkap untuk Light Mode & Dark Mode.
+
+## 3. Log Perkembangan Fase
+
+- **Fase 0 — Audit (Read-Only)**: Pemetaan seluruh 6 layar, identifikasi test identifiers, dan analisis dependensi.
+- **Fase 1 — Fondasi**: Pembangunan design tokens, adapter LiquidGlassSurface, aurora background, ThemeData Light/Dark, dan pencatatan dependensi.

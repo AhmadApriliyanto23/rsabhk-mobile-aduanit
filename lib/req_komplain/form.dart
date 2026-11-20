@@ -3,6 +3,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/ui/components/components.dart';
+import '../core/ui/glass/liquid_glass_surface.dart';
+import '../core/ui/shell/glass_app_bar.dart';
+import '../core/ui/shell/glass_scaffold.dart';
+import '../core/ui/tokens/liquid_glass_tokens.dart';
 import '../services/api_service.dart';
 
 class KomplainFormPage extends StatefulWidget {
@@ -27,29 +32,29 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
 
   String selectedJenisPelapor = 'Internal';
   String? selectedKategori;
-  bool _isLoading = false; // ← tambahan: state loading saat submit
+  bool _isLoading = false;
   late String currentCaptcha;
 
   final List<Map<String, dynamic>> daftarKategori = [
     {
       'name': 'Hardware',
-      'icon': Icons.desktop_windows_outlined,
-      'color': Color(0xFF0284C7),
+      'icon': Icons.desktop_windows_rounded,
+      'color': const Color(0xFF0284C7),
     },
     {
       'name': 'Jaringan',
-      'icon': Icons.language_outlined,
-      'color': Color(0xFF0D9488),
+      'icon': Icons.wifi_tethering_rounded,
+      'color': const Color(0xFF0D9488),
     },
     {
       'name': 'Software',
-      'icon': Icons.laptop_chromebook_outlined,
-      'color': Color(0xFF6366F1),
+      'icon': Icons.laptop_chromebook_rounded,
+      'color': const Color(0xFF6366F1),
     },
     {
       'name': 'Sistem Aplikasi',
-      'icon': Icons.folder_open_outlined,
-      'color': Color(0xFFD97706),
+      'icon': Icons.apps_rounded,
+      'color': const Color(0xFFD97706),
     },
   ];
 
@@ -82,12 +87,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
 
   Future<void> submitForm() async {
     if (selectedKategori == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Silakan pilih kategori komplain terlebih dahulu'),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-        ),
+      showGlassSnackBar(
+        context,
+        message: 'Silakan pilih kategori komplain terlebih dahulu',
+        icon: Icons.info_outline_rounded,
       );
       return;
     }
@@ -95,12 +98,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     if (!_formKey.currentState!.validate()) return;
 
     if (captchaController.text.trim() != currentCaptcha) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kode captcha tidak sesuai, silakan coba lagi'),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-        ),
+      showGlassSnackBar(
+        context,
+        message: 'Kode captcha tidak sesuai, silakan coba lagi',
+        icon: Icons.error_outline_rounded,
       );
       generateCaptcha();
       captchaController.clear();
@@ -134,57 +135,66 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
 
       if (!mounted) return;
 
-      showDialog(
+      showGlassDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          title: const Row(
-            children: [
-              Icon(Icons.check_circle, color: Colors.green),
-              SizedBox(width: 8),
-              Text('Berhasil', style: TextStyle(fontWeight: FontWeight.bold)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Komplain IT Anda telah berhasil dikirimkan.'),
-              const SizedBox(height: 10),
-              Text(
-                'No. Tiket: ${result.ticketNo}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0090FF),
+        title: const Text('Berhasil'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Komplain IT Anda telah berhasil dikirimkan.',
+              style: TextStyle(fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.2),
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Simpan nomor tiket untuk cek status komplain.',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No. Tiket: ${result.ticketNo}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: LiquidGlassTokens.primaryBlue,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Simpan nomor tiket untuk cek status komplain.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.6),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.pop(context);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0090FF),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('OK'),
             ),
           ],
         ),
+        actions: [
+          GlassButton(
+            onPressed: () {
+              Navigator.pop(context);
+              Navigator.pop(context);
+            },
+            label: 'OK',
+          ),
+        ],
       );
     } on ApiException catch (e) {
       if (!mounted) return;
-
       String pesanError = e.message;
       if (e.statusCode == 422 && e.fieldErrors.isNotEmpty) {
         pesanError = e.fieldErrors.entries
@@ -192,24 +202,19 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
             .join('\n');
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(pesanError),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-        ),
+      showGlassSnackBar(
+        context,
+        message: pesanError,
+        icon: Icons.error_outline_rounded,
       );
-
       generateCaptcha();
       captchaController.clear();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal terhubung ke server: $e'),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-        ),
+      showGlassSnackBar(
+        context,
+        message: 'Gagal terhubung ke server: $e',
+        icon: Icons.cloud_off_rounded,
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -218,59 +223,85 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+    return GlassScaffold(
+      appBar: const GlassAppBar(
+        title: Text('Buat Komplain Baru'),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Card Utama Form Komplain IT
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
-                      blurRadius: 15,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 20,
-                ),
+              GlassCard(
+                quality: GlassQuality.premium,
+                borderRadius: LiquidGlassTokens.borderRadiusXl,
+                padding: const EdgeInsets.all(22),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Judul Form
-                      const Text(
-                        'Form Komplain IT',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E293B),
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: LiquidGlassTokens.primaryBlue
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.support_agent_rounded,
+                              color: LiquidGlassTokens.primaryBlue,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Form Komplain IT',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: -0.3,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Laporkan kendala hardware, software, atau jaringan',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
 
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 22),
 
                       // 1. Jenis Pelapor
                       buildLabel('Jenis Pelapor'),
                       Row(
                         children: [
                           buildRadioOption('Internal'),
-                          const SizedBox(width: 20),
+                          const SizedBox(width: 24),
                           buildRadioOption('External'),
                         ],
                       ),
 
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
 
                       if (selectedJenisPelapor == 'Internal') ...[
                         buildLabel('Unit Kerja'),
@@ -322,11 +353,11 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         physics: const NeverScrollableScrollPhysics(),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              childAspectRatio: 2.3,
-                            ),
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          childAspectRatio: 2.3,
+                        ),
                         itemCount: daftarKategori.length,
                         itemBuilder: (context, index) {
                           final item = daftarKategori[index];
@@ -338,21 +369,27 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                 selectedKategori = item['name'];
                               });
                             },
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(14),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 6,
+                                horizontal: 10,
+                                vertical: 8,
                               ),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? const Color(0xFFF0F9FF)
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(6),
+                                    ? LiquidGlassTokens.primaryBlue
+                                        .withValues(alpha: 0.12)
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .surface
+                                        .withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: isSelected
-                                      ? const Color(0xFF0090FF)
-                                      : const Color(0xFFE2E8F0),
+                                      ? LiquidGlassTokens.primaryBlue
+                                      : Theme.of(context)
+                                          .dividerColor
+                                          .withValues(alpha: 0.1),
                                   width: isSelected ? 1.5 : 1,
                                 ),
                               ),
@@ -361,7 +398,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                   Radio<String>(
                                     value: item['name'],
                                     groupValue: selectedKategori,
-                                    activeColor: const Color(0xFF0090FF),
+                                    activeColor: LiquidGlassTokens.primaryBlue,
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.shrinkWrap,
                                     onChanged: (val) {
@@ -373,7 +410,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                   Icon(
                                     item['icon'],
                                     size: 18,
-                                    color: item['color'],
+                                    color: isSelected
+                                        ? LiquidGlassTokens.primaryBlue
+                                        : item['color'],
                                   ),
                                   const SizedBox(width: 6),
                                   Expanded(
@@ -384,7 +423,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                         fontWeight: isSelected
                                             ? FontWeight.bold
                                             : FontWeight.w500,
-                                        color: const Color(0xFF1E293B),
+                                        color: isSelected
+                                            ? LiquidGlassTokens.primaryBlue
+                                            : null,
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                       maxLines: 2,
@@ -418,16 +459,17 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         },
                       ),
                       const SizedBox(height: 6),
-                      const Row(
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.info, color: Color(0xFFE11D48), size: 14),
-                          SizedBox(width: 4),
+                          const Icon(Icons.info_outline_rounded,
+                              color: Color(0xFFE11D48), size: 14),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'Nomor telepon akan digunakan sebagai verifikasi pembatalan komplain dengan memasukkan 4 digit terakhir.',
                               style: TextStyle(
-                                color: Color(0xFFE11D48),
+                                color: const Color(0xFFE11D48).withValues(alpha: 0.9),
                                 fontSize: 11,
                                 fontStyle: FontStyle.italic,
                               ),
@@ -467,10 +509,13 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         },
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Contoh: Komputer, Printer, Jaringan internet, Monitor, dan lain-lain.',
                         style: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.55),
                           fontSize: 11,
                           fontStyle: FontStyle.italic,
                         ),
@@ -493,10 +538,13 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         },
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Contoh: Komputer tidak dapat menyala, Printer tidak bisa mencetak, Jaringan internet lambat, Monitor berkedip, dan lain-lain.',
                         style: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.55),
                           fontSize: 11,
                           fontStyle: FontStyle.italic,
                         ),
@@ -512,10 +560,12 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                             height: 48,
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(6),
+                              color: LiquidGlassTokens.primaryBlue
+                                  .withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFFCBD5E1),
+                                color: LiquidGlassTokens.primaryBlue
+                                    .withValues(alpha: 0.2),
                               ),
                             ),
                             alignment: Alignment.center,
@@ -526,19 +576,22 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                   currentCaptcha.split('').join(' '),
                                   style: const TextStyle(
                                     fontSize: 20,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w800,
                                     fontStyle: FontStyle.italic,
-                                    color: Color(0xFF1E293B),
                                     letterSpacing: 2,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 InkWell(
                                   onTap: generateCaptcha,
-                                  child: const Icon(
-                                    Icons.refresh,
-                                    size: 18,
-                                    color: Color(0xFF64748B),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.refresh_rounded,
+                                      size: 18,
+                                      color: LiquidGlassTokens.primaryBlue,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -566,66 +619,26 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                       // 8. Tombol Submit & Kembali
                       Row(
                         children: [
-                          ElevatedButton(
-                            onPressed: _isLoading ? null : submitForm,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0090FF),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
+                          Expanded(
+                            child: GlassButton(
+                              onPressed: _isLoading ? null : submitForm,
+                              isLoading: _isLoading,
+                              icon: Icons.send_rounded,
+                              label: 'Submit',
                             ),
-                            child: _isLoading
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : const Text(
-                                    'Submit',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
                           ),
                           const SizedBox(width: 12),
-                          ElevatedButton(
-                            onPressed: _isLoading
-                                ? null
-                                : () {
-                                    if (Navigator.canPop(context)) {
-                                      Navigator.pop(context);
-                                    }
-                                  },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFE94E77),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                            ),
-                            child: const Text(
-                              'Kembali',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
+                          Expanded(
+                            child: GlassButton(
+                              variant: GlassButtonVariant.glass,
+                              onPressed: _isLoading
+                                  ? null
+                                  : () {
+                                      if (Navigator.canPop(context)) {
+                                        Navigator.pop(context);
+                                      }
+                                    },
+                              label: 'Kembali',
                             ),
                           ),
                         ],
@@ -649,32 +662,35 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           selectedJenisPelapor = value;
         });
       },
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Radio<String>(
-            value: value,
-            groupValue: selectedJenisPelapor,
-            activeColor: const Color(0xFF0090FF),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            onChanged: (val) {
-              if (val != null) {
-                setState(() {
-                  selectedJenisPelapor = val;
-                });
-              }
-            },
-          ),
-          const SizedBox(width: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              color: Color(0xFF1E293B),
-              fontWeight: FontWeight.w500,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Radio<String>(
+              value: value,
+              groupValue: selectedJenisPelapor,
+              activeColor: LiquidGlassTokens.primaryBlue,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    selectedJenisPelapor = val;
+                  });
+                }
+              },
             ),
-          ),
-        ],
+            const SizedBox(width: 4),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -686,10 +702,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
       child: RichText(
         text: TextSpan(
           text: label,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w600,
-            fontSize: 14,
-            color: Color(0xFF1E293B),
+            fontSize: 13,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
           children: const [
             TextSpan(
@@ -705,33 +721,38 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     );
   }
 
-  // Widget Input Decoration Standard
   InputDecoration inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: Colors.white.withValues(alpha: 0.06),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: BorderSide(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: BorderSide(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFF0090FF), width: 1.5),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: const BorderSide(
+          color: LiquidGlassTokens.primaryBlue,
+          width: 1.5,
+        ),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
         borderSide: const BorderSide(color: Colors.red, width: 1),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
         borderSide: const BorderSide(color: Colors.red, width: 1.5),
       ),
     );

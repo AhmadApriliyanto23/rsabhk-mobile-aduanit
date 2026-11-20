@@ -34,3 +34,11 @@ Dokumentasi pembaruan antarmuka sistem `req_rsab` ke bahasa desain modern **Liqu
   - `showGlassBottomSheet`: Modal bottom sheet dengan rounded top radius 32 dan pill drag handle.
   - `showGlassDialog`: Popup dialog dengan frosted glass surface dan spring scale.
   - `showGlassSnackBar`: Floating pill notification bar.
+- **Fase 4 — Layar demi Layar (Screen Redesign & Skeleton Loading)**:
+  - `lib/cek_status/form.dart`: Didesain ulang menggunakan `GlassScaffold`, `GlassAppBar`, `GlassCard`, dan `Skeletonizer` deklaratif saat pencarian tiket berlangsung.
+  - `lib/req_permintaan/form.dart`: Didesain ulang menggunakan kartu-kartu frosted glass terorganisir, `GlassButton`, `showGlassBottomSheet` untuk pemilihan unit kerja, `showGlassDialog` untuk konfirmasi sukses nomor tiket, dan mempertahankan `DropdownButtonFormField<String>` untuk jenis permintaan.
+  - `lib/req_komplain/form.dart`: Didesain ulang dengan kartu kaca bertingkat, radio jenis pelapor (Internal & External), grid kategori komplain (Hardware, Jaringan, Software, Sistem Aplikasi), validasi telepon 13 digit, dan feedback haptic/dialog.
+  - `lib/dashboard_req/index.dart`: Didesain ulang dengan hero logo RSAB dalam `GlassCard`, filter card komprehensif, `Skeletonizer` pada tabel komplain saat `_isLoadingTickets` aktif, and dialog detail tiket `showGlassDialog`.
+  - `lib/auth/login.dart`: Terintegrasi penuh dengan `LiquidAuroraBackground`, `GlassCard`, `GlassTextFormField`, dan `GlassButton`.
+  - Pembaruan dependensi `skeletonizer: ^3.0.0` untuk kompatibilitas penuh dengan Canvas Flutter SDK terbaru.
+  - Seluruh 8 pengujian widget pada `test/widget_test.dart` lulus 100%.

@@ -1,7 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
+import '../core/ui/components/components.dart';
+import '../core/ui/glass/liquid_glass_surface.dart';
+import '../core/ui/shell/glass_app_bar.dart';
+import '../core/ui/shell/glass_scaffold.dart';
+import '../core/ui/tokens/liquid_glass_tokens.dart';
 import '../services/api_service.dart';
 import '../req_komplain/form.dart';
 
@@ -13,7 +19,6 @@ class DashboardReqPage extends StatefulWidget {
 }
 
 class _DashboardReqPageState extends State<DashboardReqPage> {
-  // Controller Filter
   final TextEditingController namaController = TextEditingController();
   DateTime? tanggalAwal;
   DateTime? tanggalAkhir;
@@ -170,7 +175,6 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     await applyFilter(showError: false);
   }
 
-  // Fungsi Filter
   Future<void> applyFilter({bool showError = true}) async {
     if (!mounted) return;
     final queryNama = namaController.text.trim().toLowerCase();
@@ -203,19 +207,20 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       if (!mounted) return;
       setState(() => _ticketError = e.message);
       if (showError) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        showGlassSnackBar(
+          context,
+          message: e.message,
+          icon: Icons.error_outline_rounded,
         );
       }
     } catch (e) {
       if (!mounted) return;
       setState(() => _ticketError = 'Gagal memuat data komplain: $e');
       if (showError) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal memuat data komplain: $e'),
-            backgroundColor: Colors.red,
-          ),
+        showGlassSnackBar(
+          context,
+          message: 'Gagal memuat data komplain: $e',
+          icon: Icons.cloud_off_rounded,
         );
       }
     } finally {
@@ -289,7 +294,6 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     };
   }
 
-  // Reset Filter
   Future<void> resetFilter() async {
     setState(() {
       namaController.clear();
@@ -301,7 +305,6 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     await applyFilter();
   }
 
-  // Format Tanggal
   String formatDate(DateTime? dt) {
     if (dt == null) return 'mm/dd/yyyy';
     final m = dt.month.toString().padLeft(2, '0');
@@ -309,7 +312,6 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     return '$m/$d/${dt.year}';
   }
 
-  // Pilih Tanggal
   Future<void> pickDate({required bool isStart}) async {
     final picked = await showDatePicker(
       context: context,
@@ -322,7 +324,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF0090FF),
+              primary: LiquidGlassTokens.primaryBlue,
               onPrimary: Colors.white,
               onSurface: Color(0xFF1E293B),
             ),
@@ -343,16 +345,18 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     }
   }
 
-  // Warna Badge Status
   Color getStatusBgColor(String status) {
     switch (status) {
       case 'Selesai':
         return const Color(0xFFDCFCE7);
       case 'Diproses':
+      case 'Proses':
         return const Color(0xFFE0F2FE);
       case 'Menunggu':
+      case 'Dibuat':
         return const Color(0xFFFEF3C7);
       case 'Ditolak':
+      case 'Batal':
         return const Color(0xFFFEE2E2);
       default:
         return const Color(0xFFF1F5F9);
@@ -364,24 +368,27 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       case 'Selesai':
         return const Color(0xFF16A34A);
       case 'Diproses':
+      case 'Proses':
         return const Color(0xFF0284C7);
       case 'Menunggu':
+      case 'Dibuat':
         return const Color(0xFFD97706);
       case 'Ditolak':
+      case 'Batal':
         return const Color(0xFFDC2626);
       default:
         return const Color(0xFF475569);
     }
   }
 
-  // Dialog Detail Tiket
   void showDetailDialog(Map<String, dynamic> item) {
     final detailFuture = ApiService.instance.getKomplainStatus(
       item['noTiket'].toString(),
     );
-    showDialog(
+    showGlassDialog(
       context: context,
-      builder: (context) => FutureBuilder<TicketDetail>(
+      title: Text(item['noTiket'].toString()),
+      content: FutureBuilder<TicketDetail>(
         future: detailFuture,
         builder: (context, snapshot) {
           final detail = snapshot.data?.detail ?? {};
@@ -401,143 +408,117 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
             return fallback;
           }
 
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            title: Row(
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox(
+              height: 120,
+              child: Center(
+                child: CircularProgressIndicator(),
+              ),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Text('Gagal memuat detail tiket: ${snapshot.error}');
+          }
+
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.confirmation_number_outlined,
-                  color: Color(0xFF0090FF),
+                buildDetailRow(
+                  'Nama Pengusul',
+                  read(const [
+                    'pic_internal',
+                    'pic_eksternal',
+                    'pic',
+                  ], item['namaPengusul'].toString()),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    item['noTiket'].toString(),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
+                buildDetailRow(
+                  'Ruangan',
+                  read(const [
+                    'unit_kerja_internal',
+                    'lokasi_external',
+                    'unit_kerja',
+                  ], item['ruangan'].toString()),
+                ),
+                buildDetailRow(
+                  'Kategori Komplain',
+                  read(const [
+                    'permintaan',
+                    'kategori',
+                  ], item['kategori'].toString()),
+                ),
+                buildDetailRow(
+                  'Kerusakan',
+                  read(const [
+                    'kerusakan',
+                  ], item['kerusakan'].toString()),
+                ),
+                buildDetailRow(
+                  'Teknisi',
+                  read(const [
+                    'teknisi',
+                    'nama_teknisi',
+                  ], item['teknisi'].toString()),
+                ),
+                buildDetailRow(
+                  'Status',
+                  read(const [
+                    'status',
+                    'status_name',
+                    'nama_status',
+                  ], item['status'].toString()),
+                ),
+                buildDetailRow(
+                  'Tanggal Dibuat',
+                  read(const [
+                    'created_at',
+                    'tanggal',
+                  ], formatDate(item['tanggal'])),
+                ),
+                buildDetailRow(
+                  'Keterangan',
+                  read(const [
+                    'keterangan',
+                  ], item['keterangan'].toString()),
+                ),
+                if (snapshot.data?.history.isNotEmpty ?? false) ...[
+                  const Divider(height: 24),
+                  const Text(
+                    'Histori Tiket',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  ...snapshot.data!.history.map((entry) {
+                    final status = entry['status'] ??
+                        entry['status_name'] ??
+                        entry['nama_status'] ??
+                        'Pembaruan';
+                    final note = entry['keterangan'] ?? entry['catatan'] ?? '';
+                    final date = entry['created_at'] ?? entry['tanggal'] ?? '';
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        [status, date, note]
+                            .where((value) => value.toString().isNotEmpty)
+                            .join(' • '),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    );
+                  }),
+                ],
               ],
             ),
-            content: snapshot.connectionState == ConnectionState.waiting
-                ? const SizedBox(
-                    height: 100,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                : snapshot.hasError
-                ? Text('Gagal memuat detail tiket: ${snapshot.error}')
-                : SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        buildDetailRow(
-                          'Nama Pengusul',
-                          read(const [
-                            'pic_internal',
-                            'pic_eksternal',
-                            'pic',
-                          ], item['namaPengusul'].toString()),
-                        ),
-                        buildDetailRow(
-                          'Ruangan',
-                          read(const [
-                            'unit_kerja_internal',
-                            'lokasi_external',
-                            'unit_kerja',
-                          ], item['ruangan'].toString()),
-                        ),
-                        buildDetailRow(
-                          'Kategori Komplain',
-                          read(const [
-                            'permintaan',
-                            'kategori',
-                          ], item['kategori'].toString()),
-                        ),
-                        buildDetailRow(
-                          'Kerusakan',
-                          read(const [
-                            'kerusakan',
-                          ], item['kerusakan'].toString()),
-                        ),
-                        buildDetailRow(
-                          'Teknisi',
-                          read(const [
-                            'teknisi',
-                            'nama_teknisi',
-                          ], item['teknisi'].toString()),
-                        ),
-                        buildDetailRow(
-                          'Status',
-                          read(const [
-                            'status',
-                            'status_name',
-                            'nama_status',
-                          ], item['status'].toString()),
-                        ),
-                        buildDetailRow(
-                          'Tanggal Dibuat',
-                          read(const [
-                            'created_at',
-                            'tanggal',
-                          ], formatDate(item['tanggal'])),
-                        ),
-                        buildDetailRow(
-                          'Keterangan',
-                          read(const [
-                            'keterangan',
-                          ], item['keterangan'].toString()),
-                        ),
-                        if (snapshot.data!.history.isNotEmpty) ...[
-                          const Divider(height: 24),
-                          const Text(
-                            'Histori Tiket',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 8),
-                          ...snapshot.data!.history.map((entry) {
-                            final status =
-                                entry['status'] ??
-                                entry['status_name'] ??
-                                entry['nama_status'] ??
-                                'Pembaruan';
-                            final note =
-                                entry['keterangan'] ?? entry['catatan'] ?? '';
-                            final date =
-                                entry['created_at'] ?? entry['tanggal'] ?? '';
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                [status, date, note]
-                                    .where(
-                                      (value) => value.toString().isNotEmpty,
-                                    )
-                                    .join(' • '),
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            );
-                          }),
-                        ],
-                      ],
-                    ),
-                  ),
-            actions: [
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0090FF),
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Tutup'),
-              ),
-            ],
           );
         },
       ),
+      actions: [
+        GlassButton(
+          onPressed: () => Navigator.pop(context),
+          label: 'Tutup',
+        ),
+      ],
     );
   }
 
@@ -547,13 +528,16 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          Text(label,
+              style: TextStyle(
+                fontSize: 11,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55),
+              )),
           Text(
             value,
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF1E293B),
             ),
           ),
         ],
@@ -563,35 +547,24 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      appBar: AppBar(
-        title: const Text(
-          'Daftar Komplain IT',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-            fontSize: 18,
-          ),
-        ),
-        backgroundColor: const Color(0xFF0090FF),
-        iconTheme: const IconThemeData(color: Colors.white),
-        elevation: 0,
+    return GlassScaffold(
+      appBar: const GlassAppBar(
+        title: Text('Daftar Komplain IT'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header Logo & Judul sesuai gambar
+              // Header Logo & Judul
               buildHeaderLogo(),
 
               if (_optionsError != null || _ticketError != null) ...[
                 const SizedBox(height: 12),
                 Text(
                   [_optionsError, _ticketError].whereType<String>().join('\n'),
-                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 12),
                 ),
               ],
 
@@ -604,6 +577,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
               // Tabel Data Komplain
               buildTableCard(),
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -611,52 +585,42 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     );
   }
 
-  // 1. Header Logo Kemenkes RSAB Harapan Kita
+  // 1. Header Logo
   Widget buildHeaderLogo() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return GlassCard(
+      quality: GlassQuality.premium,
+      padding: const EdgeInsets.all(20),
+      borderRadius: LiquidGlassTokens.borderRadiusXl,
       child: Column(
         children: [
-          // Logo Kemenkes RSAB Harapan Kita persis di atas Daftar Komplain IT
           Image.asset(
             'assets/icons/logo-fullname.png',
-            height: 50,
+            height: 48,
             fit: BoxFit.contain,
             errorBuilder: (context, error, stackTrace) {
               return Image.asset(
                 'web/icons/logo-fullname.png',
-                height: 50,
+                height: 48,
                 fit: BoxFit.contain,
               );
             },
           ),
-
-          const SizedBox(height: 14),
-
-          // Judul & Subjudul
+          const SizedBox(height: 12),
           const Text(
             'Daftar Komplain IT',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF1E293B),
+              letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(height: 2),
-          const Text(
+          const SizedBox(height: 4),
+          Text(
             'Sistem Pelaporan dan Monitoring Komplain IT',
-            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -679,29 +643,19 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
         ? listRuangan
         : ['Semua Ruangan', ..._apiRuangans!];
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return GlassCard(
+      quality: GlassQuality.standard,
+      padding: const EdgeInsets.all(20),
+      borderRadius: LiquidGlassTokens.borderRadiusXl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Filter Tambahan: Nama Pengusul (sesuai permintaan user)
           buildFieldLabel('Nama Pengusul'),
           TextFormField(
             controller: namaController,
             decoration: inputDecoration(
               'Cari nama pengusul...',
-              Icons.person_outline,
+              Icons.person_search_rounded,
             ),
             onChanged: (_) => _scheduleFilter(),
           ),
@@ -718,13 +672,16 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     buildFieldLabel('Tanggal Awal'),
                     InkWell(
                       onTap: () => pickDate(isStart: true),
+                      borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
                       child: Container(
                         height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                          color: Colors.white.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+                          border: Border.all(
+                            color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -735,16 +692,19 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: tanggalAwal == null
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF1E293B),
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.4)
+                                      : Theme.of(context).colorScheme.onSurface,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const Icon(
-                              Icons.calendar_today_outlined,
+                              Icons.calendar_today_rounded,
                               size: 16,
-                              color: Color(0xFF64748B),
+                              color: LiquidGlassTokens.primaryBlue,
                             ),
                           ],
                         ),
@@ -761,13 +721,16 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     buildFieldLabel('Tanggal Akhir'),
                     InkWell(
                       onTap: () => pickDate(isStart: false),
+                      borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
                       child: Container(
                         height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                          color: Colors.white.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+                          border: Border.all(
+                            color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -778,16 +741,19 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: tanggalAkhir == null
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF1E293B),
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.4)
+                                      : Theme.of(context).colorScheme.onSurface,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const Icon(
-                              Icons.calendar_today_outlined,
+                              Icons.calendar_today_rounded,
                               size: 16,
-                              color: Color(0xFF64748B),
+                              color: LiquidGlassTokens.primaryBlue,
                             ),
                           ],
                         ),
@@ -810,12 +776,15 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   children: [
                     buildFieldLabel('Status'),
                     DropdownButtonFormField<String>(
-                      value: selectedStatus,
-                      hint: const Text(
+                      initialValue: selectedStatus,
+                      hint: Text(
                         'Pilih Status',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF94A3B8),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.4),
                         ),
                       ),
                       decoration: dropdownDecoration(),
@@ -846,12 +815,15 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   children: [
                     buildFieldLabel('Unit Kerja'),
                     DropdownButtonFormField<String>(
-                      value: selectedRuangan,
-                      hint: const Text(
+                      initialValue: selectedRuangan,
+                      hint: Text(
                         'Pilih Ruangan',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF94A3B8),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.4),
                         ),
                       ),
                       decoration: dropdownDecoration(),
@@ -862,6 +834,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                           child: Text(
                             ruangan,
                             style: const TextStyle(fontSize: 12),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         );
                       }).toList(),
@@ -880,10 +853,9 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
           const SizedBox(height: 16),
 
-          // Tombol Filter: Cari, Reset, + Buat Komplain Baru
+          // Tombol Filter: Cari, Reset, + Buat Baru
           Row(
             children: [
-              // Tombol Cari (Biru)
               ElevatedButton.icon(
                 onPressed: applyFilter,
                 icon: const Icon(Icons.search, size: 16),
@@ -892,7 +864,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0090FF),
+                  backgroundColor: LiquidGlassTokens.primaryBlue,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(
@@ -900,32 +872,25 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     vertical: 10,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-
-              // Tombol Reset
               OutlinedButton(
                 onPressed: resetFilter,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF64748B),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 10,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
                 child: const Text('Reset', style: TextStyle(fontSize: 13)),
               ),
-
               const Spacer(),
-
-              // Tombol + Buat Komplain Baru (Hijau)
               ElevatedButton.icon(
                 onPressed: () {
                   Navigator.push(
@@ -941,9 +906,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(
-                    0xFF10B981,
-                  ), // Warna hijau sesuai gambar
+                  backgroundColor: const Color(0xFF10B981),
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(
@@ -951,7 +914,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     vertical: 10,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
@@ -964,24 +927,15 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
   // 3. Card Tabel Komplain IT
   Widget buildTableCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return GlassCard(
+      quality: GlassQuality.premium,
+      borderRadius: LiquidGlassTokens.borderRadiusXl,
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Tabel Info
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -990,16 +944,26 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
                   ),
                 ),
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.swipe, size: 14, color: Color(0xFF94A3B8)),
-                    SizedBox(width: 4),
+                    Icon(Icons.swipe_rounded,
+                        size: 14,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.4)),
+                    const SizedBox(width: 4),
                     Text(
                       'Geser tabel >>',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.4),
+                      ),
                     ),
                   ],
                 ),
@@ -1007,26 +971,79 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
             ),
           ),
 
-          const Divider(height: 1),
+          Divider(
+            height: 1,
+            color: Theme.of(context).dividerColor.withValues(alpha: 0.08),
+          ),
 
-          // Tabel Horizontal Scrollable
           if (_isLoadingTickets)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-
-          if (displayedTiketList.isEmpty && !_isLoadingTickets)
-            const Padding(
-              padding: EdgeInsets.all(32),
+            Skeletonizer(
+              enabled: true,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  horizontalMargin: 16,
+                  columnSpacing: 18,
+                  columns: const [
+                    DataColumn(label: Text('Nomor Tiket')),
+                    DataColumn(label: Text('Nama Pengusul')),
+                    DataColumn(label: Text('Ruangan')),
+                    DataColumn(label: Text('Kategori Komplain')),
+                    DataColumn(label: Text('Kerusakan')),
+                    DataColumn(label: Text('Teknisi')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('Tanggal Dibuat')),
+                    DataColumn(label: Text('Keterangan')),
+                    DataColumn(label: Text('#')),
+                  ],
+                  rows: List.generate(4, (index) {
+                    return const DataRow(
+                      cells: [
+                        DataCell(Text('TKT-2026-0001')),
+                        DataCell(Text('Dr. John Doe')),
+                        DataCell(Text('Ruang Teratai')),
+                        DataCell(Text('Hardware')),
+                        DataCell(Text('Printer tidak merespon')),
+                        DataCell(Text('Teknisi IT')),
+                        DataCell(Text('Proses')),
+                        DataCell(Text('11/20/2026')),
+                        DataCell(Text('Keterangan singkat')),
+                        DataCell(Icon(Icons.remove_red_eye_outlined, size: 18)),
+                      ],
+                    );
+                  }),
+                ),
+              ),
+            )
+          else if (displayedTiketList.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.inbox_outlined, size: 40, color: Colors.grey),
-                    SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.inbox_rounded,
+                        size: 36,
+                        color: LiquidGlassTokens.primaryBlue,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     Text(
                       'Tidak ada data komplain yang sesuai',
-                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                      style: TextStyle(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.6),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
@@ -1037,16 +1054,14 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
               scrollDirection: Axis.horizontal,
               child: DataTable(
                 headingRowColor: WidgetStateProperty.all(
-                  const Color(0xFFF8FAFC),
+                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.3),
                 ),
                 headingTextStyle: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
-                  color: Color(0xFF334155),
                 ),
                 dataTextStyle: const TextStyle(
                   fontSize: 12,
-                  color: Color(0xFF1E293B),
                 ),
                 horizontalMargin: 16,
                 columnSpacing: 18,
@@ -1062,7 +1077,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         Icon(
                           Icons.arrow_upward,
                           size: 12,
-                          color: Color(0xFF64748B),
+                          color: LiquidGlassTokens.primaryBlue,
                         ),
                       ],
                     ),
@@ -1099,7 +1114,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                           item['noTiket'],
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF0090FF),
+                            color: LiquidGlassTokens.primaryBlue,
                           ),
                         ),
                         onTap: () => showDetailDialog(item),
@@ -1150,9 +1165,9 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                       DataCell(
                         IconButton(
                           icon: const Icon(
-                            Icons.remove_red_eye_outlined,
+                            Icons.remove_red_eye_rounded,
                             size: 18,
-                            color: Color(0xFF0090FF),
+                            color: LiquidGlassTokens.primaryBlue,
                           ),
                           tooltip: 'Lihat Detail',
                           onPressed: () => showDetailDialog(item),
@@ -1176,7 +1191,6 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
         style: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF334155),
         ),
       ),
     );
@@ -1185,44 +1199,57 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
   InputDecoration inputDecoration(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-      prefixIcon: Icon(icon, size: 18, color: const Color(0xFF64748B)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      prefixIcon: Icon(icon, size: 18, color: LiquidGlassTokens.primaryBlue),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: Colors.white.withValues(alpha: 0.06),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: BorderSide(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: BorderSide(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFF0090FF), width: 1.5),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: const BorderSide(
+          color: LiquidGlassTokens.primaryBlue,
+          width: 1.5,
+        ),
       ),
     );
   }
 
   InputDecoration dropdownDecoration() {
     return InputDecoration(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: Colors.white.withValues(alpha: 0.06),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: BorderSide(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+        ),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: BorderSide(
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFF0090FF), width: 1.5),
+        borderRadius: BorderRadius.circular(LiquidGlassTokens.radiusMd),
+        borderSide: const BorderSide(
+          color: LiquidGlassTokens.primaryBlue,
+          width: 1.5,
+        ),
       ),
     );
   }

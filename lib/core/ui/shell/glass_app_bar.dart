@@ -114,7 +114,7 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                 middleSpacing: NavigationToolbar.kMiddleSpacing,
               ),
             ),
-            if (bottom != null) bottom!,
+            ?bottom,
           ],
         ),
       ),

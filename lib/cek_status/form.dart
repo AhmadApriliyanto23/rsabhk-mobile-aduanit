@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
+import '../core/ui/components/components.dart';
+import '../core/ui/glass/liquid_glass_surface.dart';
+import '../core/ui/shell/glass_app_bar.dart';
+import '../core/ui/shell/glass_scaffold.dart';
+import '../core/ui/tokens/liquid_glass_tokens.dart';
 import '../services/api_service.dart';
 
 class CekStatusPage extends StatefulWidget {
@@ -47,13 +53,10 @@ class _CekStatusPageState extends State<CekStatusPage> {
           ticketType = detectedType;
           isSearching = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Data tiket $code berhasil dimuat'),
-            backgroundColor: const Color(0xFF0090FF),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
+        showGlassSnackBar(
+          context,
+          message: 'Data tiket $code berhasil dimuat',
+          icon: Icons.check_circle_rounded,
         );
       } on ApiException catch (e) {
         if (!mounted) return;
@@ -62,12 +65,10 @@ class _CekStatusPageState extends State<CekStatusPage> {
           searchedCode = null;
           isSearching = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.message),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
+        showGlassSnackBar(
+          context,
+          message: e.message,
+          icon: Icons.error_outline_rounded,
         );
       } catch (e) {
         if (!mounted) return;
@@ -76,12 +77,10 @@ class _CekStatusPageState extends State<CekStatusPage> {
           searchedCode = null;
           isSearching = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal terhubung ke server: $e'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
+        showGlassSnackBar(
+          context,
+          message: 'Gagal terhubung ke server: $e',
+          icon: Icons.cloud_off_rounded,
         );
       }
     }
@@ -95,76 +94,98 @@ class _CekStatusPageState extends State<CekStatusPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+    final titleText = ticketType == null
+        ? 'Cek Status Tiket'
+        : 'Cek Status $ticketType';
+
+    return GlassScaffold(
+      appBar: GlassAppBar(
+        title: Text(ticketType == null ? 'Pelacakan Tiket' : 'Pelacakan $ticketType'),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Card Utama Cek Status Permintaan sesuai gambar
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
-                      blurRadius: 15,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 20,
-                ),
+              // Search Glass Card
+              GlassCard(
+                quality: GlassQuality.premium,
+                borderRadius: LiquidGlassTokens.borderRadiusXl,
+                padding: const EdgeInsets.all(22),
                 child: Form(
                   key: _formKey,
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Header: Judul Cek Status Permintaan
-                      Text(
-                        ticketType == null
-                            ? 'Cek Status Tiket'
-                            : 'Cek Status $ticketType',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E293B),
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: LiquidGlassTokens.primaryBlue
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.manage_search_rounded,
+                              color: LiquidGlassTokens.primaryBlue,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  titleText,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.3,
+                                      ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Lacak proses tiket permohonan atau komplain',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-
                       const SizedBox(height: 20),
 
-                      // Input Field & Tombol Submit (Responsif Mobile)
+                      // Input & Submit Button
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          // Jika layar sangat sempit (di bawah 260px), tata letak dibuat vertikal
-                          if (constraints.maxWidth < 260) {
+                          if (constraints.maxWidth < 320) {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 buildTextField(),
-                                const SizedBox(height: 10),
-                                SizedBox(
-                                  height: 44,
-                                  child: buildSubmitButton(),
-                                ),
+                                const SizedBox(height: 12),
+                                buildSubmitButton(),
                               ],
                             );
                           }
 
-                          // Tampilan sejajar sesuai referensi gambar
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(child: buildTextField()),
-                              const SizedBox(width: 8),
-                              SizedBox(height: 44, child: buildSubmitButton()),
+                              const SizedBox(width: 10),
+                              buildSubmitButton(),
                             ],
                           );
                         },
@@ -174,81 +195,50 @@ class _CekStatusPageState extends State<CekStatusPage> {
                 ),
               ),
 
-              // Hasil Pencarian Status (jika sudah submit)
-              if (searchedCode != null) ...[
+              // Skeleton loading while searching
+              if (isSearching) ...[
+                const SizedBox(height: 20),
+                Skeletonizer(
+                  enabled: true,
+                  child: buildTrackingResultCard(isDummy: true),
+                ),
+              ] else if (searchedCode != null && ticketDetail != null) ...[
                 const SizedBox(height: 20),
                 buildTrackingResultCard(),
               ],
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: Container(
-        color: const Color(0xFFF5F7FB),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        child: SafeArea(
-          child: SizedBox(
-            width: double.infinity,
-            height: 46,
-            child: OutlinedButton(
-              onPressed: () {
-                if (Navigator.canPop(context)) {
-                  Navigator.pop(context);
-                }
-              },
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF0090FF),
-                side: const BorderSide(color: Color(0xFF0090FF), width: 1.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+
+              const SizedBox(height: 32),
+
+              // Kembali Button
+              Center(
+                child: GlassButton(
+                  variant: GlassButtonVariant.glass,
+                  onPressed: () {
+                    if (Navigator.canPop(context)) {
+                      Navigator.pop(context);
+                    }
+                  },
+                  label: 'Kembali',
                 ),
               ),
-              child: const Text(
-                'Kembali',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-            ),
+              const SizedBox(height: 16),
+            ],
           ),
         ),
       ),
     );
   }
 
-  // Widget Input Field Kode Tracking
   Widget buildTextField() {
-    return TextFormField(
+    return GlassTextFormField(
       controller: trackingController,
-      decoration: InputDecoration(
+      decoration: const InputDecoration(
         hintText: 'Masukkan Kode Tracking',
-        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
+        prefixIcon: Icon(
+          Icons.qr_code_scanner_rounded,
+          color: LiquidGlassTokens.primaryBlue,
+          size: 20,
         ),
-        isDense: true,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: const BorderSide(color: Color(0xFF0090FF), width: 1.5),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: const BorderSide(color: Colors.red, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: const BorderSide(color: Colors.red, width: 1.5),
-        ),
-        filled: true,
-        fillColor: Colors.white,
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -259,53 +249,32 @@ class _CekStatusPageState extends State<CekStatusPage> {
     );
   }
 
-  // Widget Tombol Submit Biru
   Widget buildSubmitButton() {
-    return ElevatedButton(
+    return GlassButton(
       onPressed: isSearching ? null : submitTracking,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF0090FF), // Warna biru sesuai gambar
-        foregroundColor: Colors.white,
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      ),
-      child: isSearching
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-              ),
-            )
-          : const Text(
-              'Submit',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-            ),
+      isLoading: isSearching,
+      label: 'Submit',
     );
   }
 
-  // Widget Tampilan Detail Status Hasil Tracking
-  Widget buildTrackingResultCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(16),
+  Widget buildTrackingResultCard({bool isDummy = false}) {
+    final statusText = isDummy
+        ? 'Sedang Diproses'
+        : _ticketValue(
+            const ['status', 'status_name', 'nama_status'],
+            'Status tidak tersedia',
+          );
+
+    return GlassCard(
+      quality: GlassQuality.premium,
+      borderRadius: LiquidGlassTokens.borderRadiusXl,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
@@ -313,99 +282,179 @@ class _CekStatusPageState extends State<CekStatusPage> {
                   children: [
                     Text(
                       'Status ${ticketType ?? 'Tiket'}',
-                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.6),
+                      ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
-                      '#$searchedCode',
+                      '#${isDummy ? 'TKT-2026-9999' : searchedCode}',
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0F2FE),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  _ticketValue(const [
-                    'status',
-                    'status_name',
-                    'nama_status',
-                  ], 'Status tidak tersedia'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF0284C7),
-                  ),
-                ),
+              GlassChip(
+                label: statusText,
+                selected: true,
+                onSelected: (_) {},
+                icon: Icons.lens,
               ),
             ],
           ),
-          const Divider(height: 24),
+          const SizedBox(height: 16),
+          Divider(
+            height: 1,
+            color: Theme.of(context).dividerColor.withValues(alpha: 0.08),
+          ),
+          const SizedBox(height: 16),
           buildInfoRow(
-            Icons.calendar_today_outlined,
+            Icons.calendar_today_rounded,
             'Tanggal Pengajuan',
-            _ticketValue(const ['created_at', 'tanggal', 'tanggal_pengajuan']),
+            isDummy
+                ? '20-11-2026'
+                : _ticketValue(
+                    const ['created_at', 'tanggal', 'tanggal_pengajuan']),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           buildInfoRow(
-            Icons.business_outlined,
+            Icons.domain_rounded,
             'Unit Kerja',
-            _ticketValue(const [
-              'unit_kerja',
-              'unit_kerja_internal',
-              'ruangan',
-            ]),
+            isDummy
+                ? 'Instalasi Sistem Informasi'
+                : _ticketValue(const [
+                    'unit_kerja',
+                    'unit_kerja_internal',
+                    'ruangan',
+                  ]),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           buildInfoRow(
-            Icons.assignment_outlined,
+            Icons.assignment_turned_in_rounded,
             'Jenis Layanan',
-            _ticketValue(const ['permintaan', 'jenis_permintaan']),
+            isDummy
+                ? 'Perbaikan Jaringan'
+                : _ticketValue(const ['permintaan', 'jenis_permintaan']),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           buildInfoRow(
-            Icons.info_outline,
+            Icons.notes_rounded,
             'Keterangan',
-            _ticketValue(const ['keterangan', 'deskripsi']),
+            isDummy
+                ? 'Pemeriksaan switch dan router instalasi'
+                : _ticketValue(const ['keterangan', 'deskripsi']),
           ),
-          if (ticketDetail?.history.isNotEmpty ?? false) ...[
-            const Divider(height: 24),
-            const Text(
-              'Histori Tiket',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+
+          if (!isDummy && (ticketDetail?.history.isNotEmpty ?? false)) ...[
+            const SizedBox(height: 18),
+            Divider(
+              height: 1,
+              color: Theme.of(context).dividerColor.withValues(alpha: 0.08),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Icon(
+                  Icons.history_rounded,
+                  size: 18,
+                  color: LiquidGlassTokens.primaryBlue,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Histori Tiket',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             ...ticketDetail!.history.map((item) {
-              final status =
-                  item['status'] ??
+              final status = item['status'] ??
                   item['status_name'] ??
                   item['nama_status'] ??
                   'Pembaruan';
               final note = item['keterangan'] ?? item['catatan'] ?? '';
               final date = item['created_at'] ?? item['tanggal'] ?? '';
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  [
-                    status,
-                    date,
-                    note,
-                  ].where((value) => value.toString().isNotEmpty).join(' • '),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF475569),
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surface
+                      .withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Theme.of(context).dividerColor.withValues(alpha: 0.05),
                   ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(top: 4, right: 10),
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: LiquidGlassTokens.primaryBlue,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                status.toString(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              if (date.toString().isNotEmpty)
+                                Text(
+                                  date.toString(),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.5),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (note.toString().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              note.toString(),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withValues(alpha: 0.7),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               );
             }),
@@ -428,22 +477,36 @@ class _CekStatusPageState extends State<CekStatusPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF64748B)),
-        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 16, color: LiquidGlassTokens.primaryBlue),
+        ),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 title,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.55),
+                ),
               ),
+              const SizedBox(height: 2),
               Text(
                 value,
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF1E293B),
                 ),
               ),
             ],

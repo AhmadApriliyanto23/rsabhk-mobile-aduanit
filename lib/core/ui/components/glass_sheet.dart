@@ -39,7 +39,12 @@ Future<T?> showGlassBottomSheet<T>({
                   borderRadius: BorderRadius.circular(2.5),
                 ),
               ),
-              Flexible(child: builder(ctx)),
+              Flexible(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: builder(ctx),
+                ),
+              ),
             ],
           ),
         ),

@@ -104,14 +104,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   bool _isLoadingSectionData = false;
 
   List<String> _unitFilterOptions = ['Semua Unit'];
-  late List<AdminTicket> _tickets;
+  List<AdminTicket> _tickets = [];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _tickets = _buildSeedTickets();
-    _rebuildUnitOptions();
     _loadAdminData(showFeedback: false);
   }
 
@@ -402,6 +400,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     } catch (_) {
       if (!mounted) return;
       setState(() {
+        // Fallback data lokal HANYA jika server tidak terjangkau / offline
+        if (_tickets.isEmpty && !_syncedFromApi) {
+          _tickets = _buildSeedTickets();
+          _rebuildUnitOptions();
+        }
         _isRefreshing = false;
         _syncedFromApi = false;
       });

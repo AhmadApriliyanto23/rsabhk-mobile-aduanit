@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:req_rsab/admin/admin_dashboard_page.dart';
-import 'package:req_rsab/auth/login.dart';
-import 'package:req_rsab/cek_status/form.dart';
+import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
+import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/core/ui/background/aurora_background.dart';
 import 'package:req_rsab/core/ui/components/glass_button.dart';
 import 'package:req_rsab/core/ui/glass/glass_surface.dart';
@@ -10,10 +10,10 @@ import 'package:req_rsab/core/ui/motion/liquid_motion.dart';
 import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
 import 'package:req_rsab/core/ui/tokens/dashboard_v2_tokens.dart';
-import 'package:req_rsab/dashboard_req/index.dart';
-import 'package:req_rsab/req_komplain/form.dart';
-import 'package:req_rsab/req_permintaan/form.dart';
-import 'package:req_rsab/screens/home_page.dart';
+import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
+import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
+import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
+import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 
 double _contrastRatio(Color foreground, Color background) {
   final fg = Color.alphaBlend(foreground, background);

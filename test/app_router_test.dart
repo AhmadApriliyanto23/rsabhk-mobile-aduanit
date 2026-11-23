@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:req_rsab/admin/admin_dashboard_page.dart';
+import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
-import 'package:req_rsab/auth/login.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/main.dart';
-import 'package:req_rsab/screens/home_page.dart';
+import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 
 void main() {
   testWidgets('MyApp boots on LoginPage via GoRouter + Riverpod', (

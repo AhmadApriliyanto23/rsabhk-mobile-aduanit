@@ -3,12 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/ui/components/components.dart';
-import '../core/ui/glass/liquid_glass_surface.dart';
-import '../core/ui/shell/glass_app_bar.dart';
-import '../core/ui/shell/glass_scaffold.dart';
-import '../core/ui/tokens/liquid_glass_tokens.dart';
-import '../services/api_service.dart';
+import 'package:req_rsab/core/ui/components/components.dart';
+import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
+import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
+import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/services/api_service.dart';
 
 class KomplainFormPage extends StatefulWidget {
   const KomplainFormPage({super.key});

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../admin/admin_dashboard_page.dart';
-import '../app/di/providers.dart';
-import '../core/ui/components/components.dart';
-import '../core/ui/glass/liquid_glass_surface.dart';
-import '../core/ui/tokens/liquid_glass_tokens.dart';
-import '../screens/home_page.dart';
-import '../services/api_service.dart';
+import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/ui/components/components.dart';
+import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
+import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
+import 'package:req_rsab/services/api_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});

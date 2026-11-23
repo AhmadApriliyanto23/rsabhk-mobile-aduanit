@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
-import '../core/ui/components/components.dart';
-import '../core/ui/glass/liquid_glass_surface.dart';
-import '../core/ui/shell/glass_app_bar.dart';
-import '../core/ui/shell/glass_scaffold.dart';
-import '../services/api_service.dart';
+import 'package:req_rsab/core/ui/components/components.dart';
+import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
+import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
+import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/services/api_service.dart';
 
 class CekStatusPage extends StatefulWidget {
   const CekStatusPage({super.key});

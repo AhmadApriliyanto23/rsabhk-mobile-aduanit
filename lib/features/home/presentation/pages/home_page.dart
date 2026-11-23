@@ -3,15 +3,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../app/di/providers.dart';
-import '../app/router/app_router.dart';
-import '../auth/login.dart';
-import '../core/ui/components/components.dart';
-import '../core/ui/shell/glass_floating_nav_bar.dart';
-import '../cek_status/form.dart';
-import '../dashboard_req/index.dart';
-import '../req_komplain/form.dart';
-import '../req_permintaan/form.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/app/router/app_router.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
+import 'package:req_rsab/core/ui/components/components.dart';
+import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
+import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
+import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
+import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
+import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});

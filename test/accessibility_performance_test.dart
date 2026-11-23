@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:req_rsab/auth/login.dart';
-import 'package:req_rsab/cek_status/form.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
+import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
-import 'package:req_rsab/dashboard_req/index.dart';
-import 'package:req_rsab/req_komplain/form.dart';
-import 'package:req_rsab/req_permintaan/form.dart';
-import 'package:req_rsab/screens/home_page.dart';
+import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
+import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
+import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
+import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 
 double _contrastRatio(Color foreground, Color background) {
   final fg = Color.alphaBlend(foreground, background);

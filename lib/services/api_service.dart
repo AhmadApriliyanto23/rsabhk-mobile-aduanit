@@ -10,8 +10,8 @@
 //    - Production        : https://<HOST-PRODUCTION>/api/v1
 // ============================================================
 
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:http/http.dart' as http;
 
 import '../core/network/api_client.dart';
 import '../features/admin/data/admin_monitoring_repository.dart';
@@ -216,6 +216,8 @@ class ApiService {
     required String noTelpon,
     required String keterangan,
     required List<PlatformFile> files,
+    ProgressCallback? onSendProgress,
+    CancelToken? cancelToken,
   }) async {
     if (files.length > 10) {
       throw const ApiException(0, 'Maksimal 10 file yang dapat dilampirkan.');
@@ -228,32 +230,48 @@ class ApiService {
       }
     }
 
-    final request = http.MultipartRequest('POST', _api.endpoint('permintaan'))
-      ..headers['Accept'] = 'application/json';
-
-    request.fields['unit_kerja'] = unitKerja;
-    request.fields['permintaan'] = permintaan;
-    request.fields['pic'] = pic;
-    request.fields['email'] = email;
-    request.fields['no_telpon'] = noTelpon;
-    request.fields['keterangan'] = keterangan;
+    final fields = <String, dynamic>{
+      'unit_kerja': unitKerja,
+      'permintaan': permintaan,
+      'pic': pic,
+      'email': email,
+      'no_telpon': noTelpon,
+      'keterangan': keterangan,
+    };
     if (unitKerja == 'Lainnya' && unitKerjaLainnya != null) {
-      request.fields['unit_kerja_lainnya'] = unitKerjaLainnya;
+      fields['unit_kerja_lainnya'] = unitKerjaLainnya;
     }
 
+    final multipartFiles = <MapEntry<String, MultipartFile>>[];
     for (final file in files) {
       final path = file.path;
-      if (path == null) {
-        throw ApiException(0, 'Path file "${file.name}" tidak tersedia.');
+      final bytes = file.bytes;
+      if (path != null) {
+        multipartFiles.add(
+          MapEntry(
+            'file_upload[]',
+            await MultipartFile.fromFile(path, filename: file.name),
+          ),
+        );
+      } else if (bytes != null) {
+        multipartFiles.add(
+          MapEntry(
+            'file_upload[]',
+            MultipartFile.fromBytes(bytes, filename: file.name),
+          ),
+        );
+      } else {
+        throw ApiException(0, 'Data file "${file.name}" tidak tersedia.');
       }
-      request.files.add(
-        await http.MultipartFile.fromPath('file_upload[]', path),
-      );
     }
 
-    final streamed = await request.send().timeout(ApiConfig.timeout);
-    final response = await http.Response.fromStream(streamed);
-    final decoded = _api.decode(response);
+    final decoded = await _api.postMultipart(
+      'permintaan',
+      fields: fields,
+      files: multipartFiles,
+      onSendProgress: onSendProgress,
+      cancelToken: cancelToken,
+    );
     final data = decoded['data'] as Map<String, dynamic>;
     return TicketResult(
       ticketNo: data['ticket_no']?.toString() ?? '',

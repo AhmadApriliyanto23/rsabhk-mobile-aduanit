@@ -27,7 +27,7 @@ lib/
 
 - **State & DI**: `flutter_riverpod`
 - **Routing**: `go_router`
-- **Networking**: `http` (`MobileApiClient` with injectable client for unit tests)
+- **Networking**: `dio` (`MobileApiClient` with granular timeouts, Bearer token hook, idempotent `GET` retry, multipart progress, and redacted debug logging)
 - **UI**: Liquid Glass v2 (`lib/core/ui/`), `IBM Plex Sans` (`google_fonts`), `animations`, `skeletonizer`, `file_picker`
 - **Performance & Accessibility**: Capped at `<= 3` active `BackdropFilter`s per screen, automatic 0-blur fallback (`GlassSurface.lowEndFallbackMode` / `AppGlassNavBar.lowEndFallbackMode` / High Contrast), WCAG AA contrast, and `MediaQuery.disableAnimations` support.
 

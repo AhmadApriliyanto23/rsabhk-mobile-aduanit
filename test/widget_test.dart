@@ -90,6 +90,7 @@ void main() {
 
   testWidgets('RequestFormPage render test', (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: RequestFormPage()));
+    await tester.pumpAndSettle();
 
     expect(find.text('Form Permintaan Layanan IT'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
@@ -109,6 +110,8 @@ void main() {
     expect(find.text('Cari'), findsOneWidget);
     expect(find.text('+ Buat Baru'), findsOneWidget);
     expect(find.text('Nomor Tiket'), findsOneWidget);
+
+    await tester.pumpAndSettle();
   });
 
   testWidgets('LoginPage render test', (WidgetTester tester) async {

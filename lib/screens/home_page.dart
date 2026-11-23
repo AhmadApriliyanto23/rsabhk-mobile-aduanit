@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import '../auth/login.dart';
 import '../core/ui/components/components.dart';
 import '../core/ui/shell/glass_floating_nav_bar.dart';
 import '../cek_status/form.dart';
@@ -161,26 +162,59 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    GlassSurface(
-                      variant: GlassSurfaceVariant.frosted,
-                      tier: GlassSurfaceTier.premium,
-                      width: 48,
-                      height: 48,
-                      borderRadius: BorderRadius.circular(24),
-                      tooltip: 'Notifikasi',
-                      semanticLabel: 'Notifikasi',
-                      onTap: () {
-                        LiquidHaptics.tap();
-                      },
-                      child: Center(
-                        child: Icon(
-                          Icons.notifications_none_rounded,
-                          size: 22,
-                          color: isDark
-                              ? Colors.white
-                              : DashboardV2Tokens.textPrimary,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GlassSurface(
+                          variant: GlassSurfaceVariant.frosted,
+                          tier: GlassSurfaceTier.premium,
+                          width: 48,
+                          height: 48,
+                          borderRadius: BorderRadius.circular(24),
+                          tooltip: 'Notifikasi',
+                          semanticLabel: 'Notifikasi',
+                          onTap: () {
+                            LiquidHaptics.tap();
+                          },
+                          child: Center(
+                            child: Icon(
+                              Icons.notifications_none_rounded,
+                              size: 22,
+                              color: isDark
+                                  ? Colors.white
+                                  : DashboardV2Tokens.textPrimary,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        GlassSurface(
+                          variant: GlassSurfaceVariant.frosted,
+                          tier: GlassSurfaceTier.simulated,
+                          width: 48,
+                          height: 48,
+                          borderRadius: BorderRadius.circular(24),
+                          tooltip: 'Keluar',
+                          semanticLabel: 'Keluar',
+                          onTap: () {
+                            LiquidHaptics.tap();
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const LoginPage(),
+                              ),
+                            );
+                          },
+                          child: Center(
+                            child: Icon(
+                              Icons.logout_rounded,
+                              size: 21,
+                              color: isDark
+                                  ? Colors.white
+                                  : DashboardV2Tokens.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

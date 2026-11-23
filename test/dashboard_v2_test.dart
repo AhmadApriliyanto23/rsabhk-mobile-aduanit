@@ -499,4 +499,30 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets(
+    'HomePage logout button returns to LoginPage for switching between User and Admin',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: LiquidGlassTheme.light(),
+          home: const HomePage(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+
+      final logoutBtn = find.byTooltip('Keluar');
+      expect(logoutBtn, findsOneWidget);
+      final logoutSize = tester.getSize(logoutBtn);
+      expect(logoutSize.width, greaterThanOrEqualTo(48.0));
+      expect(logoutSize.height, greaterThanOrEqualTo(48.0));
+
+      await tester.tap(logoutBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(find.text('User Pemohon'), findsOneWidget);
+      expect(find.text('Admin IT'), findsOneWidget);
+    },
+  );
 }

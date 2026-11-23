@@ -89,8 +89,9 @@ class _LoginPageState extends State<LoginPage> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) =>
-              isAdmin ? const AdminDashboardPage() : const HomePage(),
+          builder: (context) => isAdmin
+              ? AdminDashboardPage(adminName: username)
+              : const HomePage(),
         ),
       );
     });

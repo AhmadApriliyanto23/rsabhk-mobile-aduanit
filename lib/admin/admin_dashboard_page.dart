@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../auth/login.dart';
@@ -34,10 +33,15 @@ class _AdminTicket {
     required this.keterangan,
     required this.tanggal,
     required this.status,
+    DateTime? periodMonth,
     this.teknisi,
     this.prioritas = 'Normal',
+    this.rating,
+    this.processMinutes = 10,
+    this.resolveMinutes = 22,
     List<_AdminLogEntry>? logs,
-  }) : logs = logs ?? [];
+  })  : periodMonth = periodMonth ?? DateTime(2026, 11),
+        logs = logs ?? [];
 
   final String ticketNo;
   final String jenis; // 'Permintaan' atau 'Komplain'
@@ -47,16 +51,47 @@ class _AdminTicket {
   final String judul;
   final String keterangan;
   final String tanggal;
+  final DateTime periodMonth;
   String status;
   String? teknisi;
   String prioritas;
+  double? rating;
+  int processMinutes;
+  int resolveMinutes;
   final List<_AdminLogEntry> logs;
 }
 
-/// Panel Admin IT (Liquid Glass v2) untuk manajemen & tindak lanjut tiket
-/// Permintaan maupun Komplain tanpa mengubah [ApiService].
+class _TechnicianPerfRow {
+  const _TechnicianPerfRow({
+    required this.namaTeknisi,
+    required this.totalSelesai,
+    required this.ratingRataRata,
+    required this.jumlahUlasan,
+    required this.prosesUnder15,
+    required this.prosesOverEq15,
+    required this.selesaiUnder30,
+    required this.selesaiOverEq30,
+  });
+
+  final String namaTeknisi;
+  final int totalSelesai;
+  final double? ratingRataRata;
+  final int jumlahUlasan;
+  final int prosesUnder15;
+  final int prosesOverEq15;
+  final int selesaiUnder30;
+  final int selesaiOverEq30;
+}
+
+/// Panel Admin IT (Liquid Glass v2) — Dashboard Monitoring Komplain IT,
+/// Performa Teknisi, Master Data, & Tindak Lanjut Tiket tanpa mengubah [ApiService].
 class AdminDashboardPage extends StatefulWidget {
-  const AdminDashboardPage({super.key});
+  const AdminDashboardPage({
+    super.key,
+    this.adminName = 'Admin IT',
+  });
+
+  final String adminName;
 
   @override
   State<AdminDashboardPage> createState() => _AdminDashboardPageState();
@@ -88,15 +123,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     'Eka Wijaya — Database & Integrasi',
   ];
 
+  static const List<String> _monthNames = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
   final TextEditingController _searchController = TextEditingController();
 
-  int _currentTabIndex = 0; // 0: Semua, 1: Permintaan, 2: Komplain, 3: Tindak Lanjut
+  int _currentTabIndex = 0; // 0: Dashboard, 1: Tiket, 2: Performa, 3: Master
   bool _isNavVisible = true;
   bool _logoPrecached = false;
   bool _isRefreshing = false;
   bool _syncedFromApi = false;
   String _selectedStatusFilter = 'Semua Status';
   String _selectedUnitFilter = 'Semua Unit';
+  DateTime _draftMonth = DateTime(2026, 11);
+  DateTime _appliedMonth = DateTime(2026, 11);
 
   List<String> _unitFilterOptions = ['Semua Unit'];
   late List<_AdminTicket> _tickets;
@@ -216,6 +268,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         status: 'Selesai',
         teknisi: _daftarTeknisi[1],
         prioritas: 'Tinggi',
+        rating: 5.0,
+        processMinutes: 10,
+        resolveMinutes: 25,
         logs: [
           _AdminLogEntry(
             status: 'Proses',
@@ -414,45 +469,82 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return fallback;
   }
 
-  bool _isNeedAction(String status) {
-    final s = status.toLowerCase();
-    return s == 'dibuat' || s == 'menunggu' || s == 'pending';
-  }
-
-  bool _isInProgress(String status) {
-    final s = status.toLowerCase();
-    return s == 'proses' || s == 'diproses';
-  }
-
-  bool _isDone(String status) {
-    final s = status.toLowerCase();
-    return s == 'selesai' || s == 'selesai tl';
-  }
-
-  int get _needActionCount =>
-      _tickets.where((t) => _isNeedAction(t.status)).length;
-
-  int get _inProgressCount =>
-      _tickets.where((t) => _isInProgress(t.status)).length;
-
-  int get _doneCount => _tickets.where((t) => _isDone(t.status)).length;
-
   int get _openFollowUpCount => _tickets.where((t) {
         final s = t.status.toLowerCase();
         return s != 'selesai' && s != 'batal';
       }).length;
 
+  String _formatMonthYear(DateTime dt) =>
+      '${_monthNames[dt.month - 1]} ${dt.year}';
+
+  List<_AdminTicket> get _komplainInAppliedMonth => _tickets.where((t) {
+        return t.jenis == 'Komplain' &&
+            t.periodMonth.year == _appliedMonth.year &&
+            t.periodMonth.month == _appliedMonth.month;
+      }).toList();
+
+  int _countKomplainStatus(bool Function(String s) predicate) {
+    return _komplainInAppliedMonth
+        .where((t) => predicate(t.status.toLowerCase()))
+        .length;
+  }
+
+  int get _komplainDibuatCount =>
+      _countKomplainStatus((s) => s == 'dibuat' || s == 'baru');
+
+  int get _komplainProsesCount =>
+      _countKomplainStatus((s) => s == 'proses' || s == 'diproses');
+
+  int get _komplainPendingCount =>
+      _countKomplainStatus((s) => s == 'pending' || s == 'menunggu');
+
+  int get _komplainMenungguUlasanCount => _countKomplainStatus(
+        (s) => s == 'selesai tl' || s == 'menunggu ulasan',
+      );
+
+  int get _komplainSelesaiCount =>
+      _countKomplainStatus((s) => s == 'selesai');
+
+  int get _komplainTotalPeriodeCount => _komplainInAppliedMonth.length;
+
+  List<_TechnicianPerfRow> get _technicianPerformanceRows {
+    final completed = _komplainInAppliedMonth
+        .where((t) => t.status.toLowerCase() == 'selesai')
+        .toList();
+    if (completed.isEmpty) return const [];
+
+    final grouped = <String, List<_AdminTicket>>{};
+    for (final ticket in completed) {
+      final tech = (ticket.teknisi ?? 'Belum Ditugaskan').split(' — ').first;
+      grouped.putIfAbsent(tech, () => []).add(ticket);
+    }
+
+    final rows = grouped.entries.map((entry) {
+      final list = entry.value;
+      final rated = list.where((t) => t.rating != null).toList();
+      final avgRating = rated.isEmpty
+          ? null
+          : rated.map((t) => t.rating!).reduce((a, b) => a + b) / rated.length;
+      return _TechnicianPerfRow(
+        namaTeknisi: entry.key,
+        totalSelesai: list.length,
+        ratingRataRata: avgRating,
+        jumlahUlasan: rated.length,
+        prosesUnder15: list.where((t) => t.processMinutes < 15).length,
+        prosesOverEq15: list.where((t) => t.processMinutes >= 15).length,
+        selesaiUnder30: list.where((t) => t.resolveMinutes < 30).length,
+        selesaiOverEq30: list.where((t) => t.resolveMinutes >= 30).length,
+      );
+    }).toList();
+
+    rows.sort((a, b) => b.totalSelesai.compareTo(a.totalSelesai));
+    return rows;
+  }
+
   List<_AdminTicket> get _filteredTickets {
     final query = _searchController.text.trim().toLowerCase();
 
     return _tickets.where((ticket) {
-      if (_currentTabIndex == 1 && ticket.jenis != 'Permintaan') return false;
-      if (_currentTabIndex == 2 && ticket.jenis != 'Komplain') return false;
-      if (_currentTabIndex == 3) {
-        final s = ticket.status.toLowerCase();
-        if (s == 'selesai' || s == 'batal') return false;
-      }
-
       if (_selectedStatusFilter != 'Semua Status' &&
           ticket.status.toLowerCase() != _selectedStatusFilter.toLowerCase()) {
         return false;
@@ -549,21 +641,12 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return 'Hari ini • $hh:$mm';
   }
 
-  void _applyKpiFilter({required String statusFilter, int tabIndex = 0}) {
-    HapticFeedback.selectionClick();
-    setState(() {
-      _currentTabIndex = tabIndex;
-      _selectedStatusFilter = statusFilter;
-    });
-  }
-
   void _resetFilters() {
     LiquidHaptics.selection();
     setState(() {
       _searchController.clear();
       _selectedStatusFilter = 'Semua Status';
       _selectedUnitFilter = 'Semua Unit';
-      _currentTabIndex = 0;
     });
   }
 
@@ -890,6 +973,101 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
+  Future<void> _showMonthPickerSheet() async {
+    final months = List<DateTime>.generate(
+      12,
+      (i) => DateTime(2026, i + 1),
+    );
+    final picked = await showGlassBottomSheet<DateTime>(
+      context: context,
+      builder: (ctx) {
+        final accent = DashboardV2Tokens.primaryIcon(ctx);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 16, 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Pilih Periode Bulan',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryText(ctx),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: DashboardV2Tokens.primaryText(ctx),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                itemCount: months.length,
+                itemBuilder: (context, index) {
+                  final m = months[index];
+                  final isSelected = m.year == _draftMonth.year &&
+                      m.month == _draftMonth.month;
+                  return ListTile(
+                    minTileHeight: 50,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    tileColor:
+                        isSelected ? accent.withValues(alpha: 0.12) : null,
+                    title: Text(
+                      _formatMonthYear(m),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected
+                            ? accent
+                            : DashboardV2Tokens.primaryText(ctx),
+                      ),
+                    ),
+                    trailing: isSelected
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: accent,
+                            size: 20,
+                          )
+                        : null,
+                    onTap: () => Navigator.pop(ctx, m),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      LiquidHaptics.selection();
+      setState(() => _draftMonth = picked);
+    }
+  }
+
+  void _openFilteredTicketsFromStat(String statusFilter) {
+    LiquidHaptics.selection();
+    setState(() {
+      _selectedStatusFilter = statusFilter;
+      _currentTabIndex = 1;
+      _isNavVisible = true;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -898,27 +1076,34 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
     final navItems = [
       const GlassNavItem(
-        icon: Icons.dashboard_outlined,
-        selectedIcon: Icons.dashboard_rounded,
-        label: 'Semua',
-      ),
-      const GlassNavItem(
-        icon: Icons.assignment_outlined,
-        selectedIcon: Icons.assignment_rounded,
-        label: 'Permintaan',
-      ),
-      const GlassNavItem(
-        icon: Icons.build_circle_outlined,
-        selectedIcon: Icons.build_circle_rounded,
-        label: 'Komplain',
+        icon: Icons.speed_outlined,
+        selectedIcon: Icons.speed_rounded,
+        label: 'Dashboard',
       ),
       GlassNavItem(
-        icon: Icons.engineering_outlined,
-        selectedIcon: Icons.engineering_rounded,
-        label: 'Tindak Lanjut',
+        icon: Icons.assignment_outlined,
+        selectedIcon: Icons.assignment_rounded,
+        label: 'Tiket',
         badge: _openFollowUpCount > 0 ? '$_openFollowUpCount' : null,
       ),
+      const GlassNavItem(
+        icon: Icons.bar_chart_outlined,
+        selectedIcon: Icons.bar_chart_rounded,
+        label: 'Performa',
+      ),
+      const GlassNavItem(
+        icon: Icons.folder_shared_outlined,
+        selectedIcon: Icons.folder_shared_rounded,
+        label: 'Master',
+      ),
     ];
+
+    final pageTitle = switch (_currentTabIndex) {
+      0 => 'Dashboard Komplain',
+      1 => 'Manajemen & Tindak Lanjut',
+      2 => 'Performa Teknisi',
+      _ => 'Data Master IT',
+    };
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1102,13 +1287,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                 ),
                               ),
                             ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: DashboardV2Tokens.primaryIcon(context)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                widget.adminName,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: DashboardV2Tokens.primaryIcon(context),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 4),
                         Semantics(
                           header: true,
                           child: Text(
-                            'Manajemen & Tindak Lanjut',
+                            pageTitle,
                             style: TextStyle(
                               fontSize: 25,
                               fontWeight: FontWeight.w700,
@@ -1120,7 +1324,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Kelola Tiket Permintaan & Komplain Layanan IT RSAB Harapan Kita',
+                          'RSAB Harapan Kita • Monitoring & Tindak Lanjut Layanan IT',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -1133,308 +1337,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                   const SizedBox(height: 20),
 
-                  // 3. Tinted Hero KPI Summary Card (BackdropFilter aktif #1/3)
-                  LiquidStaggeredEntrance(
-                    index: 1,
-                    child: GlassSurface(
-                      variant: GlassSurfaceVariant.tinted,
-                      tier: GlassSurfaceTier.premium,
-                      borderRadius: BorderRadius.circular(28),
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.35),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.analytics_outlined,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Expanded(
-                                child: Text(
-                                  'Ringkasan Antrean Tiket',
-                                  style: TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final tileWidth = (constraints.maxWidth - 10) / 2;
-                              return Wrap(
-                                spacing: 10,
-                                runSpacing: 10,
-                                children: [
-                                  _buildKpiTile(
-                                    width: tileWidth,
-                                    label: 'Total Tiket',
-                                    value: '${_tickets.length}',
-                                    icon: Icons.inbox_rounded,
-                                    selected:
-                                        _selectedStatusFilter == 'Semua Status' &&
-                                            _currentTabIndex == 0,
-                                    onTap: () => _applyKpiFilter(
-                                      statusFilter: 'Semua Status',
-                                      tabIndex: 0,
-                                    ),
-                                  ),
-                                  _buildKpiTile(
-                                    width: tileWidth,
-                                    label: 'Perlu Tindakan',
-                                    value: '$_needActionCount',
-                                    icon: Icons.pending_actions_rounded,
-                                    selected:
-                                        _selectedStatusFilter == 'Dibuat' ||
-                                            _selectedStatusFilter == 'Pending',
-                                    onTap: () => _applyKpiFilter(
-                                      statusFilter: 'Dibuat',
-                                      tabIndex: 0,
-                                    ),
-                                  ),
-                                  _buildKpiTile(
-                                    width: tileWidth,
-                                    label: 'Diproses',
-                                    value: '$_inProgressCount',
-                                    icon: Icons.engineering_rounded,
-                                    selected: _selectedStatusFilter == 'Proses',
-                                    onTap: () => _applyKpiFilter(
-                                      statusFilter: 'Proses',
-                                      tabIndex: 0,
-                                    ),
-                                  ),
-                                  _buildKpiTile(
-                                    width: tileWidth,
-                                    label: 'Selesai',
-                                    value: '$_doneCount',
-                                    icon: Icons.task_alt_rounded,
-                                    selected:
-                                        _selectedStatusFilter == 'Selesai',
-                                    onTap: () => _applyKpiFilter(
-                                      statusFilter: 'Selesai',
-                                      tabIndex: 0,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // 4. Card Pencarian & Filter (BackdropFilter aktif #2/3)
-                  LiquidStaggeredEntrance(
-                    index: 2,
-                    child: GlassSurface(
-                      variant: GlassSurfaceVariant.frosted,
-                      tier: GlassSurfaceTier.standard,
-                      borderRadius: BorderRadius.circular(24),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          GlassTextFormField(
-                            controller: _searchController,
-                            onChanged: (_) => setState(() {}),
-                            decoration: InputDecoration(
-                              hintText:
-                                  'Cari tiket, pelapor, unit, atau teknisi...',
-                              prefixIcon: Icon(
-                                Icons.search_rounded,
-                                size: 20,
-                                color: DashboardV2Tokens.primaryIcon(context),
-                              ),
-                              suffixIcon: _searchController.text.isNotEmpty
-                                  ? IconButton(
-                                      tooltip: 'Hapus pencarian',
-                                      icon: const Icon(Icons.close_rounded),
-                                      onPressed: () {
-                                        setState(
-                                          () => _searchController.clear(),
-                                        );
-                                      },
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                'Semua Status',
-                                ..._statusOptions,
-                              ].map((st) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: GlassChip(
-                                    label: st,
-                                    selected: _selectedStatusFilter == st,
-                                    onSelected: (_) {
-                                      setState(() => _selectedStatusFilter = st);
-                                    },
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              GlassChip(
-                                label: _selectedUnitFilter,
-                                icon: Icons.apartment_rounded,
-                                selected: _selectedUnitFilter != 'Semua Unit',
-                                onSelected: (_) => _showUnitFilterSheet(),
-                              ),
-                              if (_selectedStatusFilter != 'Semua Status' ||
-                                  _selectedUnitFilter != 'Semua Unit' ||
-                                  _searchController.text.isNotEmpty ||
-                                  _currentTabIndex != 0)
-                                TextButton.icon(
-                                  onPressed: _resetFilters,
-                                  icon: const Icon(
-                                    Icons.restart_alt_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Text('Reset Filter'),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 22),
-
-                  // 5. Judul Daftar Tiket
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Daftar Tiket Masuk (${filtered.length})',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: DashboardV2Tokens.primaryText(context),
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        'Ketuk tiket untuk tindak lanjut',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: DashboardV2Tokens.subtitleText(context),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // 6. Daftar Tiket / Skeleton / Empty State
-                  LiquidContentTransition(
-                    child: _isRefreshing
-                        ? Skeletonizer(
-                            key: const ValueKey('admin-skeleton'),
-                            enabled: true,
-                            child: Column(
-                              children: List.generate(
-                                2,
-                                (i) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _buildTicketCard(_tickets.first),
-                                ),
-                              ),
-                            ),
-                          )
-                        : filtered.isEmpty
-                            ? GlassSurface(
-                                key: const ValueKey('admin-empty'),
-                                variant: GlassSurfaceVariant.frosted,
-                                tier: GlassSurfaceTier.simulated,
-                                borderRadius: BorderRadius.circular(24),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 32,
-                                ),
-                                child: Column(
-                                  children: [
-                                    Icon(
-                                      Icons.inbox_outlined,
-                                      size: 40,
-                                      color: DashboardV2Tokens.primaryIcon(
-                                        context,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      'Tidak ada tiket sesuai filter',
-                                      style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: DashboardV2Tokens.primaryText(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    GlassButton(
-                                      variant: GlassButtonVariant.glass,
-                                      onPressed: _resetFilters,
-                                      label: 'Tampilkan Semua Tiket',
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : Column(
-                                key: ValueKey(
-                                  'admin-list-$_currentTabIndex-${filtered.length}',
-                                ),
-                                children: List.generate(filtered.length, (i) {
-                                  final ticket = filtered[i];
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: LiquidStaggeredEntrance(
-                                      index: i.clamp(0, 4),
-                                      child: _buildTicketCard(ticket),
-                                    ),
-                                  );
-                                }),
-                              ),
-                  ),
+                  if (_currentTabIndex == 0)
+                    ..._buildDashboardKomplainTab(context, isDark)
+                  else if (_currentTabIndex == 1)
+                    ..._buildTicketsTab(context, isDark, filtered)
+                  else if (_currentTabIndex == 2)
+                    ..._buildPerformaTab(context, isDark)
+                  else
+                    ..._buildMasterTab(context, isDark),
                 ],
               ),
             ),
@@ -1444,77 +1354,781 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     );
   }
 
-  Widget _buildKpiTile({
-    required double width,
-    required String label,
-    required String value,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return SizedBox(
-      width: width,
-      child: LiquidTapScale(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 74),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: selected ? 0.28 : 0.15),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: selected ? 0.85 : 0.30),
-                width: selected ? 1.5 : 1.0,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.20),
-                    borderRadius: BorderRadius.circular(10),
+  List<Widget> _buildDashboardKomplainTab(BuildContext context, bool isDark) {
+    final bulanLabel = _formatMonthYear(_appliedMonth);
+    final perfRows = _technicianPerformanceRows;
+
+    return [
+      // Banner Dashboard Monitoring Komplain IT (BackdropFilter aktif #1/3)
+      LiquidStaggeredEntrance(
+        index: 1,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.tinted,
+          tier: GlassSurfaceTier.premium,
+          borderRadius: BorderRadius.circular(26),
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
                   ),
-                  child: Icon(icon, color: Colors.white, size: 18),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                child: const Icon(
+                  Icons.show_chart_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Dashboard Monitoring Komplain IT',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Ringkasan statistik komplain dan performa teknisi pada bulan yang dipilih.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: DashboardV2Tokens.tintedSubtitle,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      const SizedBox(height: 16),
+
+      // Filter Periode Bulan + Tombol Tampilkan (BackdropFilter aktif #2/3)
+      LiquidStaggeredEntrance(
+        index: 2,
+        child: _buildPeriodFilterCard(context, isDark),
+      ),
+
+      const SizedBox(height: 16),
+
+      // 6 Kartu Statistik Status Komplain (tier: simulated)
+      LiquidStaggeredEntrance(
+        index: 3,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final twoCols = constraints.maxWidth >= 280;
+            final cardWidth = twoCols
+                ? (constraints.maxWidth - 10) / 2
+                : constraints.maxWidth;
+            final cards = [
+              (
+                label: 'Dibuat',
+                value: '$_komplainDibuatCount',
+                color: const Color(0xFF0284C7),
+                icon: Icons.note_add_outlined,
+                filter: 'Dibuat',
+              ),
+              (
+                label: 'Proses',
+                value: '$_komplainProsesCount',
+                color: const Color(0xFF7C3AED),
+                icon: Icons.settings_rounded,
+                filter: 'Proses',
+              ),
+              (
+                label: 'Pending',
+                value: '$_komplainPendingCount',
+                color: const Color(0xFFD97706),
+                icon: Icons.schedule_rounded,
+                filter: 'Pending',
+              ),
+              (
+                label: 'Menunggu Ulasan',
+                value: '$_komplainMenungguUlasanCount',
+                color: const Color(0xFF16A34A),
+                icon: Icons.check_circle_rounded,
+                filter: 'Selesai TL',
+              ),
+              (
+                label: 'Selesai',
+                value: '$_komplainSelesaiCount',
+                color: isDark
+                    ? const Color(0xFFE2E8F0)
+                    : const Color(0xFF0F172A),
+                icon: Icons.how_to_reg_rounded,
+                filter: 'Selesai',
+              ),
+              (
+                label: 'Total Periode',
+                value: '$_komplainTotalPeriodeCount',
+                color: DashboardV2Tokens.primaryIcon(context),
+                icon: Icons.calculate_rounded,
+                filter: 'Semua Status',
+              ),
+            ];
+
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: cards.map((item) {
+                return SizedBox(
+                  width: cardWidth,
+                  child: _buildMonitoringStatCard(
+                    context,
+                    isDark: isDark,
+                    label: item.label,
+                    value: item.value,
+                    accentColor: item.color,
+                    icon: item.icon,
+                    onTap: () => _openFilteredTicketsFromStat(item.filter),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ),
+
+      const SizedBox(height: 18),
+
+      // Performa Teknisi - [Bulan Tahun]
+      LiquidStaggeredEntrance(
+        index: 4,
+        child: _buildTechnicianPerformanceCard(
+          context,
+          isDark: isDark,
+          bulanLabel: bulanLabel,
+          rows: perfRows,
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildPeriodFilterCard(BuildContext context, bool isDark) {
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    return GlassSurface(
+      variant: GlassSurfaceVariant.frosted,
+      tier: GlassSurfaceTier.standard,
+      borderRadius: BorderRadius.circular(24),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Periode Bulan',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: DashboardV2Tokens.primaryText(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 300;
+              final picker = InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _showMonthPickerSheet,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : Colors.white.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.20)
+                          : const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        value,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          height: 1.1,
+                      Flexible(
+                        child: Text(
+                          _formatMonthYear(_draftMonth),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: DashboardV2Tokens.tintedSubtitle,
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 18,
+                        color: accent,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+
+              final applyBtn = GlassButton(
+                variant: GlassButtonVariant.primary,
+                icon: Icons.filter_alt_outlined,
+                label: 'Tampilkan',
+                onPressed: () {
+                  LiquidHaptics.selection();
+                  setState(() => _appliedMonth = _draftMonth);
+                },
+              );
+
+              if (compact) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    picker,
+                    const SizedBox(height: 10),
+                    applyBtn,
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(child: picker),
+                  const SizedBox(width: 10),
+                  applyBtn,
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMonitoringStatCard(
+    BuildContext context, {
+    required bool isDark,
+    required String label,
+    required String value,
+    required Color accentColor,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return GlassSurface(
+      variant: GlassSurfaceVariant.frosted,
+      tier: GlassSurfaceTier.simulated,
+      borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: accentColor, size: 20),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: DashboardV2Tokens.subtitleText(context),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: accentColor,
+              height: 1.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTechnicianPerformanceCard(
+    BuildContext context, {
+    required bool isDark,
+    required String bulanLabel,
+    required List<_TechnicianPerfRow> rows,
+  }) {
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    return GlassSurface(
+      variant: GlassSurfaceVariant.frosted,
+      tier: GlassSurfaceTier.simulated,
+      borderRadius: BorderRadius.circular(24),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.bar_chart_rounded, color: accent, size: 20),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Performa Teknisi - $bulanLabel',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                'Data berdasarkan komplain dengan status Selesai',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: DashboardV2Tokens.subtitleText(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (rows.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : Colors.white.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.inbox_outlined,
+                    size: 36,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Belum ada data komplain selesai pada bulan ini.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: DashboardV2Tokens.subtitleText(context),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowHeight: 46,
+                dataRowMinHeight: 46,
+                dataRowMaxHeight: 56,
+                columnSpacing: 18,
+                horizontalMargin: 8,
+                headingTextStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+                dataTextStyle: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+                columns: const [
+                  DataColumn(label: Text('No')),
+                  DataColumn(label: Text('Nama Teknisi')),
+                  DataColumn(label: Text('Total Selesai'), numeric: true),
+                  DataColumn(label: Text('Rating Rata-rata'), numeric: true),
+                  DataColumn(label: Text('Jumlah Ulasan'), numeric: true),
+                  DataColumn(label: Text('Proses < 15 Menit'), numeric: true),
+                  DataColumn(label: Text('Proses ≥ 15 Menit'), numeric: true),
+                  DataColumn(label: Text('Selesai < 30 Menit'), numeric: true),
+                  DataColumn(label: Text('Selesai ≥ 30 Menit'), numeric: true),
+                ],
+                rows: List.generate(rows.length, (index) {
+                  final row = rows[index];
+                  return DataRow(
+                    cells: [
+                      DataCell(Text('${index + 1}')),
+                      DataCell(
+                        Text(
+                          row.namaTeknisi,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      DataCell(Text('${row.totalSelesai}')),
+                      DataCell(
+                        Text(
+                          row.ratingRataRata == null
+                              ? '-'
+                              : row.ratingRataRata!.toStringAsFixed(1),
+                        ),
+                      ),
+                      DataCell(Text('${row.jumlahUlasan}')),
+                      DataCell(Text('${row.prosesUnder15}')),
+                      DataCell(Text('${row.prosesOverEq15}')),
+                      DataCell(Text('${row.selesaiUnder30}')),
+                      DataCell(Text('${row.selesaiOverEq30}')),
+                    ],
+                  );
+                }),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildTicketsTab(
+    BuildContext context,
+    bool isDark,
+    List<_AdminTicket> filtered,
+  ) {
+    return [
+      // Card Pencarian & Filter (BackdropFilter aktif #1/2)
+      LiquidStaggeredEntrance(
+        index: 1,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.standard,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GlassTextFormField(
+                controller: _searchController,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Cari tiket, pelapor, unit, atau teknisi...',
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: DashboardV2Tokens.primaryIcon(context),
+                  ),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () {
+                            setState(() => _searchController.clear());
+                          },
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    'Semua Status',
+                    ..._statusOptions,
+                  ].map((st) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GlassChip(
+                        label: st,
+                        selected: _selectedStatusFilter == st,
+                        onSelected: (_) {
+                          setState(() => _selectedStatusFilter = st);
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  GlassChip(
+                    label: _selectedUnitFilter,
+                    icon: Icons.apartment_rounded,
+                    selected: _selectedUnitFilter != 'Semua Unit',
+                    onSelected: (_) => _showUnitFilterSheet(),
+                  ),
+                  if (_selectedStatusFilter != 'Semua Status' ||
+                      _selectedUnitFilter != 'Semua Unit' ||
+                      _searchController.text.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: _resetFilters,
+                      icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                      label: const Text('Reset Filter'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      const SizedBox(height: 22),
+
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Daftar Tiket Masuk (${filtered.length})',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: DashboardV2Tokens.primaryText(context),
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
+          Text(
+            'Ketuk tiket untuk tindak lanjut',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: DashboardV2Tokens.subtitleText(context),
+            ),
+          ),
+        ],
+      ),
+
+      const SizedBox(height: 12),
+
+      LiquidContentTransition(
+        child: _isRefreshing
+            ? Skeletonizer(
+                key: const ValueKey('admin-skeleton'),
+                enabled: true,
+                child: Column(
+                  children: List.generate(
+                    2,
+                    (i) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _buildTicketCard(_tickets.first),
+                    ),
+                  ),
+                ),
+              )
+            : filtered.isEmpty
+                ? GlassSurface(
+                    key: const ValueKey('admin-empty'),
+                    variant: GlassSurfaceVariant.frosted,
+                    tier: GlassSurfaceTier.simulated,
+                    borderRadius: BorderRadius.circular(24),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 32,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.inbox_outlined,
+                          size: 40,
+                          color: DashboardV2Tokens.primaryIcon(context),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Tidak ada tiket sesuai filter',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        GlassButton(
+                          variant: GlassButtonVariant.glass,
+                          onPressed: _resetFilters,
+                          label: 'Tampilkan Semua Tiket',
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
+                    key: ValueKey('admin-list-${filtered.length}'),
+                    children: List.generate(filtered.length, (i) {
+                      final ticket = filtered[i];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: LiquidStaggeredEntrance(
+                          index: i.clamp(0, 4),
+                          child: _buildTicketCard(ticket),
+                        ),
+                      );
+                    }),
+                  ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildPerformaTab(BuildContext context, bool isDark) {
+    final bulanLabel = _formatMonthYear(_appliedMonth);
+    final perfRows = _technicianPerformanceRows;
+
+    return [
+      LiquidStaggeredEntrance(
+        index: 1,
+        child: _buildPeriodFilterCard(context, isDark),
+      ),
+      const SizedBox(height: 16),
+      LiquidStaggeredEntrance(
+        index: 2,
+        child: _buildTechnicianPerformanceCard(
+          context,
+          isDark: isDark,
+          bulanLabel: bulanLabel,
+          rows: perfRows,
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildMasterTab(BuildContext context, bool isDark) {
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    final units = _unitFilterOptions.where((u) => u != 'Semua Unit').toList();
+
+    return [
+      LiquidStaggeredEntrance(
+        index: 1,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.standard,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.engineering_outlined, color: accent, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Master Teknisi IT (${_daftarTeknisi.length})',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryText(context),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ..._daftarTeknisi.map(
+                (tech) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.verified_user_outlined,
+                        size: 16,
+                        color: accent,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tech,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
-    );
+      const SizedBox(height: 14),
+      LiquidStaggeredEntrance(
+        index: 2,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.simulated,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.apartment_rounded, color: accent, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Master Unit Kerja (${units.length})',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryText(context),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: units
+                    .map(
+                      (u) => GlassChip(
+                        label: u,
+                        selected: false,
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _buildTicketCard(_AdminTicket ticket) {

@@ -344,7 +344,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('PANEL ADMIN IT'), findsOneWidget);
-      expect(find.text('Manajemen & Tindak Lanjut'), findsOneWidget);
+      expect(find.text('Dashboard Komplain'), findsOneWidget);
+      expect(find.text('Dashboard Monitoring Komplain IT'), findsOneWidget);
+      expect(find.text('Periode Bulan'), findsOneWidget);
+      expect(find.text('Tampilkan'), findsOneWidget);
+      expect(find.text('Menunggu Ulasan'), findsOneWidget);
+      expect(find.text('Total Periode'), findsOneWidget);
+      expect(find.text('Performa Teknisi - November 2026'), findsOneWidget);
     },
   );
 
@@ -359,47 +365,35 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Filter tab Permintaan
+      // Pindah ke tab Performa lalu tab Master
       await tester.tap(
         find.descendant(
           of: find.byType(GlassFloatingNavBar),
-          matching: find.text('Permintaan'),
+          matching: find.text('Performa'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Performa Teknisi - November 2026'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GlassFloatingNavBar),
+          matching: find.text('Master'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Data Master IT'), findsOneWidget);
+
+      // Pindah ke tab Tiket dan buka sheet Tindak Lanjut
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GlassFloatingNavBar),
+          matching: find.text('Tiket'),
         ),
       );
       await tester.pumpAndSettle();
       expect(find.text('#REQ-2026-0104'), findsOneWidget);
-      expect(find.text('#KMP-2026-0219'), findsNothing);
-
-      // Filter tab Komplain
-      await tester.tap(
-        find.descendant(
-          of: find.byType(GlassFloatingNavBar),
-          matching: find.text('Komplain'),
-        ),
-      );
-      await tester.pumpAndSettle();
       expect(find.text('#KMP-2026-0219'), findsOneWidget);
-      expect(find.text('#REQ-2026-0104'), findsNothing);
-
-      // Filter tab Tindak Lanjut (tiket belum selesai)
-      await tester.tap(
-        find.descendant(
-          of: find.byType(GlassFloatingNavBar),
-          matching: find.text('Tindak Lanjut'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('#REQ-2026-0104'), findsOneWidget);
-      expect(find.text('#KMP-2026-0215'), findsNothing);
-
-      // Kembali ke Permintaan lalu buka sheet Tindak Lanjut
-      await tester.tap(
-        find.descendant(
-          of: find.byType(GlassFloatingNavBar),
-          matching: find.text('Permintaan'),
-        ),
-      );
-      await tester.pumpAndSettle();
 
       final tindakBtn = find
           .descendant(

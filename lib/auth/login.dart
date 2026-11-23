@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../admin/admin_dashboard_page.dart';
 import '../core/ui/components/components.dart';
 import '../core/ui/glass/liquid_glass_surface.dart';
@@ -23,9 +22,22 @@ class _LoginPageState extends State<LoginPage> {
   bool _rememberMe = false;
   bool _isLoading = false;
   bool _logoPrecached = false;
-  bool _isAdminRole = false;
 
   static const String _logoAsset = 'icons/logo-fullname.png';
+
+  static bool _isAdminAccount(String username) {
+    final normalized = username.trim().toLowerCase();
+    return normalized == 'admin' ||
+        normalized == 'admin.it' ||
+        normalized == 'admin_it' ||
+        normalized == 'it' ||
+        normalized == 'teknisi' ||
+        normalized.startsWith('admin.') ||
+        normalized.startsWith('admin_') ||
+        normalized.startsWith('admin ') ||
+        normalized.contains('admin it') ||
+        normalized.contains('teknisi');
+  }
 
   @override
   void didChangeDependencies() {
@@ -53,7 +65,7 @@ class _LoginPageState extends State<LoginPage> {
       _isLoading = true;
     });
 
-    // Simulasi proses autentikasi singkat
+    // Simulasi proses autentikasi singkat + filter role otomatis dari akun
     Future.delayed(const Duration(milliseconds: 600), () {
       if (!mounted) return;
       setState(() {
@@ -62,9 +74,10 @@ class _LoginPageState extends State<LoginPage> {
 
       LiquidHaptics.confirm();
       final username = unitController.text.trim();
+      final isAdmin = _isAdminAccount(username);
       showGlassSnackBar(
         context,
-        message: _isAdminRole
+        message: isAdmin
             ? 'Selamat datang Admin IT, $username!'
             : 'Selamat datang, $username!',
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
@@ -72,165 +85,15 @@ class _LoginPageState extends State<LoginPage> {
         duration: const Duration(seconds: 2),
       );
 
-      // Masuk ke HomePage (User Pemohon) atau AdminDashboardPage (Admin IT)
+      // Masuk otomatis ke AdminDashboardPage atau HomePage sesuai role akun
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => _isAdminRole
-              ? const AdminDashboardPage()
-              : const HomePage(),
+          builder: (context) =>
+              isAdmin ? const AdminDashboardPage() : const HomePage(),
         ),
       );
     });
-  }
-
-  Widget _buildRoleSwitcher(BuildContext context, bool isDark) {
-    final activeIndex = _isAdminRole ? 1 : 0;
-    final activeColor = DashboardV2Tokens.primaryIcon(context);
-    final inactiveColor = DashboardV2Tokens.subtitleText(context);
-
-    return Container(
-      height: 54,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.08)
-            : Colors.white.withValues(alpha: 0.56),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.18)
-              : Colors.white.withValues(alpha: 0.90),
-          width: 1.0,
-        ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final tabWidth = constraints.maxWidth / 2;
-          return Stack(
-            children: [
-              AnimatedPositioned(
-                duration: LiquidMotion.duration(
-                  context,
-                  const Duration(milliseconds: 240),
-                ),
-                curve: LiquidGlassTokens.springBounceCurve,
-                left: activeIndex * tabWidth,
-                width: tabWidth,
-                top: 0,
-                bottom: 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: isDark
-                          ? [
-                              Colors.white.withValues(alpha: 0.22),
-                              Colors.white.withValues(alpha: 0.10),
-                            ]
-                          : [
-                              Colors.white.withValues(alpha: 0.96),
-                              Colors.white.withValues(alpha: 0.62),
-                            ],
-                    ),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.28)
-                          : Colors.white,
-                      width: 1.0,
-                    ),
-                    boxShadow: const [DashboardV2Tokens.navActiveShadow],
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  _buildRoleTab(
-                    label: 'User Pemohon',
-                    icon: Icons.person_outline_rounded,
-                    selected: !_isAdminRole,
-                    activeColor: activeColor,
-                    inactiveColor: inactiveColor,
-                    onTap: () {
-                      if (_isAdminRole) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _isAdminRole = false);
-                      }
-                    },
-                  ),
-                  _buildRoleTab(
-                    label: 'Admin IT',
-                    icon: Icons.admin_panel_settings_outlined,
-                    selected: _isAdminRole,
-                    activeColor: activeColor,
-                    inactiveColor: inactiveColor,
-                    onTap: () {
-                      if (!_isAdminRole) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _isAdminRole = true);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildRoleTab({
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required Color activeColor,
-    required Color inactiveColor,
-    required VoidCallback onTap,
-  }) {
-    final color = selected ? activeColor : inactiveColor;
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTap,
-            child: SizedBox.expand(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(icon, size: 17, color: color),
-                        const SizedBox(width: 6),
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w600,
-                            color: color,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -354,58 +217,7 @@ class _LoginPageState extends State<LoginPage> {
                                 textAlign: TextAlign.center,
                               ),
 
-                              const SizedBox(height: 18),
-
-                              // Switch Role: User Pemohon vs Admin IT
-                              _buildRoleSwitcher(context, isDark),
-
-                              LiquidAnimatedExpand(
-                                show: _isAdminRole,
-                                child: Padding(
-                                  key: const ValueKey('admin-role-badge'),
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: accent.withValues(
-                                        alpha: isDark ? 0.18 : 0.10,
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: accent.withValues(alpha: 0.25),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.verified_user_outlined,
-                                          size: 15,
-                                          color: accent,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Flexible(
-                                          child: Text(
-                                            'Mode Administrator & Teknisi IT Aktif',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: accent,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 26),
 
                               // 2. Input Nama Unit (Test ident: Nama Unit)
                               buildLabel('Nama Unit'),
@@ -413,9 +225,7 @@ class _LoginPageState extends State<LoginPage> {
                                 controller: unitController,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  hintText: _isAdminRole
-                                      ? 'Masukkan Username Admin IT'
-                                      : 'Masukkan Nama Unit',
+                                  hintText: 'Masukkan Nama Unit',
                                   prefixIcon: Icon(
                                     Icons.person_outline_rounded,
                                     size: 20,

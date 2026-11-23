@@ -320,7 +320,7 @@ void main() {
   );
 
   testWidgets(
-    'LoginPage role switcher navigates Admin IT role directly to AdminDashboardPage',
+    'LoginPage routes Admin account automatically to AdminDashboardPage without manual role switcher',
     (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -330,13 +330,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.text('User Pemohon'), findsOneWidget);
-      expect(find.text('Admin IT'), findsOneWidget);
-
-      await tester.ensureVisible(find.text('Admin IT'));
-      await tester.tap(find.text('Admin IT'));
-      await tester.pumpAndSettle();
-      expect(find.text('Mode Administrator & Teknisi IT Aktif'), findsOneWidget);
+      expect(find.text('User Pemohon'), findsNothing);
+      expect(find.text('Admin IT'), findsNothing);
 
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'admin.it');
@@ -521,8 +516,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(LoginPage), findsOneWidget);
-      expect(find.text('User Pemohon'), findsOneWidget);
-      expect(find.text('Admin IT'), findsOneWidget);
+      expect(find.text('Masuk ke Sistem'), findsOneWidget);
     },
   );
 }

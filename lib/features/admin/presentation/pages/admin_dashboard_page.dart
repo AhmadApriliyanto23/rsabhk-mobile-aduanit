@@ -8,6 +8,7 @@ import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
+import 'package:req_rsab/core/ui/motion/glass_tab_transition.dart';
 import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
@@ -1537,37 +1538,46 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                   const SizedBox(height: 16),
 
-                  if (_activeSection == AdminSection.dashboardKomplain)
-                    ..._buildDashboardKomplainTab(context, isDark)
-                  else if (_activeSection == AdminSection.listPermintaan)
-                    ..._buildTicketsTab(context, isDark, filtered)
-                  else if (_activeSection == AdminSection.monitoringSmart)
-                    AdminMonitoringSmartSection(
-                      isDark: isDark,
-                      isLoading: _isLoadingSectionData,
-                      nowLabel: _formatNowTime(),
-                      remoteData: _remoteMonitoringSmart,
-                      onCancelQuery: _handleCancelSmartQuery,
-                    )
-                  else if (_activeSection == AdminSection.monitoringSerenic)
-                    AdminMonitoringSerenicSection(
-                      unsentEncounters: _remoteSerenicEncounters,
-                      onSendAction: _handleSerenicSend,
-                    )
-                  else if (_activeSection == AdminSection.laporanKomplain)
-                    ..._buildLaporanKomplainSection(context, isDark)
-                  else if (_activeSection == AdminSection.masterUser)
-                    AdminMasterUserSection(
-                      teknisiList: _resolvedMasterUsers,
-                      units: _unitFilterOptions
-                          .where((u) => u != 'Semua Unit')
-                          .toList(),
-                    )
-                  else
-                    AdminMasterAplikasiSection(
-                      isDark: isDark,
-                      remoteAplikasi: _remoteAplikasi,
+                  GlassDirectionalTabTransition(
+                    activeIndex: _activeSection.index,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_activeSection == AdminSection.dashboardKomplain)
+                          ..._buildDashboardKomplainTab(context, isDark)
+                        else if (_activeSection == AdminSection.listPermintaan)
+                          ..._buildTicketsTab(context, isDark, filtered)
+                        else if (_activeSection == AdminSection.monitoringSmart)
+                          AdminMonitoringSmartSection(
+                            isDark: isDark,
+                            isLoading: _isLoadingSectionData,
+                            nowLabel: _formatNowTime(),
+                            remoteData: _remoteMonitoringSmart,
+                            onCancelQuery: _handleCancelSmartQuery,
+                          )
+                        else if (_activeSection ==
+                            AdminSection.monitoringSerenic)
+                          AdminMonitoringSerenicSection(
+                            unsentEncounters: _remoteSerenicEncounters,
+                            onSendAction: _handleSerenicSend,
+                          )
+                        else if (_activeSection == AdminSection.laporanKomplain)
+                          ..._buildLaporanKomplainSection(context, isDark)
+                        else if (_activeSection == AdminSection.masterUser)
+                          AdminMasterUserSection(
+                            teknisiList: _resolvedMasterUsers,
+                            units: _unitFilterOptions
+                                .where((u) => u != 'Semua Unit')
+                                .toList(),
+                          )
+                        else
+                          AdminMasterAplikasiSection(
+                            isDark: isDark,
+                            remoteAplikasi: _remoteAplikasi,
+                          ),
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),

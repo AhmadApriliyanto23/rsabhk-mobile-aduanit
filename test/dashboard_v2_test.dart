@@ -193,9 +193,9 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 350));
 
-      final bellSize = tester.getSize(find.byTooltip('Notifikasi'));
-      expect(bellSize.width, greaterThanOrEqualTo(48.0));
-      expect(bellSize.height, greaterThanOrEqualTo(48.0));
+      final logoutHeaderSize = tester.getSize(find.byTooltip('Keluar'));
+      expect(logoutHeaderSize.width, greaterThanOrEqualTo(48.0));
+      expect(logoutHeaderSize.height, greaterThanOrEqualTo(48.0));
 
       final primaryCardRect = tester.getRect(
         find.ancestor(

@@ -211,6 +211,54 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
         perPage: 50,
       );
       final items = result.items.map(_toTableItem).toList();
+
+      // Sertakan tiket dari tabel `permintaans` (GET /api/v1/dashboard) agar
+      // tiket yang baru disubmit lewat Form Permintaan IT juga tampil di sini.
+      try {
+        final dash = await ApiService.instance.getDashboard();
+        final rawPermintaans = dash.raw['latest_permintaans'];
+        if (rawPermintaans is List) {
+          for (final entry in rawPermintaans) {
+            if (entry is! Map) continue;
+            final raw = Map<String, dynamic>.from(entry);
+            final ticketNo = raw['ticket_no']?.toString() ?? '-';
+            final nama = raw['pic']?.toString() ?? '-';
+            final unit = raw['unit_kerja']?.toString() ?? '-';
+            final statusText = (raw['status']?.toString().trim().isNotEmpty ?? false)
+                ? raw['status'].toString().trim()
+                : _statusLabelFromId(raw['status_id']);
+
+            if (queryNama.isNotEmpty &&
+                !nama.toLowerCase().contains(queryNama) &&
+                !ticketNo.toLowerCase().contains(queryNama) &&
+                !unit.toLowerCase().contains(queryNama)) {
+              continue;
+            }
+            if (selectedStatus != null &&
+                selectedStatus != 'Semua Status' &&
+                statusText.toLowerCase() != selectedStatus!.toLowerCase()) {
+              continue;
+            }
+            if (selectedRuangan != null &&
+                selectedRuangan != 'Semua Ruangan' &&
+                unit.toLowerCase() != selectedRuangan!.toLowerCase()) {
+              continue;
+            }
+
+            items.add({
+              'noTiket': ticketNo,
+              'jenis': 'Permintaan',
+              'tanggal': raw['created_at']?.toString() ?? '-',
+              'nama': nama,
+              'unit': unit,
+              'kategori': raw['permintaan']?.toString() ?? 'Permintaan IT',
+              'status': statusText,
+              'keterangan': raw['keterangan']?.toString() ?? '-',
+            });
+          }
+        }
+      } catch (_) {}
+
       if (!mounted) return;
       setState(() {
         displayedTiketList = items;
@@ -394,10 +442,24 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     }
   }
 
+  String _statusLabelFromId(dynamic statusId) {
+    return switch (int.tryParse(statusId?.toString() ?? '')) {
+      1 => 'Dibuat',
+      2 => 'Proses',
+      3 => 'Pending',
+      4 => 'Selesai',
+      5 => 'Batal',
+      7 => 'Selesai TL',
+      _ => 'Dibuat',
+    };
+  }
+
   void showDetailDialog(Map<String, dynamic> item) {
-    final detailFuture = ApiService.instance.getKomplainStatus(
-      item['noTiket'].toString(),
-    );
+    final ticketNo = item['noTiket'].toString();
+    final isPermintaan = item['jenis'] == 'Permintaan';
+    final detailFuture = isPermintaan
+        ? ApiService.instance.getPermintaanStatus(ticketNo)
+        : ApiService.instance.getKomplainStatus(ticketNo);
     showGlassDialog(
       context: context,
       title: Text(item['noTiket'].toString()),

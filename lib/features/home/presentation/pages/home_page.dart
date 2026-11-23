@@ -5,13 +5,15 @@ import 'package:go_router/go_router.dart';
 
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
-import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
-import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
+import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
+import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
+import 'package:req_rsab/services/api_service.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -24,8 +26,17 @@ class _HomePageState extends State<HomePage> {
   int _currentNavIndex = 0;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
+  int _permintaanTotal = 0;
+  int _komplainTotal = 0;
+  bool _summarySynced = false;
 
   static const String _logoAsset = 'icons/logo-fullname.png';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveSummary();
+  }
 
   @override
   void didChangeDependencies() {
@@ -33,6 +44,21 @@ class _HomePageState extends State<HomePage> {
     if (!_logoPrecached) {
       _logoPrecached = true;
       precacheImage(const AssetImage(_logoAsset), context);
+    }
+  }
+
+  Future<void> _loadLiveSummary() async {
+    try {
+      final dash = await ApiService.instance.getDashboard();
+      final summary = dash.raw['summary'] as Map<String, dynamic>? ?? {};
+      if (!mounted) return;
+      setState(() {
+        _permintaanTotal = (summary['permintaan_total'] as num?)?.toInt() ?? 0;
+        _komplainTotal = (summary['komplain_total'] as num?)?.toInt() ?? 0;
+        _summarySynced = true;
+      });
+    } catch (_) {
+      // Tetap tampil bersih saat offline / test environment
     }
   }
 
@@ -50,81 +76,9 @@ class _HomePageState extends State<HomePage> {
           _currentNavIndex = 0;
           _isNavVisible = true;
         });
+        _loadLiveSummary();
       }
     });
-  }
-
-  void _showNotificationSheet() {
-    LiquidHaptics.tap();
-    showGlassBottomSheet<void>(
-      context: context,
-      builder: (ctx) {
-        final accent = DashboardV2Tokens.primaryIcon(ctx);
-        final primaryText = DashboardV2Tokens.primaryText(ctx);
-        final subtitleText = DashboardV2Tokens.subtitleText(ctx);
-
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Notifikasi Layanan IT',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: primaryText,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Tutup',
-                    icon: Icon(Icons.close_rounded, color: primaryText),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                leading: Icon(Icons.support_agent_rounded, color: accent),
-                title: Text(
-                  'Layanan Helpdesk IT Aktif',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: primaryText,
-                  ),
-                ),
-                subtitle: Text(
-                  'Pantau progres tiket permintaan atau komplain hardware Anda secara real-time.',
-                  style: TextStyle(fontSize: 12.5, color: subtitleText),
-                ),
-              ),
-              const SizedBox(height: 12),
-              GlassButton(
-                variant: GlassButtonVariant.primary,
-                icon: Icons.assignment_turned_in_outlined,
-                label: 'Cek Status Tiket Sekarang',
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  _navigateTo(const CekStatusPage(), 2);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   @override
@@ -132,6 +86,7 @@ class _HomePageState extends State<HomePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
 
+    // 4 tab utama yang non-redundan: Beranda, Permintaan, Status, Komplain
     const navItems = [
       GlassNavItem(
         icon: Icons.dashboard_outlined,
@@ -166,6 +121,7 @@ class _HomePageState extends State<HomePage> {
           switch (index) {
             case 0:
               setState(() => _currentNavIndex = 0);
+              _loadLiveSummary();
               break;
             case 1:
               _navigateTo(const RequestFormPage(), index);
@@ -190,314 +146,416 @@ class _HomePageState extends State<HomePage> {
             }
             return false;
           },
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              padding.top + 16,
-              20,
-              72 + 26 + padding.bottom + 16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Header: kapsul logo di kiri + tombol lonceng kaca bulat 48 di kanan
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: RepaintBoundary(
-                        child: Container(
-                          height: 56,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.88),
-                            borderRadius: BorderRadius.circular(28),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.92),
-                              width: 1.0,
-                            ),
-                            boxShadow: const [
-                              DashboardV2Tokens.logoCapsuleShadow,
-                            ],
-                          ),
-                          child: Center(
-                            widthFactor: 1.0,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Image.asset(
-                                _logoAsset,
-                                height: 38,
-                                cacheHeight: 114,
-                                fit: BoxFit.contain,
-                                semanticLabel: 'Logo Kemenkes RSAB Harapan Kita',
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const SizedBox(width: 96, height: 38);
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        GlassSurface(
-                          variant: GlassSurfaceVariant.frosted,
-                          tier: GlassSurfaceTier.premium,
-                          width: 48,
-                          height: 48,
-                          borderRadius: BorderRadius.circular(24),
-                          tooltip: 'Notifikasi',
-                          semanticLabel: 'Notifikasi',
-                          onTap: _showNotificationSheet,
-                          child: Center(
-                            child: Icon(
-                              Icons.notifications_none_rounded,
-                              size: 22,
-                              color: isDark
-                                  ? Colors.white
-                                  : DashboardV2Tokens.textPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        GlassSurface(
-                          variant: GlassSurfaceVariant.frosted,
-                          tier: GlassSurfaceTier.simulated,
-                          width: 48,
-                          height: 48,
-                          borderRadius: BorderRadius.circular(24),
-                          tooltip: 'Keluar',
-                          semanticLabel: 'Keluar',
-                          onTap: () {
-                            LiquidHaptics.tap();
-                            final router = GoRouter.maybeOf(context);
-                            if (router != null) {
-                              ProviderScope.containerOf(context, listen: false)
-                                  .read(authSessionProvider.notifier)
-                                  .signOut();
-                              router.go(AppRoutes.login);
-                              return;
-                            }
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const LoginPage(),
-                              ),
-                            );
-                          },
-                          child: Center(
-                            child: Icon(
-                              Icons.logout_rounded,
-                              size: 21,
-                              color: isDark
-                                  ? Colors.white
-                                  : DashboardV2Tokens.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 18),
-
-                // 2. Blok Judul
-                LiquidStaggeredEntrance(
-                  index: 0,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          child: RefreshIndicator(
+            onRefresh: _loadLiveSummary,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                padding.top + 16,
+                20,
+                72 + 26 + padding.bottom + 16,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Header bersih: kapsul logo + 1 tombol Keluar kaca (BackdropFilter #1)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'DASHBOARD',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                          color: DashboardV2Tokens.eyebrow(context),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Portal Layanan IT',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.56,
-                            height: 1.15,
-                            color: DashboardV2Tokens.primaryText(context),
+                      Flexible(
+                        child: RepaintBoundary(
+                          child: Container(
+                            height: 56,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.88),
+                              borderRadius: BorderRadius.circular(28),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.92),
+                                width: 1.0,
+                              ),
+                              boxShadow: const [
+                                DashboardV2Tokens.logoCapsuleShadow,
+                              ],
+                            ),
+                            child: Center(
+                              widthFactor: 1.0,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Image.asset(
+                                  _logoAsset,
+                                  height: 38,
+                                  cacheHeight: 114,
+                                  fit: BoxFit.contain,
+                                  semanticLabel:
+                                      'Logo Kemenkes RSAB Harapan Kita',
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return const SizedBox(
+                                      width: 96,
+                                      height: 38,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'RSAB Harapan Kita',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: DashboardV2Tokens.subheadingText(context),
+                      const SizedBox(width: 12),
+                      GlassSurface(
+                        variant: GlassSurfaceVariant.frosted,
+                        tier: GlassSurfaceTier.premium,
+                        width: 48,
+                        height: 48,
+                        borderRadius: BorderRadius.circular(24),
+                        tooltip: 'Keluar',
+                        semanticLabel: 'Keluar',
+                        onTap: () {
+                          LiquidHaptics.tap();
+                          final router = GoRouter.maybeOf(context);
+                          if (router != null) {
+                            ProviderScope.containerOf(context, listen: false)
+                                .read(authSessionProvider.notifier)
+                                .signOut();
+                            router.go(AppRoutes.login);
+                            return;
+                          }
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const LoginPage(),
+                            ),
+                          );
+                        },
+                        child: Center(
+                          child: Icon(
+                            Icons.logout_rounded,
+                            size: 21,
+                            color: isDark
+                                ? Colors.white
+                                : DashboardV2Tokens.textPrimary,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
 
-                const SizedBox(height: 22),
+                  const SizedBox(height: 18),
 
-                // 3. Kartu Aksi Utama "Request Permintaan Baru" (tinted BackdropFilter #2)
-                LiquidStaggeredEntrance(
-                  index: 1,
-                  child: GlassSurface(
-                    variant: GlassSurfaceVariant.tinted,
-                    tier: GlassSurfaceTier.premium,
-                    borderRadius: BorderRadius.circular(28),
-                    constraints: const BoxConstraints(minHeight: 104),
-                    padding: const EdgeInsets.all(18),
-                    onTap: () {
-                      _navigateTo(const RequestFormPage(), 1);
-                    },
-                    child: Row(
+                  // 2. Blok Judul
+                  LiquidStaggeredEntrance(
+                    index: 0,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.35),
-                              width: 1.0,
+                        Text(
+                          'DASHBOARD',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.2,
+                            color: DashboardV2Tokens.eyebrow(context),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Portal Layanan IT',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.56,
+                              height: 1.15,
+                              color: DashboardV2Tokens.primaryText(context),
                             ),
                           ),
-                          child: const Icon(
-                            Icons.note_add_outlined,
-                            color: Colors.white,
-                            size: 22,
-                          ),
                         ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'Request Permintaan Baru',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Buat dan ajukan permintaan layanan IT baru',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: DashboardV2Tokens.tintedSubtitle,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.14),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.arrow_forward_rounded,
-                            color: DashboardV2Tokens.tintedArrowIcon,
-                            size: 20,
+                        const SizedBox(height: 4),
+                        Text(
+                          'RSAB Harapan Kita',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: DashboardV2Tokens.subheadingText(context),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
 
-                const SizedBox(height: 28),
+                  const SizedBox(height: 20),
 
-                // 4. Judul Seksi "Menu Utama"
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Menu Utama',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: DashboardV2Tokens.primaryText(context),
-                      letterSpacing: -0.2,
+                  // 3. Kartu Aksi Utama "Request Permintaan Baru" (tinted BackdropFilter #2)
+                  LiquidStaggeredEntrance(
+                    index: 1,
+                    child: GlassSurface(
+                      variant: GlassSurfaceVariant.tinted,
+                      tier: GlassSurfaceTier.premium,
+                      borderRadius: BorderRadius.circular(28),
+                      constraints: const BoxConstraints(minHeight: 104),
+                      padding: const EdgeInsets.all(18),
+                      onTap: () => _navigateTo(const RequestFormPage(), 1),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.35),
+                                width: 1.0,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.note_add_outlined,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'Request Permintaan Baru',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Buat dan ajukan permintaan layanan IT baru',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: DashboardV2Tokens.tintedSubtitle,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.14),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: DashboardV2Tokens.tintedArrowIcon,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
 
-                const SizedBox(height: 12),
+                  const SizedBox(height: 14),
 
-                // 5. Tiga Kartu Menu (menggunakan tier simulated agar maksimal 3 BackdropFilter aktif)
-                LiquidStaggeredEntrance(
-                  index: 2,
-                  child: _DashboardMenuCard(
-                    icon: Icons.assignment_turned_in_outlined,
-                    title: 'Cek Status Permintaan',
-                    subtitle: 'Pantau status dan progres permintaan IT',
-                    onTap: () {
-                      _navigateTo(const CekStatusPage(), 2);
-                    },
+                  // 4. Ringkasan Real-Time Tiket + Akses Dashboard Permintaan
+                  LiquidStaggeredEntrance(
+                    index: 2,
+                    child: GlassSurface(
+                      variant: GlassSurfaceVariant.frosted,
+                      tier: GlassSurfaceTier.simulated,
+                      borderRadius: BorderRadius.circular(24),
+                      constraints: const BoxConstraints(minHeight: 92),
+                      padding: const EdgeInsets.all(16),
+                      onTap: () => _navigateTo(const DashboardReqPage(), 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.grid_view_rounded,
+                                size: 20,
+                                color: DashboardV2Tokens.primaryIcon(context),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Dashboard Permintaan',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: DashboardV2Tokens.primaryText(
+                                      context,
+                                    ),
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ),
+                              if (_summarySynced)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: LiquidGlassTokens.accentGreen
+                                        .withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Text(
+                                    'Live',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: LiquidGlassTokens
+                                          .accentGreenAccessible,
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: DashboardV2Tokens.chevronColor(context),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _LiveCounterTile(
+                                  label: 'Permintaan IT',
+                                  value: '$_permintaanTotal',
+                                  color: LiquidGlassTokens.primaryBlue,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _LiveCounterTile(
+                                  label: 'Komplain IT',
+                                  value: '$_komplainTotal',
+                                  color: LiquidGlassTokens.accentOrange,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 12),
+                  const SizedBox(height: 18),
 
-                LiquidStaggeredEntrance(
-                  index: 3,
-                  child: _DashboardMenuCard(
-                    icon: Icons.build_outlined,
-                    title: 'Permintaan Komplain Hardware',
-                    subtitle:
-                        'Laporkan kendala atau kerusakan perangkat hardware',
-                    onTap: () {
-                      _navigateTo(const KomplainFormPage(), 3);
-                    },
+                  // 5. Akses Cepat Non-Redundan (hanya 2 layanan utama: Lapor Komplain & Cek Status)
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Layanan Cepat',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: DashboardV2Tokens.primaryText(context),
+                        letterSpacing: -0.2,
+                      ),
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 12),
+                  const SizedBox(height: 10),
 
-                LiquidStaggeredEntrance(
-                  index: 4,
-                  child: _DashboardMenuCard(
-                    icon: Icons.grid_view_outlined,
-                    title: 'Dashboard Permintaan',
-                    subtitle:
-                        'Lihat ringkasan dan statistik seluruh permintaan IT',
-                    onTap: () {
-                      _navigateTo(const DashboardReqPage(), 0);
-                    },
+                  LiquidStaggeredEntrance(
+                    index: 3,
+                    child: _DashboardMenuCard(
+                      icon: Icons.build_outlined,
+                      title: 'Permintaan Komplain Hardware',
+                      subtitle:
+                          'Laporkan kendala hardware, jaringan, atau aplikasi',
+                      onTap: () => _navigateTo(const KomplainFormPage(), 3),
+                    ),
                   ),
-                ),
-              ],
+
+                  const SizedBox(height: 10),
+
+                  LiquidStaggeredEntrance(
+                    index: 4,
+                    child: _DashboardMenuCard(
+                      icon: Icons.assignment_turned_in_outlined,
+                      title: 'Cek Status Permintaan',
+                      subtitle: 'Lacak progres tiket berdasarkan nomor tiket',
+                      onTap: () => _navigateTo(const CekStatusPage(), 2),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _LiveCounterTile extends StatelessWidget {
+  const _LiveCounterTile({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.16 : 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: color.withValues(alpha: isDark ? 0.30 : 0.18),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : color,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: DashboardV2Tokens.subtitleText(context),
+            ),
+          ),
+        ],
       ),
     );
   }

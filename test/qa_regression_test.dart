@@ -33,7 +33,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Portal Layanan IT'), findsOneWidget);
-      expect(find.text('Menu Utama'), findsOneWidget);
+      expect(find.text('Layanan Cepat'), findsOneWidget);
       expect(find.text('Beranda'), findsOneWidget);
       expect(find.text('Permintaan'), findsOneWidget);
       expect(find.text('Status'), findsOneWidget);

@@ -259,6 +259,40 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     _unitFilterOptions = ['Semua Unit', ...units];
   }
 
+  String _statusNameFromId(dynamic statusId, dynamic rawStatus) {
+    final text = rawStatus?.toString().trim() ?? '';
+    if (text.isNotEmpty && text != 'null') return text;
+    final id = int.tryParse(statusId?.toString() ?? '');
+    return switch (id) {
+      1 => 'Dibuat',
+      2 => 'Proses',
+      3 => 'Pending',
+      4 => 'Selesai',
+      5 => 'Batal',
+      7 => 'Selesai TL',
+      _ => 'Dibuat',
+    };
+  }
+
+  DateTime _parseTicketMonth(String rawDate) {
+    final trimmed = rawDate.trim();
+    // Format DD-MM-YYYY HH:mm
+    final dmy = RegExp(r'^(\d{2})-(\d{2})-(\d{4})').firstMatch(trimmed);
+    if (dmy != null) {
+      final month = int.tryParse(dmy.group(2)!) ?? _appliedMonth.month;
+      final year = int.tryParse(dmy.group(3)!) ?? _appliedMonth.year;
+      return DateTime(year, month);
+    }
+    // Format YYYY-MM-DD
+    final ymd = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(trimmed);
+    if (ymd != null) {
+      final year = int.tryParse(ymd.group(1)!) ?? _appliedMonth.year;
+      final month = int.tryParse(ymd.group(2)!) ?? _appliedMonth.month;
+      return DateTime(year, month);
+    }
+    return DateTime(DateTime.now().year, DateTime.now().month);
+  }
+
   Future<void> _loadAdminData({bool showFeedback = true}) async {
     if (_isLoadingAdminData && !showFeedback) return;
     _isLoadingAdminData = true;
@@ -273,15 +307,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         ApiService.instance.getAdminDashboardKomplain(
           bulan: _formatApiMonth(_appliedMonth),
         ),
+        ApiService.instance.getDashboard(),
       ]);
 
       final listResult = results[0] as KomplainListResult;
       final options = results[1] as FormOptions;
       final remoteDash = results[2] as AdminDashboardKomplainData;
+      final overallDash = results[3] as DashboardData;
 
       if (!mounted) return;
 
-      final liveKomplains = <AdminTicket>[];
+      final liveTickets = <AdminTicket>[];
 
       for (final item in listResult.items) {
         final raw = item.raw;
@@ -290,10 +326,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             : _readRaw(raw, const ['no_tiket', 'ticketNo'], '-');
         if (ticketNo == '-' || ticketNo.isEmpty) continue;
 
-        final statusRaw = _readRaw(
-          raw,
-          const ['status', 'status_name', 'nama_status'],
-          'Dibuat',
+        final statusRaw = _statusNameFromId(
+          raw['status_id'],
+          _readRaw(raw, const ['status', 'status_name', 'nama_status'], ''),
         );
         final unitRaw = _readRaw(
           raw,
@@ -336,7 +371,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
           '',
         );
 
-        liveKomplains.add(
+        liveTickets.add(
           AdminTicket(
             ticketNo: ticketNo,
             jenis: 'Komplain',
@@ -349,6 +384,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             status: statusRaw,
             teknisi: teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
             prioritas: 'Normal',
+            periodMonth: _parseTicketMonth(tglRaw),
             logs: [
               AdminLogEntry(
                 status: statusRaw,
@@ -363,10 +399,58 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         );
       }
 
+      // Gabungkan tiket dari tabel `permintaans` (latest_permintaans) agar
+      // submit Form Permintaan IT juga langsung tampil di Dashboard & List Permintaan.
+      final rawPermintaans = overallDash.raw['latest_permintaans'];
+      if (rawPermintaans is List) {
+        for (final entry in rawPermintaans) {
+          if (entry is! Map) continue;
+          final raw = Map<String, dynamic>.from(entry);
+          final ticketNo = _readRaw(raw, const ['ticket_no', 'no_tiket'], '-');
+          if (ticketNo == '-' || ticketNo.isEmpty) continue;
+
+          final statusRaw = _statusNameFromId(raw['status_id'], raw['status']);
+          final unitRaw = _readRaw(raw, const ['unit_kerja'], 'Unit Layanan RSAB');
+          final pelaporRaw = _readRaw(raw, const ['pic'], 'Pelapor RSAB');
+          final judulRaw = _readRaw(raw, const ['permintaan'], 'Permintaan Layanan IT');
+          final ketRaw = _readRaw(
+            raw,
+            const ['keterangan'],
+            'Tidak ada keterangan tambahan.',
+          );
+          final tglRaw = _readRaw(raw, const ['created_at'], 'Hari ini');
+
+          liveTickets.add(
+            AdminTicket(
+              ticketNo: ticketNo,
+              jenis: 'Permintaan',
+              unitKerja: unitRaw,
+              pelapor: pelaporRaw,
+              noTelepon: _readRaw(raw, const ['no_telpon', 'no_telepon'], '-'),
+              judul: judulRaw,
+              keterangan: ketRaw,
+              tanggal: tglRaw,
+              status: statusRaw,
+              teknisi: null,
+              prioritas: 'Normal',
+              periodMonth: _parseTicketMonth(tglRaw),
+              logs: [
+                AdminLogEntry(
+                  status: statusRaw,
+                  teknisi: 'Belum Ditugaskan',
+                  catatan: 'Permintaan IT disinkronkan real-time dari database.',
+                  waktu: tglRaw,
+                ),
+              ],
+            ),
+          );
+        }
+      }
+
       setState(() {
-        // Saat Live API aktif, tampilkan 100% data real-time dari database
+        // Saat Live API aktif, tampilkan 100% data real-time (Komplain + Permintaan)
         // tanpa mencampur tiket dummy seed agar sinkron dengan Dashboard.
-        _tickets = liveKomplains;
+        _tickets = liveTickets;
 
         final combinedUnits = <String>{
           ..._tickets.map((t) => t.unitKerja),
@@ -456,42 +540,61 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             t.periodMonth.month == _appliedMonth.month;
       }).toList();
 
+  List<AdminTicket> get _permintaanInAppliedMonth => _tickets.where((t) {
+        return t.jenis == 'Permintaan' &&
+            t.periodMonth.year == _appliedMonth.year &&
+            t.periodMonth.month == _appliedMonth.month;
+      }).toList();
+
   int _countKomplainStatus(bool Function(String s) predicate) {
     return _komplainInAppliedMonth
         .where((t) => predicate(t.status.toLowerCase()))
         .length;
   }
 
+  int _countPermintaanStatus(bool Function(String s) predicate) {
+    return _permintaanInAppliedMonth
+        .where((t) => predicate(t.status.toLowerCase()))
+        .length;
+  }
+
   int get _komplainDibuatCount =>
       (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.dibuat
+          ? _remoteDashboard!.dibuat +
+              _countPermintaanStatus((s) => s == 'dibuat' || s == 'baru')
           : _countKomplainStatus((s) => s == 'dibuat' || s == 'baru');
 
   int get _komplainProsesCount =>
       (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.proses
+          ? _remoteDashboard!.proses +
+              _countPermintaanStatus((s) => s == 'proses' || s == 'diproses')
           : _countKomplainStatus((s) => s == 'proses' || s == 'diproses');
 
   int get _komplainPendingCount =>
       (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.pending
+          ? _remoteDashboard!.pending +
+              _countPermintaanStatus((s) => s == 'pending' || s == 'menunggu')
           : _countKomplainStatus((s) => s == 'pending' || s == 'menunggu');
 
   int get _komplainMenungguUlasanCount =>
       (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.menungguUlasan
+          ? _remoteDashboard!.menungguUlasan +
+              _countPermintaanStatus(
+                (s) => s == 'selesai tl' || s == 'menunggu ulasan',
+              )
           : _countKomplainStatus(
               (s) => s == 'selesai tl' || s == 'menunggu ulasan',
             );
 
   int get _komplainSelesaiCount =>
       (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.selesai
+          ? _remoteDashboard!.selesai +
+              _countPermintaanStatus((s) => s == 'selesai')
           : _countKomplainStatus((s) => s == 'selesai');
 
   int get _komplainTotalPeriodeCount =>
       (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.total
+          ? _remoteDashboard!.total + _permintaanInAppliedMonth.length
           : _komplainInAppliedMonth.length;
 
   List<TechnicianPerfRow> get _technicianPerformanceRows {

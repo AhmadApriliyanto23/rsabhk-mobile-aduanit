@@ -34,7 +34,8 @@ class AdminDashboardPage extends StatefulWidget {
   State<AdminDashboardPage> createState() => _AdminDashboardPageState();
 }
 
-class _AdminDashboardPageState extends State<AdminDashboardPage> {
+class _AdminDashboardPageState extends State<AdminDashboardPage>
+    with WidgetsBindingObserver {
   static const String _logoAsset = 'icons/logo-fullname.png';
 
   static const List<String> _statusOptions = [
@@ -82,11 +83,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   bool _isNavVisible = true;
   bool _logoPrecached = false;
   bool _isRefreshing = false;
+  bool _isLoadingAdminData = false;
   bool _syncedFromApi = false;
   String _selectedStatusFilter = 'Semua Status';
   String _selectedUnitFilter = 'Semua Unit';
-  DateTime _draftMonth = DateTime(2026, 11);
-  DateTime _appliedMonth = DateTime(2026, 11);
+  late DateTime _draftMonth = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+  );
+  late DateTime _appliedMonth = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+  );
   AdminDashboardKomplainData? _remoteDashboard;
   List<String> _liveTeknisiList = const [];
   Map<String, dynamic>? _remoteMonitoringSmart;
@@ -101,9 +109,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tickets = _buildSeedTickets();
     _rebuildUnitOptions();
     _loadAdminData(showFeedback: false);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadAdminData(showFeedback: false);
+    }
   }
 
   @override
@@ -117,6 +133,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
   }
@@ -245,13 +262,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Future<void> _loadAdminData({bool showFeedback = true}) async {
+    if (_isLoadingAdminData && !showFeedback) return;
+    _isLoadingAdminData = true;
     if (showFeedback && mounted) {
       setState(() => _isRefreshing = true);
     }
 
     try {
       final results = await Future.wait([
-        ApiService.instance.getKomplainList(page: 1, perPage: 30),
+        ApiService.instance.getKomplainList(page: 1, perPage: 50),
         ApiService.instance.getOptions(),
         ApiService.instance.getAdminDashboardKomplain(
           bulan: _formatApiMonth(_appliedMonth),
@@ -264,7 +283,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
       if (!mounted) return;
 
-      final existingByNo = {for (final t in _tickets) t.ticketNo: t};
       final liveKomplains = <AdminTicket>[];
 
       for (final item in listResult.items) {
@@ -273,12 +291,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ? item.ticketNo
             : _readRaw(raw, const ['no_tiket', 'ticketNo'], '-');
         if (ticketNo == '-' || ticketNo.isEmpty) continue;
-
-        final existing = existingByNo[ticketNo];
-        if (existing != null) {
-          liveKomplains.add(existing);
-          continue;
-        }
 
         final statusRaw = _readRaw(
           raw,
@@ -345,7 +357,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
                     ? 'Belum Ditugaskan'
                     : teknisiRaw,
-                catatan: 'Data disinkronkan dari server komplain.',
+                catatan: 'Data disinkronkan real-time dari database server.',
                 waktu: tglRaw,
               ),
             ],
@@ -354,14 +366,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       }
 
       setState(() {
-        final mergedMap = <String, AdminTicket>{};
-        for (final t in liveKomplains) {
-          mergedMap[t.ticketNo] = t;
-        }
-        for (final t in _tickets) {
-          mergedMap.putIfAbsent(t.ticketNo, () => t);
-        }
-        _tickets = mergedMap.values.toList();
+        // Saat Live API aktif, tampilkan 100% data real-time dari database
+        // tanpa mencampur tiket dummy seed agar sinkron dengan Dashboard.
+        _tickets = liveKomplains;
 
         final combinedUnits = <String>{
           ..._tickets.map((t) => t.unitKerja),
@@ -405,6 +412,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           icon: Icons.cloud_off_rounded,
         );
       }
+    } finally {
+      _isLoadingAdminData = false;
     }
   }
 
@@ -739,6 +748,37 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
+  int _resolveStatusId(String statusName) {
+    final normalized = statusName.trim().toLowerCase();
+    for (final st in _remoteDashboard?.statuses ?? const []) {
+      final name = st['name']?.toString().trim().toLowerCase() ?? '';
+      final id = (st['id'] as num?)?.toInt();
+      if (id != null && name == normalized) return id;
+    }
+    return switch (normalized) {
+      'dibuat' => 1,
+      'proses' || 'menunggu ulasan' => 2,
+      'pending' => 3,
+      'selesai' => 4,
+      'batal' => 5,
+      'selesai tl' => 7,
+      _ => 2,
+    };
+  }
+
+  List<int>? _resolveTeknisiIds(String? teknisiLabel) {
+    if (teknisiLabel == null || teknisiLabel.trim().isEmpty) return null;
+    final cleanName = teknisiLabel.split(' — ').first.trim().toLowerCase();
+    for (final tech in _remoteDashboard?.teknisiList ?? const []) {
+      final name = tech['name']?.toString().trim().toLowerCase() ?? '';
+      final id = (tech['id'] as num?)?.toInt();
+      if (id != null && name == cleanName) {
+        return [id];
+      }
+    }
+    return null;
+  }
+
   Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
     final result = await showGlassBottomSheet<TindakLanjutResult>(
       context: context,
@@ -750,30 +790,66 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       ),
     );
 
-    if (result != null && mounted) {
-      LiquidHaptics.confirm();
-      setState(() {
-        ticket.status = result.status;
-        ticket.teknisi = result.teknisi;
-        ticket.prioritas = result.prioritas;
-        ticket.logs.insert(
-          0,
-          AdminLogEntry(
-            status: result.status,
-            teknisi: result.teknisi ?? 'Belum Ditugaskan',
-            catatan: result.catatan.isEmpty
-                ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
-                : result.catatan,
-            waktu: _formatNowTime(),
-          ),
+    if (result == null || !mounted) return;
+
+    if (_syncedFromApi) {
+      try {
+        await ApiService.instance.submitAdminTindakLanjut(
+          ticketNo: ticket.ticketNo,
+          statusId: _resolveStatusId(result.status),
+          teknisiIds: _resolveTeknisiIds(result.teknisi),
+          catatan: result.catatan.isEmpty
+              ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
+              : result.catatan,
         );
-      });
-      showGlassSnackBar(
-        context,
-        message: 'Tindak lanjut tiket #${ticket.ticketNo} berhasil disimpan.',
-        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
-        icon: Icons.check_circle_rounded,
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        showGlassSnackBar(
+          context,
+          message: 'Gagal menyimpan ke server: ${e.message}',
+          backgroundColor: LiquidGlassTokens.accentRed,
+          icon: Icons.error_outline_rounded,
+        );
+        return;
+      } catch (_) {
+        if (!mounted) return;
+        showGlassSnackBar(
+          context,
+          message: 'Gagal menyimpan tindak lanjut ke server. Periksa koneksi.',
+          backgroundColor: LiquidGlassTokens.accentRed,
+          icon: Icons.cloud_off_rounded,
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    LiquidHaptics.confirm();
+    setState(() {
+      ticket.status = result.status;
+      ticket.teknisi = result.teknisi;
+      ticket.prioritas = result.prioritas;
+      ticket.logs.insert(
+        0,
+        AdminLogEntry(
+          status: result.status,
+          teknisi: result.teknisi ?? 'Belum Ditugaskan',
+          catatan: result.catatan.isEmpty
+              ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
+              : result.catatan,
+          waktu: _formatNowTime(),
+        ),
       );
+    });
+    showGlassSnackBar(
+      context,
+      message: 'Tindak lanjut tiket #${ticket.ticketNo} berhasil disimpan.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+    );
+
+    if (_syncedFromApi) {
+      _loadAdminData(showFeedback: false);
     }
   }
 
@@ -1087,7 +1163,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Future<void> _loadSectionData(AdminSection section) async {
-    if (section == AdminSection.monitoringSmart) {
+    if (section == AdminSection.dashboardKomplain ||
+        section == AdminSection.listPermintaan) {
+      await _loadAdminData(showFeedback: false);
+    } else if (section == AdminSection.monitoringSmart) {
       if (mounted) setState(() => _isLoadingSectionData = true);
       try {
         final data = await ApiService.instance.getAdminMonitoringSmart();

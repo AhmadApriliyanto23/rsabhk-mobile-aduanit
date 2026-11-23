@@ -621,6 +621,58 @@ class ApiService {
       raw: Map<String, dynamic>.from(res['data'] as Map? ?? {}),
     );
   }
+
+  Future<Map<String, dynamic>> getAdminMonitoringSmart() async {
+    final res = await _api.get('admin/monitoring-smart');
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> cancelAdminMonitoringSmartQuery({
+    required String mode,
+  }) async {
+    final res = await _api.postJson('admin/monitoring-smart/cancel', {
+      'mode': mode,
+    });
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminSerenicUnsentEncounters({
+    String? startDate,
+    String? endDate,
+  }) async {
+    final query = <String, String>{};
+    if (startDate != null) query['start_date'] = startDate;
+    if (endDate != null) query['end_date'] = endDate;
+    final res = await _api.get(
+      'admin/serenic/unsent-encounters',
+      query: query.isEmpty ? null : query,
+    );
+    return (res['data'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> sendAdminSerenicAction(String action) async {
+    final res = await _api.postJson(
+      'admin/serenic/send/${Uri.encodeComponent(action)}',
+      const {},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminUsers() async {
+    final res = await _api.get('admin/users');
+    return (res['data'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminAplikasi() async {
+    final res = await _api.get('admin/aplikasi');
+    return (res['data'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
 }
 
 class LoginUserResult {

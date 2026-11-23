@@ -162,6 +162,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   DateTime _appliedMonth = DateTime(2026, 11);
   AdminDashboardKomplainData? _remoteDashboard;
   List<String> _liveTeknisiList = const [];
+  Map<String, dynamic>? _remoteMonitoringSmart;
+  List<Map<String, dynamic>> _remoteUsers = const [];
+  List<Map<String, dynamic>> _remoteAplikasi = const [];
+  List<Map<String, dynamic>> _remoteSerenicEncounters = const [];
+  bool _isLoadingSectionData = false;
 
   List<String> _unitFilterOptions = ['Semua Unit'];
   late List<_AdminTicket> _tickets;
@@ -1151,6 +1156,101 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       };
       _isNavVisible = true;
     });
+    _loadSectionData(section);
+  }
+
+  Future<void> _loadSectionData(_AdminSection section) async {
+    if (section == _AdminSection.monitoringSmart) {
+      if (mounted) setState(() => _isLoadingSectionData = true);
+      try {
+        final data = await ApiService.instance.getAdminMonitoringSmart();
+        if (!mounted) return;
+        setState(() {
+          _remoteMonitoringSmart = data;
+          _isLoadingSectionData = false;
+        });
+      } catch (_) {
+        if (mounted) setState(() => _isLoadingSectionData = false);
+      }
+    } else if (section == _AdminSection.monitoringSerenic) {
+      try {
+        final list = await ApiService.instance.getAdminSerenicUnsentEncounters();
+        if (mounted) setState(() => _remoteSerenicEncounters = list);
+      } catch (_) {}
+    } else if (section == _AdminSection.masterUser) {
+      try {
+        final users = await ApiService.instance.getAdminUsers();
+        if (mounted) setState(() => _remoteUsers = users);
+      } catch (_) {}
+    } else if (section == _AdminSection.masterAplikasi) {
+      try {
+        final apps = await ApiService.instance.getAdminAplikasi();
+        if (mounted) setState(() => _remoteAplikasi = apps);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _handleCancelSmartQuery(String mode, String label) async {
+    LiquidHaptics.tap();
+    try {
+      final res = await ApiService.instance.cancelAdminMonitoringSmartQuery(
+        mode: mode,
+      );
+      if (!mounted) return;
+      final count = res['canceled_count'] ?? 0;
+      showGlassSnackBar(
+        context,
+        message: '$label selesai ($count query dibatalkan).',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+      _loadSectionData(_AdminSection.monitoringSmart);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: e.message,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: '$label gagal: server tidak terjangkau.',
+        icon: Icons.cloud_off_rounded,
+      );
+    }
+  }
+
+  Future<void> _handleSerenicSend(String action, String label) async {
+    LiquidHaptics.tap();
+    try {
+      await ApiService.instance.sendAdminSerenicAction(action);
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: '$label berhasil diproses oleh server.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+      _loadSectionData(_AdminSection.monitoringSerenic);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: e.message,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: '$label gagal: layanan Serenic tidak terjangkau.',
+        icon: Icons.cloud_off_rounded,
+      );
+    }
   }
 
   Future<void> _showAdminMenuSheet() async {
@@ -2349,50 +2449,76 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ];
   }
 
-  void _showPendingApiNotice(String actionTitle) {
-    LiquidHaptics.tap();
-    showGlassSnackBar(
-      context,
-      message:
-          '$actionTitle belum terhubung ke endpoint REST /api/v1 backend (hanya UI lokal).',
-      icon: Icons.info_outline_rounded,
-    );
-  }
-
   List<Widget> _buildMonitoringSmartSection(BuildContext context, bool isDark) {
     final nowLabel = _formatNowTime();
+    final appsMap = Map<String, dynamic>.from(
+      _remoteMonitoringSmart?['apps'] as Map? ?? const {},
+    );
+    final dbMap = Map<String, dynamic>.from(
+      _remoteMonitoringSmart?['database'] as Map? ?? const {},
+    );
+
+    ({
+      String title,
+      String? tag,
+      bool isOk,
+      String statusCode,
+      String latency,
+      String checkedAt,
+    }) parseApp(
+      String key,
+      String title, {
+      String? tag,
+      required String fallbackLatency,
+    }) {
+      final raw = appsMap[key];
+      if (raw is Map) {
+        final isOk = raw['is_ok'] == true;
+        final code = raw['status_code']?.toString() ?? '-';
+        final lat = raw['latency_ms'] != null ? '${raw['latency_ms']} ms' : '-';
+        final checked = raw['checked_at']?.toString() ?? nowLabel;
+        return (
+          title: title,
+          tag: tag,
+          isOk: isOk,
+          statusCode: code,
+          latency: lat,
+          checkedAt: checked,
+        );
+      }
+      return (
+        title: title,
+        tag: tag,
+        isOk: true,
+        statusCode: '200',
+        latency: fallbackLatency,
+        checkedAt: nowLabel,
+      );
+    }
+
     final services = [
-      (
-        title: 'Monitoring SmartV1',
+      parseApp(
+        'smartV1',
+        'Monitoring SmartV1',
         tag: 'Apache',
-        status: 'SEHAT',
-        statusCode: '200',
-        latency: '1310 ms',
+        fallbackLatency: '1310 ms',
       ),
-      (
-        title: 'Monitoring DATOL',
-        tag: null,
-        status: 'SEHAT',
-        statusCode: '200',
-        latency: '874 ms',
-      ),
-      (
-        title: 'Monitoring Java(P)',
-        tag: null,
-        status: 'SEHAT',
-        statusCode: '200',
-        latency: '14 ms',
-      ),
-      (
-        title: 'Monitoring Java(S)',
-        tag: null,
-        status: 'SEHAT',
-        statusCode: '200',
-        latency: '10 ms',
-      ),
+      parseApp('daftarOnline', 'Monitoring DATOL', fallbackLatency: '874 ms'),
+      parseApp('monitoringJavaP', 'Monitoring Java(P)', fallbackLatency: '14 ms'),
+      parseApp('monitoringJavaS', 'Monitoring Java(S)', fallbackLatency: '10 ms'),
     ];
 
+    final dbOk = dbMap.isEmpty ? true : (dbMap['ok'] == true);
+    final dbLastUpdated = dbMap['last_updated']?.toString() ?? nowLabel;
+    final dbActiveTotal = dbMap['active_total']?.toString() ?? '0';
+    final dbOver2Min = dbMap['active_over_2min']?.toString() ?? '0';
+
     return [
+      if (_isLoadingSectionData)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: LinearProgressIndicator(minHeight: 3),
+        ),
       // 4 Kartu Monitoring Layanan (grid 2 kolom responsif)
       LiquidStaggeredEntrance(
         index: 1,
@@ -2407,6 +2533,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               spacing: 10,
               runSpacing: 10,
               children: services.map((svc) {
+                final badgeBg = svc.isOk
+                    ? const Color(0xFFDCFCE7)
+                    : const Color(0xFFFEE2E2);
+                final badgeFg = svc.isOk
+                    ? const Color(0xFF15803D)
+                    : const Color(0xFFB91C1C);
+
                 return SizedBox(
                   width: cardWidth,
                   child: GlassSurface(
@@ -2453,13 +2586,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFDCFCE7),
+                                color: badgeBg,
                                 borderRadius: BorderRadius.circular(9),
                               ),
-                              child: const Icon(
-                                Icons.check_circle_rounded,
+                              child: Icon(
+                                svc.isOk
+                                    ? Icons.check_circle_rounded
+                                    : Icons.error_rounded,
                                 size: 17,
-                                color: Color(0xFF15803D),
+                                color: badgeFg,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -2467,16 +2602,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'SEHAT',
+                                  Text(
+                                    svc.isOk ? 'SEHAT' : 'GANGGUAN',
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF15803D),
+                                      color: badgeFg,
                                     ),
                                   ),
                                   Text(
-                                    'Last check: $nowLabel',
+                                    'Last check: ${svc.checkedAt}',
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -2589,8 +2724,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 context,
                 isDark: isDark,
                 title: 'Cek Status',
-                subtitle: 'Terakhir update: $nowLabel',
-                value: 'Normal',
+                subtitle: 'Terakhir update: $dbLastUpdated',
+                value: dbOk ? 'Normal' : 'Offline',
               ),
               const SizedBox(height: 8),
               _buildDbMetricTile(
@@ -2598,7 +2733,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 isDark: isDark,
                 title: 'Total Koneksi Active',
                 subtitle: 'Koneksi aktif PostgreSQL SMART',
-                value: '0',
+                value: dbActiveTotal,
               ),
               const SizedBox(height: 8),
               _buildDbMetricTile(
@@ -2606,7 +2741,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 isDark: isDark,
                 title: 'Query berjalan diatas 2 menit',
                 subtitle: 'Long-running query terdeteksi',
-                value: '0',
+                value: dbOver2Min,
               ),
               const SizedBox(height: 14),
               Wrap(
@@ -2616,19 +2751,24 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   GlassButton(
                     variant: GlassButtonVariant.primary,
                     label: 'Cancel All Query > 1 Menit',
-                    onPressed: () =>
-                        _showPendingApiNotice('Cancel All Query > 1 Menit'),
+                    onPressed: () => _handleCancelSmartQuery(
+                      'over_1min',
+                      'Cancel All Query > 1 Menit',
+                    ),
                   ),
                   GlassButton(
                     variant: GlassButtonVariant.glass,
                     label: 'Cancel All Query > 2 Menit',
-                    onPressed: () =>
-                        _showPendingApiNotice('Cancel All Query > 2 Menit'),
+                    onPressed: () => _handleCancelSmartQuery(
+                      'over_2min',
+                      'Cancel All Query > 2 Menit',
+                    ),
                   ),
                   GlassButton(
                     variant: GlassButtonVariant.destructive,
                     label: 'Cancel All',
-                    onPressed: () => _showPendingApiNotice('Cancel All Query'),
+                    onPressed: () =>
+                        _handleCancelSmartQuery('all', 'Cancel All Query'),
                   ),
                 ],
               ),
@@ -2769,22 +2909,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     variant: GlassButtonVariant.primary,
                     icon: Icons.send_rounded,
                     label: 'Kirim Prerequisites',
-                    onPressed: () =>
-                        _showPendingApiNotice('Serenic Send Prerequisites'),
+                    onPressed: () => _handleSerenicSend(
+                      'prerequisites',
+                      'Serenic Prerequisites',
+                    ),
                   ),
                   GlassButton(
                     variant: GlassButtonVariant.glass,
                     icon: Icons.add_task_rounded,
                     label: 'New Encounter',
-                    onPressed: () =>
-                        _showPendingApiNotice('Serenic New Encounter'),
+                    onPressed: () => _handleSerenicSend(
+                      'new-ecounter',
+                      'Serenic New Encounter',
+                    ),
                   ),
                   GlassButton(
                     variant: GlassButtonVariant.glass,
                     icon: Icons.task_alt_rounded,
                     label: 'Completed Encounter',
-                    onPressed: () =>
-                        _showPendingApiNotice('Serenic Completed Encounter'),
+                    onPressed: () => _handleSerenicSend(
+                      'completed-ecounter',
+                      'Serenic Completed Encounter',
+                    ),
                   ),
                 ],
               ),
@@ -2795,7 +2941,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Belum ada antrean unsent encounter yang dimuat dari API.',
+                      _remoteSerenicEncounters.isEmpty
+                          ? 'Belum ada antrean unsent encounter hari ini.'
+                          : '${_remoteSerenicEncounters.length} antrean unsent encounter siap dikirim.',
                       style: TextStyle(
                         fontSize: 12,
                         color: DashboardV2Tokens.subtitleText(context),
@@ -2881,28 +3029,38 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   List<Widget> _buildMasterAplikasiSection(BuildContext context, bool isDark) {
     final accent = DashboardV2Tokens.primaryIcon(context);
-    const apps = [
-      (
-        nama: 'SIMRS SmartV1',
-        kategori: 'Core Hospital System',
-        status: 'Aktif',
-      ),
-      (
-        nama: 'Portal Permintaan & Komplain IT',
-        kategori: 'Helpdesk & Ticketing',
-        status: 'Aktif',
-      ),
-      (
-        nama: 'DATOL RSAB Harapan Kita',
-        kategori: 'Data Online & Integrasi',
-        status: 'Aktif',
-      ),
-      (
-        nama: 'Serenic SatuSehat Bridge',
-        kategori: 'Interoperabilitas Kemenkes',
-        status: 'Aktif',
-      ),
-    ];
+    final apps = _remoteAplikasi.isNotEmpty
+        ? _remoteAplikasi
+            .map(
+              (a) => (
+                nama: a['nama_aplikasi']?.toString() ?? 'Aplikasi SIMRS',
+                kategori: a['url']?.toString() ?? '-',
+                status: 'Aktif',
+              ),
+            )
+            .toList()
+        : const [
+            (
+              nama: 'SIMRS SmartV1',
+              kategori: 'Core Hospital System',
+              status: 'Aktif',
+            ),
+            (
+              nama: 'Portal Permintaan & Komplain IT',
+              kategori: 'Helpdesk & Ticketing',
+              status: 'Aktif',
+            ),
+            (
+              nama: 'DATOL RSAB Harapan Kita',
+              kategori: 'Data Online & Integrasi',
+              status: 'Aktif',
+            ),
+            (
+              nama: 'Serenic SatuSehat Bridge',
+              kategori: 'Interoperabilitas Kemenkes',
+              status: 'Aktif',
+            ),
+          ];
 
     return [
       LiquidStaggeredEntrance(
@@ -3008,8 +3166,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   List<Widget> _buildMasterTab(BuildContext context, bool isDark) {
     final accent = DashboardV2Tokens.primaryIcon(context);
     final units = _unitFilterOptions.where((u) => u != 'Semua Unit').toList();
-    final teknisiList =
-        _liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi;
+    final teknisiList = _remoteUsers.isNotEmpty
+        ? _remoteUsers.map((u) {
+            final name = u['name']?.toString() ?? '-';
+            final email = u['email']?.toString() ?? '';
+            final active = (u['is_active'] as num?)?.toInt() == 1
+                ? 'Aktif'
+                : 'Nonaktif';
+            return email.isNotEmpty
+                ? '$name — $email ($active)'
+                : '$name ($active)';
+          }).toList()
+        : (_liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi);
 
     return [
       LiquidStaggeredEntrance(

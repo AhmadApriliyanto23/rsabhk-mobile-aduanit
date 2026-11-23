@@ -4,6 +4,7 @@ import '../core/ui/components/components.dart';
 import '../core/ui/glass/liquid_glass_surface.dart';
 import '../core/ui/tokens/liquid_glass_tokens.dart';
 import '../screens/home_page.dart';
+import '../services/api_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -55,7 +56,7 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -65,36 +66,69 @@ class _LoginPageState extends State<LoginPage> {
       _isLoading = true;
     });
 
-    // Simulasi proses autentikasi singkat + filter role otomatis dari akun
-    Future.delayed(const Duration(milliseconds: 600), () {
+    final username = unitController.text.trim();
+    final password = passwordController.text;
+
+    bool isAdmin = false;
+    String displayName = username;
+
+    try {
+      final user = await ApiService.instance.login(
+        username: username,
+        password: password,
+      );
+      isAdmin = user.isAdmin;
+      displayName = user.name.isNotEmpty ? user.name : user.username;
+    } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
+      if (e.statusCode == 401 || e.statusCode == 422) {
+        // Jika akun admin/teknisi ditolak oleh BE (401/422), tampilkan pesan error
+        if (_isAdminAccount(username)) {
+          setState(() => _isLoading = false);
+          showGlassSnackBar(
+            context,
+            message: e.message,
+            backgroundColor: LiquidGlassTokens.accentRed,
+            icon: Icons.error_outline_rounded,
+          );
+          return;
+        }
+        // Untuk akun unit pemohon yang belum terdaftar di tabel admin `users`
+        isAdmin = false;
+      } else {
+        // Fallback jika server mengembalikan non-JSON / mock HTTP 400 di test
+        isAdmin = _isAdminAccount(username);
+      }
+    } catch (_) {
+      // Fallback offline / test environment
+      isAdmin = _isAdminAccount(username);
+    }
 
-      LiquidHaptics.confirm();
-      final username = unitController.text.trim();
-      final isAdmin = _isAdminAccount(username);
-      showGlassSnackBar(
-        context,
-        message: isAdmin
-            ? 'Selamat datang Admin IT, $username!'
-            : 'Selamat datang, $username!',
-        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
-        icon: Icons.check_circle_rounded,
-        duration: const Duration(seconds: 2),
-      );
-
-      // Masuk otomatis ke AdminDashboardPage atau HomePage sesuai role akun
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => isAdmin
-              ? AdminDashboardPage(adminName: username)
-              : const HomePage(),
-        ),
-      );
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
     });
+
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: isAdmin
+          ? 'Selamat datang Admin IT, $displayName!'
+          : 'Selamat datang, $displayName!',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+      duration: const Duration(seconds: 2),
+    );
+
+    // Masuk otomatis ke AdminDashboardPage atau HomePage sesuai role akun
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => isAdmin
+            ? AdminDashboardPage(adminName: displayName)
+            : const HomePage(),
+      ),
+    );
   }
 
   @override

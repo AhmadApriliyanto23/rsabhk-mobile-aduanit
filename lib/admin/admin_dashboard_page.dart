@@ -149,6 +149,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   String _selectedUnitFilter = 'Semua Unit';
   DateTime _draftMonth = DateTime(2026, 11);
   DateTime _appliedMonth = DateTime(2026, 11);
+  AdminDashboardKomplainData? _remoteDashboard;
+  List<String> _liveTeknisiList = const [];
 
   List<String> _unitFilterOptions = ['Semua Unit'];
   late List<_AdminTicket> _tickets;
@@ -308,10 +310,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       final results = await Future.wait([
         ApiService.instance.getKomplainList(page: 1, perPage: 30),
         ApiService.instance.getOptions(),
+        ApiService.instance.getAdminDashboardKomplain(
+          bulan: _formatApiMonth(_appliedMonth),
+        ),
       ]);
 
       final listResult = results[0] as KomplainListResult;
       final options = results[1] as FormOptions;
+      final remoteDash = results[2] as AdminDashboardKomplainData;
 
       if (!mounted) return;
 
@@ -421,6 +427,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         }..removeWhere((u) => u.trim().isEmpty || u == 'Semua Ruangan');
         final sortedUnits = combinedUnits.toList()..sort();
         _unitFilterOptions = ['Semua Unit', ...sortedUnits];
+        _remoteDashboard = remoteDash;
+        _liveTeknisiList = remoteDash.teknisiList
+            .map((t) {
+              final name = t['name']?.toString().trim() ?? '';
+              final email = t['email']?.toString().trim() ?? '';
+              return email.isNotEmpty ? '$name — $email' : name;
+            })
+            .where((e) => e.isNotEmpty)
+            .toList();
         _syncedFromApi = true;
         _isRefreshing = false;
       });
@@ -477,6 +492,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   String _formatMonthYear(DateTime dt) =>
       '${_monthNames[dt.month - 1]} ${dt.year}';
 
+  String _formatApiMonth(DateTime dt) =>
+      '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+
   List<_AdminTicket> get _komplainInAppliedMonth => _tickets.where((t) {
         return t.jenis == 'Komplain' &&
             t.periodMonth.year == _appliedMonth.year &&
@@ -490,24 +508,65 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   int get _komplainDibuatCount =>
-      _countKomplainStatus((s) => s == 'dibuat' || s == 'baru');
+      (_syncedFromApi && _remoteDashboard != null)
+          ? _remoteDashboard!.dibuat
+          : _countKomplainStatus((s) => s == 'dibuat' || s == 'baru');
 
   int get _komplainProsesCount =>
-      _countKomplainStatus((s) => s == 'proses' || s == 'diproses');
+      (_syncedFromApi && _remoteDashboard != null)
+          ? _remoteDashboard!.proses
+          : _countKomplainStatus((s) => s == 'proses' || s == 'diproses');
 
   int get _komplainPendingCount =>
-      _countKomplainStatus((s) => s == 'pending' || s == 'menunggu');
+      (_syncedFromApi && _remoteDashboard != null)
+          ? _remoteDashboard!.pending
+          : _countKomplainStatus((s) => s == 'pending' || s == 'menunggu');
 
-  int get _komplainMenungguUlasanCount => _countKomplainStatus(
-        (s) => s == 'selesai tl' || s == 'menunggu ulasan',
-      );
+  int get _komplainMenungguUlasanCount =>
+      (_syncedFromApi && _remoteDashboard != null)
+          ? _remoteDashboard!.menungguUlasan
+          : _countKomplainStatus(
+              (s) => s == 'selesai tl' || s == 'menunggu ulasan',
+            );
 
   int get _komplainSelesaiCount =>
-      _countKomplainStatus((s) => s == 'selesai');
+      (_syncedFromApi && _remoteDashboard != null)
+          ? _remoteDashboard!.selesai
+          : _countKomplainStatus((s) => s == 'selesai');
 
-  int get _komplainTotalPeriodeCount => _komplainInAppliedMonth.length;
+  int get _komplainTotalPeriodeCount =>
+      (_syncedFromApi && _remoteDashboard != null)
+          ? _remoteDashboard!.total
+          : _komplainInAppliedMonth.length;
 
   List<_TechnicianPerfRow> get _technicianPerformanceRows {
+    if (_syncedFromApi && _remoteDashboard != null) {
+      return _remoteDashboard!.teknisiPerforma.map((row) {
+        final ratingRaw = row['rating_rata_rata'];
+        final rating = ratingRaw == null
+            ? null
+            : double.tryParse(ratingRaw.toString());
+        return _TechnicianPerfRow(
+          namaTeknisi: row['name']?.toString() ?? 'Teknisi IT',
+          totalSelesai:
+              int.tryParse(row['total_komplain']?.toString() ?? '0') ?? 0,
+          ratingRataRata: rating,
+          jumlahUlasan:
+              int.tryParse(row['jumlah_ulasan']?.toString() ?? '0') ?? 0,
+          prosesUnder15:
+              int.tryParse(row['kurang_15_menit']?.toString() ?? '0') ?? 0,
+          prosesOverEq15:
+              int.tryParse(row['lebih_15_menit']?.toString() ?? '0') ?? 0,
+          selesaiUnder30:
+              int.tryParse(row['proses_kurang_30_menit']?.toString() ?? '0') ??
+                  0,
+          selesaiOverEq30:
+              int.tryParse(row['proses_lebih_30_menit']?.toString() ?? '0') ??
+                  0,
+        );
+      }).toList();
+    }
+
     final completed = _komplainInAppliedMonth
         .where((t) => t.status.toLowerCase() == 'selesai')
         .toList();
@@ -1594,6 +1653,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 onPressed: () {
                   LiquidHaptics.selection();
                   setState(() => _appliedMonth = _draftMonth);
+                  _loadAdminData(showFeedback: false);
                 },
               );
 
@@ -2030,6 +2090,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   List<Widget> _buildMasterTab(BuildContext context, bool isDark) {
     final accent = DashboardV2Tokens.primaryIcon(context);
     final units = _unitFilterOptions.where((u) => u != 'Semua Unit').toList();
+    final teknisiList =
+        _liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi;
 
     return [
       LiquidStaggeredEntrance(
@@ -2047,7 +2109,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   Icon(Icons.engineering_outlined, color: accent, size: 20),
                   const SizedBox(width: 8),
                   Text(
-                    'Master Teknisi IT (${_daftarTeknisi.length})',
+                    'Master Teknisi IT (${teknisiList.length})',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -2057,7 +2119,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 ],
               ),
               const SizedBox(height: 10),
-              ..._daftarTeknisi.map(
+              ...teknisiList.map(
                 (tech) => Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(

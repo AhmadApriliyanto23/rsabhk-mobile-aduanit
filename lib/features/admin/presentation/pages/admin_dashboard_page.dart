@@ -1921,49 +1921,164 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       : null,
                 ),
               ),
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isDark =
+                      Theme.of(context).brightness == Brightness.dark;
+                  final accent = DashboardV2Tokens.primaryIcon(context);
+                  final chevronColor = DashboardV2Tokens.chevronColor(context);
+                  final statusItems = <String>{
                     'Semua Status',
                     ..._statusOptions,
-                  ].map((st) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: GlassChip(
-                        label: st,
-                        selected: _selectedStatusFilter == st,
-                        onSelected: (_) {
-                          setState(() => _selectedStatusFilter = st);
-                        },
+                  }.toList();
+                  final safeStatus = statusItems.contains(_selectedStatusFilter)
+                      ? _selectedStatusFilter
+                      : 'Semua Status';
+
+                  final statusDropdown = LiquidFocusGlow(
+                    child: DropdownButtonFormField<String>(
+                      key: const ValueKey('admin-filter-status-dropdown'),
+                      initialValue: safeStatus,
+                      isExpanded: true,
+                      dropdownColor: isDark
+                          ? LiquidGlassTokens.surfaceSolidDark
+                          : LiquidGlassTokens.surfaceSolidLight,
+                      borderRadius: BorderRadius.circular(14),
+                      icon: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: chevronColor,
                       ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  GlassChip(
-                    label: _selectedUnitFilter,
-                    icon: Icons.apartment_rounded,
-                    selected: _selectedUnitFilter != 'Semua Unit',
-                    onSelected: (_) => _showUnitFilterSheet(),
-                  ),
-                  if (_selectedStatusFilter != 'Semua Status' ||
-                      _selectedUnitFilter != 'Semua Unit' ||
-                      _searchController.text.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: _resetFilters,
-                      icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                      label: const Text('Reset Filter'),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.flag_outlined,
+                          size: 18,
+                          color: accent,
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 38,
+                          minHeight: 38,
+                        ),
+                      ),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
+                      items: statusItems
+                          .map(
+                            (st) => DropdownMenuItem<String>(
+                              value: st,
+                              child: Text(
+                                st,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val == null) return;
+                        LiquidHaptics.selection();
+                        setState(() => _selectedStatusFilter = val);
+                      },
                     ),
-                ],
+                  );
+
+                  final unitDropdown = LiquidTapScale(
+                    child: InkWell(
+                      key: const ValueKey('admin-filter-unit-dropdown'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        LiquidHaptics.selection();
+                        _showUnitFilterSheet();
+                      },
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 11,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.apartment_rounded,
+                            size: 18,
+                            color: accent,
+                          ),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 38,
+                            minHeight: 38,
+                          ),
+                          suffixIcon: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 20,
+                            color: chevronColor,
+                          ),
+                          suffixIconConstraints: const BoxConstraints(
+                            minWidth: 34,
+                            minHeight: 34,
+                          ),
+                        ),
+                        child: Text(
+                          _selectedUnitFilter,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+
+                  if (constraints.maxWidth < 280) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        statusDropdown,
+                        const SizedBox(height: 10),
+                        unitDropdown,
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      Expanded(child: statusDropdown),
+                      const SizedBox(width: 10),
+                      Expanded(child: unitDropdown),
+                    ],
+                  );
+                },
               ),
+              if (_selectedStatusFilter != 'Semua Status' ||
+                  _selectedUnitFilter != 'Semua Unit' ||
+                  _searchController.text.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _resetFilters,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                    ),
+                    icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                    label: const Text('Reset Filter'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

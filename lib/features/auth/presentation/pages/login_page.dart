@@ -246,7 +246,7 @@ class _LoginPageState extends State<LoginPage> {
                               Semantics(
                                 header: true,
                                 child: Text(
-                                  'Login Admin Permintaan IT',
+                                  'Portal Layanan IT RSAB',
                                   style: TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
@@ -275,7 +275,7 @@ class _LoginPageState extends State<LoginPage> {
                                 controller: unitController,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  hintText: 'Masukkan Nama Unit',
+                                  hintText: 'Masukkan Username / Nama Unit',
                                   prefixIcon: Icon(
                                     Icons.person_outline_rounded,
                                     size: 20,

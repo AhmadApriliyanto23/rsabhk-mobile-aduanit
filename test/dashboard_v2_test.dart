@@ -365,19 +365,22 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Buka Menu Admin dropdown (accordion Dashboard & Master)
-      await tester.tap(find.byTooltip('Menu Admin'));
-      await tester.pumpAndSettle();
-      expect(find.text('Menu Admin'), findsOneWidget);
-      expect(find.text('Monitoring Smart'), findsWidgets);
-      expect(find.text('Monitoring Serenic'), findsWidgets);
-      expect(find.text('Laporan Komplain'), findsWidgets);
-
-      // Pilih Monitoring Smart dari dropdown
-      await tester.tap(find.text('Monitoring Smart').last);
+      // Navigasi langsung lewat Bottom Bar ke Monitoring (Smart & Serenic)
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GlassFloatingNavBar),
+          matching: find.text('Monitoring'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Monitoring SmartV1'), findsOneWidget);
       expect(find.text('Monitoring Database SMART'), findsOneWidget);
+      expect(find.text('Smart'), findsOneWidget);
+      expect(find.text('Serenic'), findsOneWidget);
+
+      await tester.tap(find.text('Serenic'));
+      await tester.pumpAndSettle();
+      expect(find.text('Monitoring Integrasi Serenic'), findsOneWidget);
 
       // Pindah ke tab Master (User & Aplikasi SIMRS)
       await tester.tap(

@@ -13,7 +13,6 @@ import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_master_sections.dart';
-import 'package:req_rsab/features/admin/presentation/widgets/admin_menu_sheet.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_serenic_section.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_smart_section.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_performance_card.dart';
@@ -1181,17 +1180,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
-  Future<void> _showAdminMenuSheet() async {
-    final picked = await showAdminMenuSheet(
-      context: context,
-      adminName: widget.adminName,
-      activeSection: _activeSection,
-    );
-    if (picked != null && mounted) {
-      _selectSection(picked);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1223,30 +1211,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ];
 
     final pageTitle = switch (_activeSection) {
-      AdminSection.dashboardKomplain => 'Dashboard Komplain',
+      AdminSection.dashboardKomplain || AdminSection.laporanKomplain =>
+        'Dashboard Komplain',
       AdminSection.listPermintaan => 'List Permintaan',
       AdminSection.monitoringSmart => 'Monitoring Smart',
       AdminSection.monitoringSerenic => 'Monitoring Serenic',
-      AdminSection.laporanKomplain => 'Laporan Komplain',
       AdminSection.masterUser => 'Master User',
       AdminSection.masterAplikasi => 'Aplikasi SIMRS',
     };
 
-    final isMasterGroup = _activeSection == AdminSection.masterUser ||
-        _activeSection == AdminSection.masterAplikasi;
-
-    final quickSubmenus = isMasterGroup
-        ? const [
-            ('User', AdminSection.masterUser),
-            ('Aplikasi SIMRS', AdminSection.masterAplikasi),
-          ]
-        : const [
-            ('Dashboard Komplain', AdminSection.dashboardKomplain),
-            ('List Permintaan', AdminSection.listPermintaan),
-            ('Monitoring Smart', AdminSection.monitoringSmart),
-            ('Monitoring Serenic', AdminSection.monitoringSerenic),
-            ('Laporan Komplain', AdminSection.laporanKomplain),
-          ];
+    // Sub-tab 2 pilihan HANYA untuk tab yang memang memiliki sub-halaman
+    final List<(String, AdminSection)>? activeSubTabs = switch (_currentTabIndex) {
+      2 => const [
+          ('Smart', AdminSection.monitoringSmart),
+          ('Serenic', AdminSection.monitoringSerenic),
+        ],
+      3 => const [
+          ('User', AdminSection.masterUser),
+          ('Aplikasi SIMRS', AdminSection.masterAplikasi),
+        ],
+      _ => null,
+    };
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1341,26 +1326,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          GlassSurface(
-                            variant: GlassSurfaceVariant.frosted,
-                            tier: GlassSurfaceTier.simulated,
-                            width: 48,
-                            height: 48,
-                            borderRadius: BorderRadius.circular(24),
-                            tooltip: 'Menu Admin',
-                            semanticLabel: 'Menu Admin',
-                            onTap: _showAdminMenuSheet,
-                            child: Center(
-                              child: Icon(
-                                Icons.menu_rounded,
-                                size: 22,
-                                color: isDark
-                                    ? Colors.white
-                                    : DashboardV2Tokens.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -1517,24 +1482,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     ),
                   ),
 
-                  const SizedBox(height: 12),
-
-                  // Strip Submenu Cepat (selaras dengan dropdown Dashboard & Master di web)
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: quickSubmenus.map((entry) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: GlassChip(
-                            label: entry.$1,
-                            selected: _activeSection == entry.$2,
-                            onSelected: (_) => _selectSection(entry.$2),
-                          ),
+                  if (activeSubTabs != null) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: activeSubTabs.map((entry) {
+                        return GlassChip(
+                          label: entry.$1,
+                          selected: _activeSection == entry.$2,
+                          onSelected: (_) => _selectSection(entry.$2),
                         );
                       }).toList(),
                     ),
-                  ),
+                  ],
 
                   const SizedBox(height: 16),
 
@@ -1543,7 +1504,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (_activeSection == AdminSection.dashboardKomplain)
+                        if (_activeSection == AdminSection.dashboardKomplain ||
+                            _activeSection == AdminSection.laporanKomplain)
                           ..._buildDashboardKomplainTab(context, isDark)
                         else if (_activeSection == AdminSection.listPermintaan)
                           ..._buildTicketsTab(context, isDark, filtered)
@@ -1561,8 +1523,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             unsentEncounters: _remoteSerenicEncounters,
                             onSendAction: _handleSerenicSend,
                           )
-                        else if (_activeSection == AdminSection.laporanKomplain)
-                          ..._buildLaporanKomplainSection(context, isDark)
                         else if (_activeSection == AdminSection.masterUser)
                           AdminMasterUserSection(
                             teknisiList: _resolvedMasterUsers,
@@ -2117,74 +2077,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           return email.isNotEmpty ? '$name — $email ($active)' : '$name ($active)';
         }).toList()
       : (_liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi);
-
-  List<Widget> _buildLaporanKomplainSection(BuildContext context, bool isDark) {
-    final bulanLabel = _formatMonthYear(_appliedMonth);
-    final perfRows = _technicianPerformanceRows;
-
-    return [
-      LiquidStaggeredEntrance(
-        index: 1,
-        child: _buildPeriodFilterCard(context, isDark),
-      ),
-      const SizedBox(height: 14),
-      LiquidStaggeredEntrance(
-        index: 2,
-        child: GlassSurface(
-          variant: GlassSurfaceVariant.frosted,
-          tier: GlassSurfaceTier.simulated,
-          borderRadius: BorderRadius.circular(24),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Rekap Laporan Komplain — $bulanLabel',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: DashboardV2Tokens.primaryText(context),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  GlassChip(
-                    label: 'Total: $_komplainTotalPeriodeCount',
-                    selected: true,
-                  ),
-                  GlassChip(
-                    label: 'Selesai: $_komplainSelesaiCount',
-                    selected: false,
-                  ),
-                  GlassChip(
-                    label: 'Proses: $_komplainProsesCount',
-                    selected: false,
-                  ),
-                  GlassChip(
-                    label: 'Pending: $_komplainPendingCount',
-                    selected: false,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 14),
-      LiquidStaggeredEntrance(
-        index: 3,
-        child: _buildTechnicianPerformanceCard(
-          context,
-          isDark: isDark,
-          bulanLabel: bulanLabel,
-          rows: perfRows,
-        ),
-      ),
-    ];
-  }
 
   Widget _buildTicketCard(AdminTicket ticket) {
     return AdminTicketCard(

@@ -54,6 +54,79 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  void _showNotificationSheet() {
+    LiquidHaptics.tap();
+    showGlassBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final accent = DashboardV2Tokens.primaryIcon(ctx);
+        final primaryText = DashboardV2Tokens.primaryText(ctx);
+        final subtitleText = DashboardV2Tokens.subtitleText(ctx);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Notifikasi Layanan IT',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: primaryText,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    icon: Icon(Icons.close_rounded, color: primaryText),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                leading: Icon(Icons.support_agent_rounded, color: accent),
+                title: Text(
+                  'Layanan Helpdesk IT Aktif',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: primaryText,
+                  ),
+                ),
+                subtitle: Text(
+                  'Pantau progres tiket permintaan atau komplain hardware Anda secara real-time.',
+                  style: TextStyle(fontSize: 12.5, color: subtitleText),
+                ),
+              ),
+              const SizedBox(height: 12),
+              GlassButton(
+                variant: GlassButtonVariant.primary,
+                icon: Icons.assignment_turned_in_outlined,
+                label: 'Cek Status Tiket Sekarang',
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _navigateTo(const CekStatusPage(), 2);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -178,9 +251,7 @@ class _HomePageState extends State<HomePage> {
                           borderRadius: BorderRadius.circular(24),
                           tooltip: 'Notifikasi',
                           semanticLabel: 'Notifikasi',
-                          onTap: () {
-                            LiquidHaptics.tap();
-                          },
+                          onTap: _showNotificationSheet,
                           child: Center(
                             child: Icon(
                               Icons.notifications_none_rounded,

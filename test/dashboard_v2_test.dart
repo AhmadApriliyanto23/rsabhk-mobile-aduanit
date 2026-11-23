@@ -344,7 +344,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('PANEL ADMIN IT'), findsOneWidget);
-      expect(find.text('Dashboard Komplain'), findsOneWidget);
+      expect(find.text('Dashboard Komplain'), findsWidgets);
       expect(find.text('Dashboard Monitoring Komplain IT'), findsOneWidget);
       expect(find.text('Periode Bulan'), findsOneWidget);
       expect(find.text('Tampilkan'), findsOneWidget);
@@ -365,16 +365,21 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Pindah ke tab Performa lalu tab Master
-      await tester.tap(
-        find.descendant(
-          of: find.byType(GlassFloatingNavBar),
-          matching: find.text('Performa'),
-        ),
-      );
+      // Buka Menu Admin dropdown (accordion Dashboard & Master)
+      await tester.tap(find.byTooltip('Menu Admin'));
       await tester.pumpAndSettle();
-      expect(find.text('Performa Teknisi - November 2026'), findsOneWidget);
+      expect(find.text('Menu Admin'), findsOneWidget);
+      expect(find.text('Monitoring Smart'), findsWidgets);
+      expect(find.text('Monitoring Serenic'), findsWidgets);
+      expect(find.text('Laporan Komplain'), findsWidgets);
 
+      // Pilih Monitoring Smart dari dropdown
+      await tester.tap(find.text('Monitoring Smart').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Monitoring SmartV1'), findsOneWidget);
+      expect(find.text('Monitoring Database SMART'), findsOneWidget);
+
+      // Pindah ke tab Master (User & Aplikasi SIMRS)
       await tester.tap(
         find.descendant(
           of: find.byType(GlassFloatingNavBar),
@@ -382,13 +387,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Data Master IT'), findsOneWidget);
+      expect(find.text('Master User'), findsOneWidget);
+      expect(find.text('Aplikasi SIMRS'), findsOneWidget);
 
-      // Pindah ke tab Tiket dan buka sheet Tindak Lanjut
+      // Pindah ke tab Permintaan (List Permintaan) dan buka sheet Tindak Lanjut
       await tester.tap(
         find.descendant(
           of: find.byType(GlassFloatingNavBar),
-          matching: find.text('Tiket'),
+          matching: find.text('Permintaan'),
         ),
       );
       await tester.pumpAndSettle();

@@ -8,6 +8,16 @@ import '../core/ui/shell/glass_floating_nav_bar.dart';
 import '../core/ui/tokens/liquid_glass_tokens.dart';
 import '../services/api_service.dart';
 
+enum _AdminSection {
+  dashboardKomplain,
+  listPermintaan,
+  monitoringSmart,
+  monitoringSerenic,
+  laporanKomplain,
+  masterUser,
+  masterAplikasi,
+}
+
 class _AdminLogEntry {
   const _AdminLogEntry({
     required this.status,
@@ -140,7 +150,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   final TextEditingController _searchController = TextEditingController();
 
-  int _currentTabIndex = 0; // 0: Dashboard, 1: Tiket, 2: Performa, 3: Master
+  int _currentTabIndex = 0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
+  _AdminSection _activeSection = _AdminSection.dashboardKomplain;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
   bool _isRefreshing = false;
@@ -1122,9 +1133,208 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     LiquidHaptics.selection();
     setState(() {
       _selectedStatusFilter = statusFilter;
+      _activeSection = _AdminSection.listPermintaan;
       _currentTabIndex = 1;
       _isNavVisible = true;
     });
+  }
+
+  void _selectSection(_AdminSection section) {
+    LiquidHaptics.selection();
+    setState(() {
+      _activeSection = section;
+      _currentTabIndex = switch (section) {
+        _AdminSection.dashboardKomplain || _AdminSection.laporanKomplain => 0,
+        _AdminSection.listPermintaan => 1,
+        _AdminSection.monitoringSmart || _AdminSection.monitoringSerenic => 2,
+        _AdminSection.masterUser || _AdminSection.masterAplikasi => 3,
+      };
+      _isNavVisible = true;
+    });
+  }
+
+  Future<void> _showAdminMenuSheet() async {
+    bool expandDashboard = _activeSection != _AdminSection.masterUser &&
+        _activeSection != _AdminSection.masterAplikasi;
+    bool expandMaster = !expandDashboard;
+
+    final picked = await showGlassBottomSheet<_AdminSection>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final accent = DashboardV2Tokens.primaryIcon(ctx);
+            final primaryText = DashboardV2Tokens.primaryText(ctx);
+            final subtitleText = DashboardV2Tokens.subtitleText(ctx);
+
+            Widget menuTile({
+              required String title,
+              required _AdminSection section,
+            }) {
+              final selected = _activeSection == section;
+              return ListTile(
+                dense: true,
+                minTileHeight: 48,
+                contentPadding: const EdgeInsets.only(left: 28, right: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                tileColor: selected ? accent.withValues(alpha: 0.12) : null,
+                leading: Icon(
+                  Icons.circle,
+                  size: 7,
+                  color: selected ? accent : subtitleText,
+                ),
+                title: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? accent : primaryText,
+                  ),
+                ),
+                trailing: selected
+                    ? Icon(Icons.check_rounded, size: 18, color: accent)
+                    : null,
+                onTap: () => Navigator.pop(ctx, section),
+              );
+            }
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Menu Admin',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: primaryText,
+                              ),
+                            ),
+                            Text(
+                              widget.adminName,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tutup',
+                        icon: Icon(Icons.close_rounded, color: primaryText),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Dropdown 1: Dashboard
+                  ListTile(
+                    minTileHeight: 48,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    leading: Icon(Icons.speed_rounded, color: accent),
+                    title: Text(
+                      'Dashboard',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: primaryText,
+                      ),
+                    ),
+                    trailing: Icon(
+                      expandDashboard
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: subtitleText,
+                    ),
+                    onTap: () => setSheetState(
+                      () => expandDashboard = !expandDashboard,
+                    ),
+                  ),
+                  if (expandDashboard) ...[
+                    menuTile(
+                      title: 'Dashboard Komplain',
+                      section: _AdminSection.dashboardKomplain,
+                    ),
+                    menuTile(
+                      title: 'List Permintaan',
+                      section: _AdminSection.listPermintaan,
+                    ),
+                    menuTile(
+                      title: 'Monitoring Smart',
+                      section: _AdminSection.monitoringSmart,
+                    ),
+                    menuTile(
+                      title: 'Monitoring Serenic',
+                      section: _AdminSection.monitoringSerenic,
+                    ),
+                    menuTile(
+                      title: 'Laporan Komplain',
+                      section: _AdminSection.laporanKomplain,
+                    ),
+                  ],
+
+                  const SizedBox(height: 4),
+
+                  // Dropdown 2: Master
+                  ListTile(
+                    minTileHeight: 48,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    leading: Icon(Icons.menu_book_rounded, color: accent),
+                    title: Text(
+                      'Master',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: primaryText,
+                      ),
+                    ),
+                    trailing: Icon(
+                      expandMaster
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: subtitleText,
+                    ),
+                    onTap: () =>
+                        setSheetState(() => expandMaster = !expandMaster),
+                  ),
+                  if (expandMaster) ...[
+                    menuTile(
+                      title: 'User',
+                      section: _AdminSection.masterUser,
+                    ),
+                    menuTile(
+                      title: 'Aplikasi SIMRS',
+                      section: _AdminSection.masterAplikasi,
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      _selectSection(picked);
+    }
   }
 
   @override
@@ -1142,27 +1352,46 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       GlassNavItem(
         icon: Icons.assignment_outlined,
         selectedIcon: Icons.assignment_rounded,
-        label: 'Tiket',
+        label: 'Permintaan',
         badge: _openFollowUpCount > 0 ? '$_openFollowUpCount' : null,
       ),
       const GlassNavItem(
-        icon: Icons.bar_chart_outlined,
-        selectedIcon: Icons.bar_chart_rounded,
-        label: 'Performa',
+        icon: Icons.monitor_heart_outlined,
+        selectedIcon: Icons.monitor_heart_rounded,
+        label: 'Monitoring',
       ),
       const GlassNavItem(
-        icon: Icons.folder_shared_outlined,
-        selectedIcon: Icons.folder_shared_rounded,
+        icon: Icons.menu_book_outlined,
+        selectedIcon: Icons.menu_book_rounded,
         label: 'Master',
       ),
     ];
 
-    final pageTitle = switch (_currentTabIndex) {
-      0 => 'Dashboard Komplain',
-      1 => 'Manajemen & Tindak Lanjut',
-      2 => 'Performa Teknisi',
-      _ => 'Data Master IT',
+    final pageTitle = switch (_activeSection) {
+      _AdminSection.dashboardKomplain => 'Dashboard Komplain',
+      _AdminSection.listPermintaan => 'List Permintaan',
+      _AdminSection.monitoringSmart => 'Monitoring Smart',
+      _AdminSection.monitoringSerenic => 'Monitoring Serenic',
+      _AdminSection.laporanKomplain => 'Laporan Komplain',
+      _AdminSection.masterUser => 'Master User',
+      _AdminSection.masterAplikasi => 'Aplikasi SIMRS',
     };
+
+    final isMasterGroup = _activeSection == _AdminSection.masterUser ||
+        _activeSection == _AdminSection.masterAplikasi;
+
+    final quickSubmenus = isMasterGroup
+        ? const [
+            ('User', _AdminSection.masterUser),
+            ('Aplikasi SIMRS', _AdminSection.masterAplikasi),
+          ]
+        : const [
+            ('Dashboard Komplain', _AdminSection.dashboardKomplain),
+            ('List Permintaan', _AdminSection.listPermintaan),
+            ('Monitoring Smart', _AdminSection.monitoringSmart),
+            ('Monitoring Serenic', _AdminSection.monitoringSerenic),
+            ('Laporan Komplain', _AdminSection.laporanKomplain),
+          ];
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1172,10 +1401,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         currentIndex: _currentTabIndex,
         visible: _isNavVisible,
         onTap: (index) {
-          setState(() {
-            _currentTabIndex = index;
-            _isNavVisible = true;
-          });
+          switch (index) {
+            case 0:
+              _selectSection(_AdminSection.dashboardKomplain);
+              break;
+            case 1:
+              _selectSection(_AdminSection.listPermintaan);
+              break;
+            case 2:
+              _selectSection(_AdminSection.monitoringSmart);
+              break;
+            case 3:
+              _selectSection(_AdminSection.masterUser);
+              break;
+          }
         },
       ),
       body: AuroraBackground(
@@ -1203,7 +1442,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Header Admin: Kapsul Logo + Muat Ulang + Keluar Admin
+                  // 1. Header Admin: Kapsul Logo + Menu Dropdown + Muat Ulang + Keluar Admin
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1211,7 +1450,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         child: RepaintBoundary(
                           child: Container(
                             height: 56,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.90),
                               borderRadius: BorderRadius.circular(28),
@@ -1229,13 +1468,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                                 fit: BoxFit.scaleDown,
                                 child: Image.asset(
                                   _logoAsset,
-                                  height: 38,
-                                  cacheHeight: 114,
+                                  height: 36,
+                                  cacheHeight: 108,
                                   fit: BoxFit.contain,
                                   semanticLabel:
                                       'Logo Kemenkes RSAB Harapan Kita',
                                   errorBuilder: (context, error, stackTrace) {
-                                    return const SizedBox(width: 96, height: 38);
+                                    return const SizedBox(width: 80, height: 36);
                                   },
                                 ),
                               ),
@@ -1243,10 +1482,30 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          GlassSurface(
+                            variant: GlassSurfaceVariant.frosted,
+                            tier: GlassSurfaceTier.simulated,
+                            width: 48,
+                            height: 48,
+                            borderRadius: BorderRadius.circular(24),
+                            tooltip: 'Menu Admin',
+                            semanticLabel: 'Menu Admin',
+                            onTap: _showAdminMenuSheet,
+                            child: Center(
+                              child: Icon(
+                                Icons.menu_rounded,
+                                size: 22,
+                                color: isDark
+                                    ? Colors.white
+                                    : DashboardV2Tokens.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -1269,7 +1528,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -1394,16 +1653,41 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     ),
                   ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
 
-                  if (_currentTabIndex == 0)
+                  // Strip Submenu Cepat (selaras dengan dropdown Dashboard & Master di web)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: quickSubmenus.map((entry) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: GlassChip(
+                            label: entry.$1,
+                            selected: _activeSection == entry.$2,
+                            onSelected: (_) => _selectSection(entry.$2),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  if (_activeSection == _AdminSection.dashboardKomplain)
                     ..._buildDashboardKomplainTab(context, isDark)
-                  else if (_currentTabIndex == 1)
+                  else if (_activeSection == _AdminSection.listPermintaan)
                     ..._buildTicketsTab(context, isDark, filtered)
-                  else if (_currentTabIndex == 2)
-                    ..._buildPerformaTab(context, isDark)
+                  else if (_activeSection == _AdminSection.monitoringSmart)
+                    ..._buildMonitoringSmartSection(context, isDark)
+                  else if (_activeSection == _AdminSection.monitoringSerenic)
+                    ..._buildMonitoringSerenicSection(context, isDark)
+                  else if (_activeSection == _AdminSection.laporanKomplain)
+                    ..._buildLaporanKomplainSection(context, isDark)
+                  else if (_activeSection == _AdminSection.masterUser)
+                    ..._buildMasterTab(context, isDark)
                   else
-                    ..._buildMasterTab(context, isDark),
+                    ..._buildMasterAplikasiSection(context, isDark),
                 ],
               ),
             ),
@@ -2065,7 +2349,469 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ];
   }
 
-  List<Widget> _buildPerformaTab(BuildContext context, bool isDark) {
+  void _showPendingApiNotice(String actionTitle) {
+    LiquidHaptics.tap();
+    showGlassSnackBar(
+      context,
+      message:
+          '$actionTitle belum terhubung ke endpoint REST /api/v1 backend (hanya UI lokal).',
+      icon: Icons.info_outline_rounded,
+    );
+  }
+
+  List<Widget> _buildMonitoringSmartSection(BuildContext context, bool isDark) {
+    final nowLabel = _formatNowTime();
+    final services = [
+      (
+        title: 'Monitoring SmartV1',
+        tag: 'Apache',
+        status: 'SEHAT',
+        statusCode: '200',
+        latency: '1310 ms',
+      ),
+      (
+        title: 'Monitoring DATOL',
+        tag: null,
+        status: 'SEHAT',
+        statusCode: '200',
+        latency: '874 ms',
+      ),
+      (
+        title: 'Monitoring Java(P)',
+        tag: null,
+        status: 'SEHAT',
+        statusCode: '200',
+        latency: '14 ms',
+      ),
+      (
+        title: 'Monitoring Java(S)',
+        tag: null,
+        status: 'SEHAT',
+        statusCode: '200',
+        latency: '10 ms',
+      ),
+    ];
+
+    return [
+      // 4 Kartu Monitoring Layanan (grid 2 kolom responsif)
+      LiquidStaggeredEntrance(
+        index: 1,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final twoCols = constraints.maxWidth >= 300;
+            final cardWidth = twoCols
+                ? (constraints.maxWidth - 10) / 2
+                : constraints.maxWidth;
+
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: services.map((svc) {
+                return SizedBox(
+                  width: cardWidth,
+                  child: GlassSurface(
+                    variant: GlassSurfaceVariant.frosted,
+                    tier: GlassSurfaceTier.simulated,
+                    borderRadius: BorderRadius.circular(22),
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          svc.title,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                        if (svc.tag != null) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0284C7),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              svc.tag!,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFDCFCE7),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: const Icon(
+                                Icons.check_circle_rounded,
+                                size: 17,
+                                color: Color(0xFF15803D),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'SEHAT',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF15803D),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Last check: $nowLabel',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: DashboardV2Tokens.subtitleText(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Divider(
+                          height: 1,
+                          color: (isDark
+                                  ? Colors.white
+                                  : DashboardV2Tokens.textPrimary)
+                              .withValues(alpha: 0.08),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Status Code',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: DashboardV2Tokens.subtitleText(context),
+                              ),
+                            ),
+                            Text(
+                              svc.statusCode,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: DashboardV2Tokens.primaryText(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Latency',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: DashboardV2Tokens.subtitleText(context),
+                              ),
+                            ),
+                            Text(
+                              svc.latency,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: DashboardV2Tokens.primaryText(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ),
+
+      const SizedBox(height: 16),
+
+      // Kartu Monitoring Database SMART (BackdropFilter aktif #1/2)
+      LiquidStaggeredEntrance(
+        index: 2,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.standard,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.storage_rounded,
+                    size: 20,
+                    color: DashboardV2Tokens.primaryIcon(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Monitoring Database SMART',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _buildDbMetricTile(
+                context,
+                isDark: isDark,
+                title: 'Cek Status',
+                subtitle: 'Terakhir update: $nowLabel',
+                value: 'Normal',
+              ),
+              const SizedBox(height: 8),
+              _buildDbMetricTile(
+                context,
+                isDark: isDark,
+                title: 'Total Koneksi Active',
+                subtitle: 'Koneksi aktif PostgreSQL SMART',
+                value: '0',
+              ),
+              const SizedBox(height: 8),
+              _buildDbMetricTile(
+                context,
+                isDark: isDark,
+                title: 'Query berjalan diatas 2 menit',
+                subtitle: 'Long-running query terdeteksi',
+                value: '0',
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  GlassButton(
+                    variant: GlassButtonVariant.primary,
+                    label: 'Cancel All Query > 1 Menit',
+                    onPressed: () =>
+                        _showPendingApiNotice('Cancel All Query > 1 Menit'),
+                  ),
+                  GlassButton(
+                    variant: GlassButtonVariant.glass,
+                    label: 'Cancel All Query > 2 Menit',
+                    onPressed: () =>
+                        _showPendingApiNotice('Cancel All Query > 2 Menit'),
+                  ),
+                  GlassButton(
+                    variant: GlassButtonVariant.destructive,
+                    label: 'Cancel All',
+                    onPressed: () => _showPendingApiNotice('Cancel All Query'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildDbMetricTile(
+    BuildContext context, {
+    required bool isDark,
+    required String title,
+    required String subtitle,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : const Color(0xFFF0F9FF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: (isDark ? Colors.white : DashboardV2Tokens.iconPrimary)
+              .withValues(alpha: 0.14),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.primaryText(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: DashboardV2Tokens.primaryIcon(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildMonitoringSerenicSection(
+    BuildContext context,
+    bool isDark,
+  ) {
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    return [
+      LiquidStaggeredEntrance(
+        index: 1,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.tinted,
+          tier: GlassSurfaceTier.premium,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(18),
+          child: const Row(
+            children: [
+              Icon(Icons.sync_alt_rounded, color: Colors.white, size: 28),
+              SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Monitoring Integrasi Serenic',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Pantau antrean Encounter (Prerequisites, New Encounter, Completed Encounter).',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: DashboardV2Tokens.tintedSubtitle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 14),
+      LiquidStaggeredEntrance(
+        index: 2,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.standard,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Aksi Sinkronisasi Encounter',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  GlassButton(
+                    variant: GlassButtonVariant.primary,
+                    icon: Icons.send_rounded,
+                    label: 'Kirim Prerequisites',
+                    onPressed: () =>
+                        _showPendingApiNotice('Serenic Send Prerequisites'),
+                  ),
+                  GlassButton(
+                    variant: GlassButtonVariant.glass,
+                    icon: Icons.add_task_rounded,
+                    label: 'New Encounter',
+                    onPressed: () =>
+                        _showPendingApiNotice('Serenic New Encounter'),
+                  ),
+                  GlassButton(
+                    variant: GlassButtonVariant.glass,
+                    icon: Icons.task_alt_rounded,
+                    label: 'Completed Encounter',
+                    onPressed: () =>
+                        _showPendingApiNotice('Serenic Completed Encounter'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 16, color: accent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Belum ada antrean unsent encounter yang dimuat dari API.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: DashboardV2Tokens.subtitleText(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildLaporanKomplainSection(BuildContext context, bool isDark) {
     final bulanLabel = _formatMonthYear(_appliedMonth);
     final perfRows = _technicianPerformanceRows;
 
@@ -2074,14 +2820,186 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         index: 1,
         child: _buildPeriodFilterCard(context, isDark),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 14),
       LiquidStaggeredEntrance(
         index: 2,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.simulated,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Rekap Laporan Komplain — $bulanLabel',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  GlassChip(
+                    label: 'Total: $_komplainTotalPeriodeCount',
+                    selected: true,
+                  ),
+                  GlassChip(
+                    label: 'Selesai: $_komplainSelesaiCount',
+                    selected: false,
+                  ),
+                  GlassChip(
+                    label: 'Proses: $_komplainProsesCount',
+                    selected: false,
+                  ),
+                  GlassChip(
+                    label: 'Pending: $_komplainPendingCount',
+                    selected: false,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 14),
+      LiquidStaggeredEntrance(
+        index: 3,
         child: _buildTechnicianPerformanceCard(
           context,
           isDark: isDark,
           bulanLabel: bulanLabel,
           rows: perfRows,
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildMasterAplikasiSection(BuildContext context, bool isDark) {
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    const apps = [
+      (
+        nama: 'SIMRS SmartV1',
+        kategori: 'Core Hospital System',
+        status: 'Aktif',
+      ),
+      (
+        nama: 'Portal Permintaan & Komplain IT',
+        kategori: 'Helpdesk & Ticketing',
+        status: 'Aktif',
+      ),
+      (
+        nama: 'DATOL RSAB Harapan Kita',
+        kategori: 'Data Online & Integrasi',
+        status: 'Aktif',
+      ),
+      (
+        nama: 'Serenic SatuSehat Bridge',
+        kategori: 'Interoperabilitas Kemenkes',
+        status: 'Aktif',
+      ),
+    ];
+
+    return [
+      LiquidStaggeredEntrance(
+        index: 1,
+        child: GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.standard,
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.apps_rounded, color: accent, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Daftar Aplikasi SIMRS (${apps.length})',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ...apps.map(
+                (app) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.white.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: (isDark
+                                ? Colors.white
+                                : DashboardV2Tokens.textPrimary)
+                            .withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.web_asset_rounded, color: accent, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                app.nama,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: DashboardV2Tokens.primaryText(context),
+                                ),
+                              ),
+                              Text(
+                                app.kategori,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: DashboardV2Tokens.subtitleText(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            app.status,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ];

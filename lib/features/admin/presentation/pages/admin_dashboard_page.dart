@@ -1924,10 +1924,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               const SizedBox(height: 10),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final isDark =
-                      Theme.of(context).brightness == Brightness.dark;
-                  final accent = DashboardV2Tokens.primaryIcon(context);
-                  final chevronColor = DashboardV2Tokens.chevronColor(context);
                   final statusItems = <String>{
                     'Semua Status',
                     ..._statusOptions,
@@ -1936,107 +1932,25 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       ? _selectedStatusFilter
                       : 'Semua Status';
 
-                  final statusDropdown = LiquidFocusGlow(
-                    child: DropdownButtonFormField<String>(
-                      key: const ValueKey('admin-filter-status-dropdown'),
-                      initialValue: safeStatus,
-                      isExpanded: true,
-                      dropdownColor: isDark
-                          ? LiquidGlassTokens.surfaceSolidDark
-                          : LiquidGlassTokens.surfaceSolidLight,
-                      borderRadius: BorderRadius.circular(14),
-                      icon: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 20,
-                        color: chevronColor,
-                      ),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 11,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.flag_outlined,
-                          size: 18,
-                          color: accent,
-                        ),
-                        prefixIconConstraints: const BoxConstraints(
-                          minWidth: 38,
-                          minHeight: 38,
-                        ),
-                      ),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: DashboardV2Tokens.primaryText(context),
-                      ),
-                      items: statusItems
-                          .map(
-                            (st) => DropdownMenuItem<String>(
-                              value: st,
-                              child: Text(
-                                st,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val == null) return;
-                        LiquidHaptics.selection();
-                        setState(() => _selectedStatusFilter = val);
-                      },
-                    ),
+                  final statusDropdown = GlassDropdownField<String>(
+                    fieldKey: const ValueKey('admin-filter-status-dropdown'),
+                    value: safeStatus,
+                    items: statusItems,
+                    prefixIcon: Icons.flag_outlined,
+                    isActive: safeStatus != 'Semua Status',
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() => _selectedStatusFilter = val);
+                    },
                   );
 
-                  final unitDropdown = LiquidTapScale(
-                    child: InkWell(
-                      key: const ValueKey('admin-filter-unit-dropdown'),
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        LiquidHaptics.selection();
-                        _showUnitFilterSheet();
-                      },
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 11,
-                          ),
-                          prefixIcon: Icon(
-                            Icons.apartment_rounded,
-                            size: 18,
-                            color: accent,
-                          ),
-                          prefixIconConstraints: const BoxConstraints(
-                            minWidth: 38,
-                            minHeight: 38,
-                          ),
-                          suffixIcon: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 20,
-                            color: chevronColor,
-                          ),
-                          suffixIconConstraints: const BoxConstraints(
-                            minWidth: 34,
-                            minHeight: 34,
-                          ),
-                        ),
-                        child: Text(
-                          _selectedUnitFilter,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: DashboardV2Tokens.primaryText(context),
-                          ),
-                        ),
-                      ),
-                    ),
+                  final unitDropdown = GlassDropdownTrigger(
+                    key: const ValueKey('admin-filter-unit-dropdown'),
+                    label: _selectedUnitFilter,
+                    prefixIcon: Icons.apartment_rounded,
+                    isActive: _selectedUnitFilter != 'Semua Unit',
+                    semanticLabel: 'Filter Unit Kerja: $_selectedUnitFilter',
+                    onTap: _showUnitFilterSheet,
                   );
 
                   if (constraints.maxWidth < 280) {

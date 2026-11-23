@@ -898,7 +898,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
           const SizedBox(height: 14),
 
-          // Filter Status & Unit Kerja (Ruangan)
+          // Filter Status & Unit Kerja (Ruangan) — selaras Liquid Glass v2
           Row(
             children: [
               Expanded(
@@ -906,42 +906,19 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     buildFieldLabel('Status'),
-                    LiquidFocusGlow(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: selectedStatus,
-                        hint: Text(
-                          'Pilih Status',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: DashboardV2Tokens.chevronColor(context),
-                          ),
-                        ),
-                        decoration: dropdownDecoration(),
-                        isExpanded: true,
-                        items: statusOptions.map((status) {
-                          return DropdownMenuItem(
-                            value: status,
-                            child: Text(
-                              status,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: DashboardV2Tokens.primaryText(context),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          LiquidHaptics.selection();
-                          setState(() {
-                            selectedStatus = val;
-                          });
-                          applyFilter();
-                        },
-                      ),
+                    GlassDropdownField<String>(
+                      fieldKey: const ValueKey('dashboard-req-status-dropdown'),
+                      value: selectedStatus,
+                      hintText: 'Pilih Status',
+                      prefixIcon: Icons.flag_outlined,
+                      isActive: selectedStatus != null,
+                      items: statusOptions,
+                      onChanged: (val) {
+                        setState(() {
+                          selectedStatus = val;
+                        });
+                        applyFilter();
+                      },
                     ),
                   ],
                 ),
@@ -952,42 +929,19 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     buildFieldLabel('Unit Kerja'),
-                    LiquidFocusGlow(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: selectedRuangan,
-                        hint: Text(
-                          'Pilih Ruangan',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: DashboardV2Tokens.chevronColor(context),
-                          ),
-                        ),
-                        decoration: dropdownDecoration(),
-                        isExpanded: true,
-                        items: ruanganOptions.map((ruangan) {
-                          return DropdownMenuItem(
-                            value: ruangan,
-                            child: Text(
-                              ruangan,
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: DashboardV2Tokens.primaryText(context),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          LiquidHaptics.selection();
-                          setState(() {
-                            selectedRuangan = val;
-                          });
-                          applyFilter();
-                        },
-                      ),
+                    GlassDropdownField<String>(
+                      fieldKey: const ValueKey('dashboard-req-unit-dropdown'),
+                      value: selectedRuangan,
+                      hintText: 'Pilih Ruangan',
+                      prefixIcon: Icons.apartment_rounded,
+                      isActive: selectedRuangan != null,
+                      items: ruanganOptions,
+                      onChanged: (val) {
+                        setState(() {
+                          selectedRuangan = val;
+                        });
+                        applyFilter();
+                      },
                     ),
                   ],
                 ),

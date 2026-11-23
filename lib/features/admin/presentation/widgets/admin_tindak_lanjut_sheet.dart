@@ -73,20 +73,6 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
     super.dispose();
   }
 
-  InputDecoration _dropdownDecoration(
-    BuildContext context, {
-    required IconData icon,
-    required String hint,
-  }) {
-    final accent = DashboardV2Tokens.primaryIcon(context);
-    return InputDecoration(
-      hintText: hint,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      prefixIcon: Icon(icon, size: 20, color: accent),
-    );
-  }
-
   Widget _buildFieldLabel(BuildContext context, String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -111,46 +97,19 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
     required ValueChanged<String?> onChanged,
     Widget Function(String item)? itemBuilder,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dropdownBg = isDark
-        ? LiquidGlassTokens.surfaceSolidDark
-        : LiquidGlassTokens.surfaceSolidLight;
-
-    return LiquidFocusGlow(
-      child: DropdownButtonFormField<String>(
-        key: fieldKey,
-        initialValue: value,
-        isExpanded: true,
-        dropdownColor: dropdownBg,
-        borderRadius: BorderRadius.circular(14),
-        icon: Icon(
-          Icons.keyboard_arrow_down_rounded,
-          color: DashboardV2Tokens.chevronColor(context),
-        ),
-        decoration: _dropdownDecoration(context, icon: icon, hint: hint),
-        style: TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w600,
-          color: DashboardV2Tokens.primaryText(context),
-        ),
-        items: items.map((item) {
-          return DropdownMenuItem<String>(
-            value: item,
-            child: itemBuilder != null
-                ? itemBuilder(item)
-                : Text(
-                    item,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-          );
-        }).toList(),
-        onChanged: (selected) {
-          if (selected == null) return;
-          LiquidHaptics.selection();
-          onChanged(selected);
-        },
-      ),
+    return GlassDropdownField<String>(
+      fieldKey: fieldKey,
+      value: value,
+      items: items,
+      prefixIcon: icon,
+      hintText: hint,
+      itemBuilder: itemBuilder != null
+          ? (context, item) => itemBuilder(item)
+          : null,
+      onChanged: (selected) {
+        if (selected == null) return;
+        onChanged(selected);
+      },
     );
   }
 

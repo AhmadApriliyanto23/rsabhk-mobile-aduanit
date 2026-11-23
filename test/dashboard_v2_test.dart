@@ -418,14 +418,24 @@ void main() {
       expect(find.text('Ubah Status Tiket'), findsOneWidget);
       expect(find.text('Assign Teknisi IT'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Proses').last);
+      final statusDropdown = find.byKey(
+        const ValueKey('tindak-lanjut-status-dropdown'),
+      );
+      await tester.ensureVisible(statusDropdown);
+      await tester.tap(statusDropdown);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Proses').last);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       const techName = 'Citra Lestari — SIMRS & Aplikasi';
-      await tester.ensureVisible(find.text(techName));
-      await tester.tap(find.text(techName));
-      await tester.pump();
+      final teknisiDropdown = find.byKey(
+        const ValueKey('tindak-lanjut-teknisi-dropdown'),
+      );
+      await tester.ensureVisible(teknisiDropdown);
+      await tester.tap(teknisiDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(techName).last);
+      await tester.pumpAndSettle();
 
       final noteField = find.byType(TextFormField).last;
       await tester.ensureVisible(noteField);

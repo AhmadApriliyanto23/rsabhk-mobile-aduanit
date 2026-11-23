@@ -4,8 +4,8 @@ import '../../../../core/ui/components/components.dart';
 import '../../../../core/ui/tokens/liquid_glass_tokens.dart';
 import '../models/admin_models.dart';
 
-/// Bottom sheet Tindak Lanjut Tiket dengan lifecycle TextEditingController
-/// yang aman saat animasi penutupan modal.
+/// Bottom sheet Tindak Lanjut Tiket dengan pilihan berbasis dropdown minimalis
+/// dan lifecycle TextEditingController yang aman saat animasi penutupan modal.
 class AdminTindakLanjutSheet extends StatefulWidget {
   const AdminTindakLanjutSheet({
     super.key,
@@ -25,6 +25,10 @@ class AdminTindakLanjutSheet extends StatefulWidget {
 }
 
 class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
+  late final List<String> _statusItems;
+  late final List<String> _teknisiItems;
+  late final List<String> _prioritasItems;
+
   late String _draftStatus;
   String? _draftTeknisi;
   late String _draftPrioritas;
@@ -33,17 +37,121 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
   @override
   void initState() {
     super.initState();
-    _draftStatus = widget.statusOptions.contains(widget.ticket.status)
+    _statusItems = widget.statusOptions.toSet().toList();
+    _draftStatus = _statusItems.contains(widget.ticket.status)
         ? widget.ticket.status
-        : 'Proses';
-    _draftTeknisi = widget.ticket.teknisi ?? widget.daftarTeknisi.first;
-    _draftPrioritas = widget.ticket.prioritas;
+        : (_statusItems.contains('Proses')
+            ? 'Proses'
+            : (_statusItems.isNotEmpty ? _statusItems.first : 'Proses'));
+    if (!_statusItems.contains(_draftStatus)) {
+      _statusItems.insert(0, _draftStatus);
+    }
+
+    _teknisiItems = widget.daftarTeknisi.toSet().toList();
+    _draftTeknisi = widget.ticket.teknisi != null &&
+            widget.ticket.teknisi!.trim().isNotEmpty
+        ? widget.ticket.teknisi
+        : (_teknisiItems.isNotEmpty ? _teknisiItems.first : null);
+    if (_draftTeknisi != null && !_teknisiItems.contains(_draftTeknisi)) {
+      _teknisiItems.insert(0, _draftTeknisi!);
+    }
+
+    _prioritasItems = widget.prioritasOptions.toSet().toList();
+    _draftPrioritas = _prioritasItems.contains(widget.ticket.prioritas)
+        ? widget.ticket.prioritas
+        : (_prioritasItems.isNotEmpty
+            ? _prioritasItems.first
+            : widget.ticket.prioritas);
+    if (!_prioritasItems.contains(_draftPrioritas)) {
+      _prioritasItems.insert(0, _draftPrioritas);
+    }
   }
 
   @override
   void dispose() {
     _catatanController.dispose();
     super.dispose();
+  }
+
+  InputDecoration _dropdownDecoration(
+    BuildContext context, {
+    required IconData icon,
+    required String hint,
+  }) {
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    return InputDecoration(
+      hintText: hint,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      prefixIcon: Icon(icon, size: 20, color: accent),
+    );
+  }
+
+  Widget _buildFieldLabel(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: DashboardV2Tokens.primaryText(context),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDropdown({
+    required BuildContext context,
+    required Key fieldKey,
+    required String value,
+    required List<String> items,
+    required IconData icon,
+    required String hint,
+    required ValueChanged<String?> onChanged,
+    Widget Function(String item)? itemBuilder,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dropdownBg = isDark
+        ? LiquidGlassTokens.surfaceSolidDark
+        : LiquidGlassTokens.surfaceSolidLight;
+
+    return LiquidFocusGlow(
+      child: DropdownButtonFormField<String>(
+        key: fieldKey,
+        initialValue: value,
+        isExpanded: true,
+        dropdownColor: dropdownBg,
+        borderRadius: BorderRadius.circular(14),
+        icon: Icon(
+          Icons.keyboard_arrow_down_rounded,
+          color: DashboardV2Tokens.chevronColor(context),
+        ),
+        decoration: _dropdownDecoration(context, icon: icon, hint: hint),
+        style: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: DashboardV2Tokens.primaryText(context),
+        ),
+        items: items.map((item) {
+          return DropdownMenuItem<String>(
+            value: item,
+            child: itemBuilder != null
+                ? itemBuilder(item)
+                : Text(
+                    item,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+          );
+        }).toList(),
+        onChanged: (selected) {
+          if (selected == null) return;
+          LiquidHaptics.selection();
+          onChanged(selected);
+        },
+      ),
+    );
   }
 
   @override
@@ -99,82 +207,66 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            'Ubah Status Tiket',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: DashboardV2Tokens.primaryText(context),
+          _buildFieldLabel(context, 'Ubah Status Tiket'),
+          _buildDropdown(
+            context: context,
+            fieldKey: const ValueKey('tindak-lanjut-status-dropdown'),
+            value: _draftStatus,
+            items: _statusItems,
+            icon: Icons.flag_outlined,
+            hint: 'Pilih status tiket',
+            onChanged: (val) => setState(() => _draftStatus = val!),
+          ),
+          if (_teknisiItems.isNotEmpty && _draftTeknisi != null) ...[
+            const SizedBox(height: 12),
+            _buildFieldLabel(context, 'Assign Teknisi IT'),
+            _buildDropdown(
+              context: context,
+              fieldKey: const ValueKey('tindak-lanjut-teknisi-dropdown'),
+              value: _draftTeknisi!,
+              items: _teknisiItems,
+              icon: Icons.engineering_outlined,
+              hint: 'Pilih teknisi IT',
+              onChanged: (val) => setState(() => _draftTeknisi = val),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _buildFieldLabel(context, 'Prioritas Tiket'),
+          _buildDropdown(
+            context: context,
+            fieldKey: const ValueKey('tindak-lanjut-prioritas-dropdown'),
+            value: _draftPrioritas,
+            items: _prioritasItems,
+            icon: Icons.priority_high_rounded,
+            hint: 'Pilih prioritas tiket',
+            onChanged: (val) => setState(() => _draftPrioritas = val!),
+            itemBuilder: (prio) => Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: prio == 'Urgent'
+                        ? LiquidGlassTokens.accentRed
+                        : prio == 'Tinggi'
+                            ? LiquidGlassTokens.accentOrange
+                            : LiquidGlassTokens.primaryBlue,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    prio,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: widget.statusOptions.map((st) {
-              return GlassChip(
-                label: st,
-                selected: _draftStatus == st,
-                onSelected: (_) => setState(() => _draftStatus = st),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Assign Teknisi IT',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: DashboardV2Tokens.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: widget.daftarTeknisi.map((tech) {
-              return GlassChip(
-                label: tech,
-                icon: Icons.engineering_outlined,
-                selected: _draftTeknisi == tech,
-                onSelected: (_) => setState(() => _draftTeknisi = tech),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Prioritas Tiket',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: DashboardV2Tokens.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: widget.prioritasOptions.map((prio) {
-              return GlassChip(
-                label: prio,
-                selected: _draftPrioritas == prio,
-                selectedColor: prio == 'Urgent'
-                    ? LiquidGlassTokens.accentRed
-                    : null,
-                onSelected: (_) => setState(() => _draftPrioritas = prio),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Catatan Pengerjaan / Solusi',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: DashboardV2Tokens.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          _buildFieldLabel(context, 'Catatan Pengerjaan / Solusi'),
           GlassTextFormField(
             controller: _catatanController,
             minLines: 2,
@@ -188,7 +280,7 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Row(
             children: [
               Expanded(

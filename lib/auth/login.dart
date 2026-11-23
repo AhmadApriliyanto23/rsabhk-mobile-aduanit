@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
 import '../admin/admin_dashboard_page.dart';
+import '../app/di/providers.dart';
 import '../core/ui/components/components.dart';
 import '../core/ui/glass/liquid_glass_surface.dart';
 import '../core/ui/tokens/liquid_glass_tokens.dart';
@@ -121,6 +125,17 @@ class _LoginPageState extends State<LoginPage> {
     );
 
     // Masuk otomatis ke AdminDashboardPage atau HomePage sesuai role akun
+    if (GoRouter.maybeOf(context) != null) {
+      ProviderScope.containerOf(context, listen: false)
+          .read(authSessionProvider.notifier)
+          .signIn(
+            username: username,
+            displayName: displayName,
+            isAdmin: isAdmin,
+          );
+      return;
+    }
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(

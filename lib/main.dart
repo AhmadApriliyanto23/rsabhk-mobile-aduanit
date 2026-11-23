@@ -1,6 +1,7 @@
-
 import 'package:flutter/material.dart';
-import 'auth/login.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'app/router/app_router.dart';
 import 'core/ui/theme/liquid_glass_theme.dart';
 
 void main() {
@@ -12,12 +13,24 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const ProviderScope(
+      child: _ReqRsabApp(),
+    );
+  }
+}
+
+class _ReqRsabApp extends ConsumerWidget {
+  const _ReqRsabApp();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(appRouterProvider);
+    return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: LiquidGlassTheme.light(),
       darkTheme: LiquidGlassTheme.dark(),
       themeMode: ThemeMode.system,
-      home: const LoginPage(),
+      routerConfig: router,
     );
   }
 }

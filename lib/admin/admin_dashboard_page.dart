@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import '../app/di/providers.dart';
+import '../app/router/app_router.dart';
 import '../auth/login.dart';
 import '../core/ui/components/components.dart';
 import '../core/ui/shell/glass_floating_nav_bar.dart';
@@ -1389,6 +1393,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                             semanticLabel: 'Keluar Admin',
                             onTap: () {
                               LiquidHaptics.tap();
+                              final router = GoRouter.maybeOf(context);
+                              if (router != null) {
+                                ProviderScope.containerOf(
+                                  context,
+                                  listen: false,
+                                ).read(authSessionProvider.notifier).signOut();
+                                router.go(AppRoutes.login);
+                                return;
+                              }
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(

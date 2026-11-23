@@ -6,92 +6,12 @@ import '../auth/login.dart';
 import '../core/ui/components/components.dart';
 import '../core/ui/shell/glass_floating_nav_bar.dart';
 import '../core/ui/tokens/liquid_glass_tokens.dart';
+import '../features/admin/presentation/models/admin_models.dart';
+import '../features/admin/presentation/widgets/admin_master_sections.dart';
+import '../features/admin/presentation/widgets/admin_monitoring_serenic_section.dart';
+import '../features/admin/presentation/widgets/admin_monitoring_smart_section.dart';
+import '../features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
 import '../services/api_service.dart';
-
-enum _AdminSection {
-  dashboardKomplain,
-  listPermintaan,
-  monitoringSmart,
-  monitoringSerenic,
-  laporanKomplain,
-  masterUser,
-  masterAplikasi,
-}
-
-class _AdminLogEntry {
-  const _AdminLogEntry({
-    required this.status,
-    required this.teknisi,
-    required this.catatan,
-    required this.waktu,
-  });
-
-  final String status;
-  final String teknisi;
-  final String catatan;
-  final String waktu;
-}
-
-class _AdminTicket {
-  _AdminTicket({
-    required this.ticketNo,
-    required this.jenis,
-    required this.unitKerja,
-    required this.pelapor,
-    required this.noTelepon,
-    required this.judul,
-    required this.keterangan,
-    required this.tanggal,
-    required this.status,
-    DateTime? periodMonth,
-    this.teknisi,
-    this.prioritas = 'Normal',
-    this.rating,
-    this.processMinutes = 10,
-    this.resolveMinutes = 22,
-    List<_AdminLogEntry>? logs,
-  })  : periodMonth = periodMonth ?? DateTime(2026, 11),
-        logs = logs ?? [];
-
-  final String ticketNo;
-  final String jenis; // 'Permintaan' atau 'Komplain'
-  final String unitKerja;
-  final String pelapor;
-  final String noTelepon;
-  final String judul;
-  final String keterangan;
-  final String tanggal;
-  final DateTime periodMonth;
-  String status;
-  String? teknisi;
-  String prioritas;
-  double? rating;
-  int processMinutes;
-  int resolveMinutes;
-  final List<_AdminLogEntry> logs;
-}
-
-class _TechnicianPerfRow {
-  const _TechnicianPerfRow({
-    required this.namaTeknisi,
-    required this.totalSelesai,
-    required this.ratingRataRata,
-    required this.jumlahUlasan,
-    required this.prosesUnder15,
-    required this.prosesOverEq15,
-    required this.selesaiUnder30,
-    required this.selesaiOverEq30,
-  });
-
-  final String namaTeknisi;
-  final int totalSelesai;
-  final double? ratingRataRata;
-  final int jumlahUlasan;
-  final int prosesUnder15;
-  final int prosesOverEq15;
-  final int selesaiUnder30;
-  final int selesaiOverEq30;
-}
 
 /// Panel Admin IT (Liquid Glass v2) — Dashboard Monitoring Komplain IT,
 /// Performa Teknisi, Master Data, & Tindak Lanjut Tiket tanpa mengubah [ApiService].
@@ -151,7 +71,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   final TextEditingController _searchController = TextEditingController();
 
   int _currentTabIndex = 0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
-  _AdminSection _activeSection = _AdminSection.dashboardKomplain;
+  AdminSection _activeSection = AdminSection.dashboardKomplain;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
   bool _isRefreshing = false;
@@ -169,7 +89,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   bool _isLoadingSectionData = false;
 
   List<String> _unitFilterOptions = ['Semua Unit'];
-  late List<_AdminTicket> _tickets;
+  late List<AdminTicket> _tickets;
 
   @override
   void initState() {
@@ -194,9 +114,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     super.dispose();
   }
 
-  List<_AdminTicket> _buildSeedTickets() {
+  List<AdminTicket> _buildSeedTickets() {
     return [
-      _AdminTicket(
+      AdminTicket(
         ticketNo: 'REQ-2026-0104',
         jenis: 'Permintaan',
         unitKerja: 'Instalasi Farmasi',
@@ -209,7 +129,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         status: 'Dibuat',
         prioritas: 'Tinggi',
         logs: [
-          const _AdminLogEntry(
+          const AdminLogEntry(
             status: 'Dibuat',
             teknisi: 'Belum Ditugaskan',
             catatan: 'Tiket permintaan layanan baru diterima sistem.',
@@ -217,7 +137,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ),
         ],
       ),
-      _AdminTicket(
+      AdminTicket(
         ticketNo: 'KMP-2026-0219',
         jenis: 'Komplain',
         unitKerja: 'Instalasi Gawat Darurat',
@@ -231,13 +151,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         teknisi: _daftarTeknisi[0],
         prioritas: 'Urgent',
         logs: [
-          const _AdminLogEntry(
+          const AdminLogEntry(
             status: 'Dibuat',
             teknisi: 'Helpdesk IT',
             catatan: 'Laporan kerusakan perangkat diterima.',
             waktu: '20 Nov 2026 • 09:05',
           ),
-          _AdminLogEntry(
+          AdminLogEntry(
             status: 'Proses',
             teknisi: _daftarTeknisi[0],
             catatan: 'Teknisi menuju IGD untuk pengecekan kabel USB & spooler.',
@@ -245,7 +165,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ),
         ],
       ),
-      _AdminTicket(
+      AdminTicket(
         ticketNo: 'REQ-2026-0102',
         jenis: 'Permintaan',
         unitKerja: 'Instalasi Rekam Medik',
@@ -259,13 +179,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         teknisi: _daftarTeknisi[4],
         prioritas: 'Normal',
         logs: [
-          const _AdminLogEntry(
+          const AdminLogEntry(
             status: 'Dibuat',
             teknisi: 'Belum Ditugaskan',
             catatan: 'Permintaan data masuk antrean verifikasi.',
             waktu: '19 Nov 2026 • 14:10',
           ),
-          _AdminLogEntry(
+          AdminLogEntry(
             status: 'Pending',
             teknisi: _daftarTeknisi[4],
             catatan: 'Menunggu persetujuan kepala instalasi untuk ekspor data.',
@@ -273,7 +193,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ),
         ],
       ),
-      _AdminTicket(
+      AdminTicket(
         ticketNo: 'KMP-2026-0215',
         jenis: 'Komplain',
         unitKerja: 'Ruang Teratai',
@@ -290,13 +210,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         processMinutes: 10,
         resolveMinutes: 25,
         logs: [
-          _AdminLogEntry(
+          AdminLogEntry(
             status: 'Proses',
             teknisi: _daftarTeknisi[1],
             catatan: 'Restart PoE switch lantai 3 dan pembaruan channel AP.',
             waktu: '19 Nov 2026 • 10:20',
           ),
-          _AdminLogEntry(
+          AdminLogEntry(
             status: 'Selesai',
             teknisi: _daftarTeknisi[1],
             catatan: 'Koneksi stabil kembali dan sudah dikonfirmasi perawat jaga.',
@@ -338,7 +258,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       if (!mounted) return;
 
       final existingByNo = {for (final t in _tickets) t.ticketNo: t};
-      final liveKomplains = <_AdminTicket>[];
+      final liveKomplains = <AdminTicket>[];
 
       for (final item in listResult.items) {
         final raw = item.raw;
@@ -400,7 +320,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         );
 
         liveKomplains.add(
-          _AdminTicket(
+          AdminTicket(
             ticketNo: ticketNo,
             jenis: 'Komplain',
             unitKerja: unitRaw,
@@ -413,7 +333,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             teknisi: teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
             prioritas: 'Normal',
             logs: [
-              _AdminLogEntry(
+              AdminLogEntry(
                 status: statusRaw,
                 teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
                     ? 'Belum Ditugaskan'
@@ -427,7 +347,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       }
 
       setState(() {
-        final mergedMap = <String, _AdminTicket>{};
+        final mergedMap = <String, AdminTicket>{};
         for (final t in liveKomplains) {
           mergedMap[t.ticketNo] = t;
         }
@@ -511,7 +431,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   String _formatApiMonth(DateTime dt) =>
       '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
 
-  List<_AdminTicket> get _komplainInAppliedMonth => _tickets.where((t) {
+  List<AdminTicket> get _komplainInAppliedMonth => _tickets.where((t) {
         return t.jenis == 'Komplain' &&
             t.periodMonth.year == _appliedMonth.year &&
             t.periodMonth.month == _appliedMonth.month;
@@ -555,14 +475,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ? _remoteDashboard!.total
           : _komplainInAppliedMonth.length;
 
-  List<_TechnicianPerfRow> get _technicianPerformanceRows {
+  List<TechnicianPerfRow> get _technicianPerformanceRows {
     if (_syncedFromApi && _remoteDashboard != null) {
       return _remoteDashboard!.teknisiPerforma.map((row) {
         final ratingRaw = row['rating_rata_rata'];
         final rating = ratingRaw == null
             ? null
             : double.tryParse(ratingRaw.toString());
-        return _TechnicianPerfRow(
+        return TechnicianPerfRow(
           namaTeknisi: row['name']?.toString() ?? 'Teknisi IT',
           totalSelesai:
               int.tryParse(row['total_komplain']?.toString() ?? '0') ?? 0,
@@ -588,7 +508,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         .toList();
     if (completed.isEmpty) return const [];
 
-    final grouped = <String, List<_AdminTicket>>{};
+    final grouped = <String, List<AdminTicket>>{};
     for (final ticket in completed) {
       final tech = (ticket.teknisi ?? 'Belum Ditugaskan').split(' — ').first;
       grouped.putIfAbsent(tech, () => []).add(ticket);
@@ -600,7 +520,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       final avgRating = rated.isEmpty
           ? null
           : rated.map((t) => t.rating!).reduce((a, b) => a + b) / rated.length;
-      return _TechnicianPerfRow(
+      return TechnicianPerfRow(
         namaTeknisi: entry.key,
         totalSelesai: list.length,
         ratingRataRata: avgRating,
@@ -616,7 +536,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return rows;
   }
 
-  List<_AdminTicket> get _filteredTickets {
+  List<AdminTicket> get _filteredTickets {
     final query = _searchController.text.trim().toLowerCase();
 
     return _tickets.where((ticket) {
@@ -812,10 +732,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
-  Future<void> _showTindakLanjutSheet(_AdminTicket ticket) async {
-    final result = await showGlassBottomSheet<_TindakLanjutResult>(
+  Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
+    final result = await showGlassBottomSheet<TindakLanjutResult>(
       context: context,
-      builder: (_) => _TindakLanjutSheet(
+      builder: (_) => AdminTindakLanjutSheet(
         ticket: ticket,
         statusOptions: _statusOptions,
         daftarTeknisi: _daftarTeknisi,
@@ -831,7 +751,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         ticket.prioritas = result.prioritas;
         ticket.logs.insert(
           0,
-          _AdminLogEntry(
+          AdminLogEntry(
             status: result.status,
             teknisi: result.teknisi ?? 'Belum Ditugaskan',
             catatan: result.catatan.isEmpty
@@ -850,7 +770,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
-  Future<void> _showDetailHistoriDialog(_AdminTicket ticket) async {
+  Future<void> _showDetailHistoriDialog(AdminTicket ticket) async {
     final Future<TicketDetail?> remoteDetailFuture = () async {
       try {
         if (ticket.jenis == 'Permintaan') {
@@ -1138,29 +1058,29 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     LiquidHaptics.selection();
     setState(() {
       _selectedStatusFilter = statusFilter;
-      _activeSection = _AdminSection.listPermintaan;
+      _activeSection = AdminSection.listPermintaan;
       _currentTabIndex = 1;
       _isNavVisible = true;
     });
   }
 
-  void _selectSection(_AdminSection section) {
+  void _selectSection(AdminSection section) {
     LiquidHaptics.selection();
     setState(() {
       _activeSection = section;
       _currentTabIndex = switch (section) {
-        _AdminSection.dashboardKomplain || _AdminSection.laporanKomplain => 0,
-        _AdminSection.listPermintaan => 1,
-        _AdminSection.monitoringSmart || _AdminSection.monitoringSerenic => 2,
-        _AdminSection.masterUser || _AdminSection.masterAplikasi => 3,
+        AdminSection.dashboardKomplain || AdminSection.laporanKomplain => 0,
+        AdminSection.listPermintaan => 1,
+        AdminSection.monitoringSmart || AdminSection.monitoringSerenic => 2,
+        AdminSection.masterUser || AdminSection.masterAplikasi => 3,
       };
       _isNavVisible = true;
     });
     _loadSectionData(section);
   }
 
-  Future<void> _loadSectionData(_AdminSection section) async {
-    if (section == _AdminSection.monitoringSmart) {
+  Future<void> _loadSectionData(AdminSection section) async {
+    if (section == AdminSection.monitoringSmart) {
       if (mounted) setState(() => _isLoadingSectionData = true);
       try {
         final data = await ApiService.instance.getAdminMonitoringSmart();
@@ -1172,17 +1092,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       } catch (_) {
         if (mounted) setState(() => _isLoadingSectionData = false);
       }
-    } else if (section == _AdminSection.monitoringSerenic) {
+    } else if (section == AdminSection.monitoringSerenic) {
       try {
         final list = await ApiService.instance.getAdminSerenicUnsentEncounters();
         if (mounted) setState(() => _remoteSerenicEncounters = list);
       } catch (_) {}
-    } else if (section == _AdminSection.masterUser) {
+    } else if (section == AdminSection.masterUser) {
       try {
         final users = await ApiService.instance.getAdminUsers();
         if (mounted) setState(() => _remoteUsers = users);
       } catch (_) {}
-    } else if (section == _AdminSection.masterAplikasi) {
+    } else if (section == AdminSection.masterAplikasi) {
       try {
         final apps = await ApiService.instance.getAdminAplikasi();
         if (mounted) setState(() => _remoteAplikasi = apps);
@@ -1204,7 +1124,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.check_circle_rounded,
       );
-      _loadSectionData(_AdminSection.monitoringSmart);
+      _loadSectionData(AdminSection.monitoringSmart);
     } on ApiException catch (e) {
       if (!mounted) return;
       showGlassSnackBar(
@@ -1234,7 +1154,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.check_circle_rounded,
       );
-      _loadSectionData(_AdminSection.monitoringSerenic);
+      _loadSectionData(AdminSection.monitoringSerenic);
     } on ApiException catch (e) {
       if (!mounted) return;
       showGlassSnackBar(
@@ -1254,11 +1174,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Future<void> _showAdminMenuSheet() async {
-    bool expandDashboard = _activeSection != _AdminSection.masterUser &&
-        _activeSection != _AdminSection.masterAplikasi;
+    bool expandDashboard = _activeSection != AdminSection.masterUser &&
+        _activeSection != AdminSection.masterAplikasi;
     bool expandMaster = !expandDashboard;
 
-    final picked = await showGlassBottomSheet<_AdminSection>(
+    final picked = await showGlassBottomSheet<AdminSection>(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
@@ -1269,7 +1189,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
             Widget menuTile({
               required String title,
-              required _AdminSection section,
+              required AdminSection section,
             }) {
               final selected = _activeSection == section;
               return ListTile(
@@ -1368,23 +1288,23 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   if (expandDashboard) ...[
                     menuTile(
                       title: 'Dashboard Komplain',
-                      section: _AdminSection.dashboardKomplain,
+                      section: AdminSection.dashboardKomplain,
                     ),
                     menuTile(
                       title: 'List Permintaan',
-                      section: _AdminSection.listPermintaan,
+                      section: AdminSection.listPermintaan,
                     ),
                     menuTile(
                       title: 'Monitoring Smart',
-                      section: _AdminSection.monitoringSmart,
+                      section: AdminSection.monitoringSmart,
                     ),
                     menuTile(
                       title: 'Monitoring Serenic',
-                      section: _AdminSection.monitoringSerenic,
+                      section: AdminSection.monitoringSerenic,
                     ),
                     menuTile(
                       title: 'Laporan Komplain',
-                      section: _AdminSection.laporanKomplain,
+                      section: AdminSection.laporanKomplain,
                     ),
                   ],
 
@@ -1417,11 +1337,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   if (expandMaster) ...[
                     menuTile(
                       title: 'User',
-                      section: _AdminSection.masterUser,
+                      section: AdminSection.masterUser,
                     ),
                     menuTile(
                       title: 'Aplikasi SIMRS',
-                      section: _AdminSection.masterAplikasi,
+                      section: AdminSection.masterAplikasi,
                     ),
                   ],
                 ],
@@ -1468,29 +1388,29 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ];
 
     final pageTitle = switch (_activeSection) {
-      _AdminSection.dashboardKomplain => 'Dashboard Komplain',
-      _AdminSection.listPermintaan => 'List Permintaan',
-      _AdminSection.monitoringSmart => 'Monitoring Smart',
-      _AdminSection.monitoringSerenic => 'Monitoring Serenic',
-      _AdminSection.laporanKomplain => 'Laporan Komplain',
-      _AdminSection.masterUser => 'Master User',
-      _AdminSection.masterAplikasi => 'Aplikasi SIMRS',
+      AdminSection.dashboardKomplain => 'Dashboard Komplain',
+      AdminSection.listPermintaan => 'List Permintaan',
+      AdminSection.monitoringSmart => 'Monitoring Smart',
+      AdminSection.monitoringSerenic => 'Monitoring Serenic',
+      AdminSection.laporanKomplain => 'Laporan Komplain',
+      AdminSection.masterUser => 'Master User',
+      AdminSection.masterAplikasi => 'Aplikasi SIMRS',
     };
 
-    final isMasterGroup = _activeSection == _AdminSection.masterUser ||
-        _activeSection == _AdminSection.masterAplikasi;
+    final isMasterGroup = _activeSection == AdminSection.masterUser ||
+        _activeSection == AdminSection.masterAplikasi;
 
     final quickSubmenus = isMasterGroup
         ? const [
-            ('User', _AdminSection.masterUser),
-            ('Aplikasi SIMRS', _AdminSection.masterAplikasi),
+            ('User', AdminSection.masterUser),
+            ('Aplikasi SIMRS', AdminSection.masterAplikasi),
           ]
         : const [
-            ('Dashboard Komplain', _AdminSection.dashboardKomplain),
-            ('List Permintaan', _AdminSection.listPermintaan),
-            ('Monitoring Smart', _AdminSection.monitoringSmart),
-            ('Monitoring Serenic', _AdminSection.monitoringSerenic),
-            ('Laporan Komplain', _AdminSection.laporanKomplain),
+            ('Dashboard Komplain', AdminSection.dashboardKomplain),
+            ('List Permintaan', AdminSection.listPermintaan),
+            ('Monitoring Smart', AdminSection.monitoringSmart),
+            ('Monitoring Serenic', AdminSection.monitoringSerenic),
+            ('Laporan Komplain', AdminSection.laporanKomplain),
           ];
 
     return Scaffold(
@@ -1503,16 +1423,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         onTap: (index) {
           switch (index) {
             case 0:
-              _selectSection(_AdminSection.dashboardKomplain);
+              _selectSection(AdminSection.dashboardKomplain);
               break;
             case 1:
-              _selectSection(_AdminSection.listPermintaan);
+              _selectSection(AdminSection.listPermintaan);
               break;
             case 2:
-              _selectSection(_AdminSection.monitoringSmart);
+              _selectSection(AdminSection.monitoringSmart);
               break;
             case 3:
-              _selectSection(_AdminSection.masterUser);
+              _selectSection(AdminSection.masterUser);
               break;
           }
         },
@@ -1774,20 +1694,37 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                   const SizedBox(height: 16),
 
-                  if (_activeSection == _AdminSection.dashboardKomplain)
+                  if (_activeSection == AdminSection.dashboardKomplain)
                     ..._buildDashboardKomplainTab(context, isDark)
-                  else if (_activeSection == _AdminSection.listPermintaan)
+                  else if (_activeSection == AdminSection.listPermintaan)
                     ..._buildTicketsTab(context, isDark, filtered)
-                  else if (_activeSection == _AdminSection.monitoringSmart)
-                    ..._buildMonitoringSmartSection(context, isDark)
-                  else if (_activeSection == _AdminSection.monitoringSerenic)
-                    ..._buildMonitoringSerenicSection(context, isDark)
-                  else if (_activeSection == _AdminSection.laporanKomplain)
+                  else if (_activeSection == AdminSection.monitoringSmart)
+                    AdminMonitoringSmartSection(
+                      isDark: isDark,
+                      isLoading: _isLoadingSectionData,
+                      nowLabel: _formatNowTime(),
+                      remoteData: _remoteMonitoringSmart,
+                      onCancelQuery: _handleCancelSmartQuery,
+                    )
+                  else if (_activeSection == AdminSection.monitoringSerenic)
+                    AdminMonitoringSerenicSection(
+                      unsentEncounters: _remoteSerenicEncounters,
+                      onSendAction: _handleSerenicSend,
+                    )
+                  else if (_activeSection == AdminSection.laporanKomplain)
                     ..._buildLaporanKomplainSection(context, isDark)
-                  else if (_activeSection == _AdminSection.masterUser)
-                    ..._buildMasterTab(context, isDark)
+                  else if (_activeSection == AdminSection.masterUser)
+                    AdminMasterUserSection(
+                      teknisiList: _resolvedMasterUsers,
+                      units: _unitFilterOptions
+                          .where((u) => u != 'Semua Unit')
+                          .toList(),
+                    )
                   else
-                    ..._buildMasterAplikasiSection(context, isDark),
+                    AdminMasterAplikasiSection(
+                      isDark: isDark,
+                      remoteAplikasi: _remoteAplikasi,
+                    ),
                 ],
               ),
             ),
@@ -2124,7 +2061,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     BuildContext context, {
     required bool isDark,
     required String bulanLabel,
-    required List<_TechnicianPerfRow> rows,
+    required List<TechnicianPerfRow> rows,
   }) {
     final accent = DashboardV2Tokens.primaryIcon(context);
     return GlassSurface(
@@ -2266,7 +2203,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   List<Widget> _buildTicketsTab(
     BuildContext context,
     bool isDark,
-    List<_AdminTicket> filtered,
+    List<AdminTicket> filtered,
   ) {
     return [
       // Card Pencarian & Filter (BackdropFilter aktif #1/2)
@@ -2449,515 +2386,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ];
   }
 
-  List<Widget> _buildMonitoringSmartSection(BuildContext context, bool isDark) {
-    final nowLabel = _formatNowTime();
-    final appsMap = Map<String, dynamic>.from(
-      _remoteMonitoringSmart?['apps'] as Map? ?? const {},
-    );
-    final dbMap = Map<String, dynamic>.from(
-      _remoteMonitoringSmart?['database'] as Map? ?? const {},
-    );
-
-    ({
-      String title,
-      String? tag,
-      bool isOk,
-      String statusCode,
-      String latency,
-      String checkedAt,
-    }) parseApp(
-      String key,
-      String title, {
-      String? tag,
-      required String fallbackLatency,
-    }) {
-      final raw = appsMap[key];
-      if (raw is Map) {
-        final isOk = raw['is_ok'] == true;
-        final code = raw['status_code']?.toString() ?? '-';
-        final lat = raw['latency_ms'] != null ? '${raw['latency_ms']} ms' : '-';
-        final checked = raw['checked_at']?.toString() ?? nowLabel;
-        return (
-          title: title,
-          tag: tag,
-          isOk: isOk,
-          statusCode: code,
-          latency: lat,
-          checkedAt: checked,
-        );
-      }
-      return (
-        title: title,
-        tag: tag,
-        isOk: true,
-        statusCode: '200',
-        latency: fallbackLatency,
-        checkedAt: nowLabel,
-      );
-    }
-
-    final services = [
-      parseApp(
-        'smartV1',
-        'Monitoring SmartV1',
-        tag: 'Apache',
-        fallbackLatency: '1310 ms',
-      ),
-      parseApp('daftarOnline', 'Monitoring DATOL', fallbackLatency: '874 ms'),
-      parseApp('monitoringJavaP', 'Monitoring Java(P)', fallbackLatency: '14 ms'),
-      parseApp('monitoringJavaS', 'Monitoring Java(S)', fallbackLatency: '10 ms'),
-    ];
-
-    final dbOk = dbMap.isEmpty ? true : (dbMap['ok'] == true);
-    final dbLastUpdated = dbMap['last_updated']?.toString() ?? nowLabel;
-    final dbActiveTotal = dbMap['active_total']?.toString() ?? '0';
-    final dbOver2Min = dbMap['active_over_2min']?.toString() ?? '0';
-
-    return [
-      if (_isLoadingSectionData)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 10),
-          child: LinearProgressIndicator(minHeight: 3),
-        ),
-      // 4 Kartu Monitoring Layanan (grid 2 kolom responsif)
-      LiquidStaggeredEntrance(
-        index: 1,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final twoCols = constraints.maxWidth >= 300;
-            final cardWidth = twoCols
-                ? (constraints.maxWidth - 10) / 2
-                : constraints.maxWidth;
-
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: services.map((svc) {
-                final badgeBg = svc.isOk
-                    ? const Color(0xFFDCFCE7)
-                    : const Color(0xFFFEE2E2);
-                final badgeFg = svc.isOk
-                    ? const Color(0xFF15803D)
-                    : const Color(0xFFB91C1C);
-
-                return SizedBox(
-                  width: cardWidth,
-                  child: GlassSurface(
-                    variant: GlassSurfaceVariant.frosted,
-                    tier: GlassSurfaceTier.simulated,
-                    borderRadius: BorderRadius.circular(22),
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          svc.title,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: DashboardV2Tokens.primaryText(context),
-                          ),
-                        ),
-                        if (svc.tag != null) ...[
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0284C7),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              svc.tag!,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: badgeBg,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Icon(
-                                svc.isOk
-                                    ? Icons.check_circle_rounded
-                                    : Icons.error_rounded,
-                                size: 17,
-                                color: badgeFg,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    svc.isOk ? 'SEHAT' : 'GANGGUAN',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: badgeFg,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Last check: ${svc.checkedAt}',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: DashboardV2Tokens.subtitleText(
-                                        context,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Divider(
-                          height: 1,
-                          color: (isDark
-                                  ? Colors.white
-                                  : DashboardV2Tokens.textPrimary)
-                              .withValues(alpha: 0.08),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Status Code',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: DashboardV2Tokens.subtitleText(context),
-                              ),
-                            ),
-                            Text(
-                              svc.statusCode,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: DashboardV2Tokens.primaryText(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Latency',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: DashboardV2Tokens.subtitleText(context),
-                              ),
-                            ),
-                            Text(
-                              svc.latency,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: DashboardV2Tokens.primaryText(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-      ),
-
-      const SizedBox(height: 16),
-
-      // Kartu Monitoring Database SMART (BackdropFilter aktif #1/2)
-      LiquidStaggeredEntrance(
-        index: 2,
-        child: GlassSurface(
-          variant: GlassSurfaceVariant.frosted,
-          tier: GlassSurfaceTier.standard,
-          borderRadius: BorderRadius.circular(24),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.storage_rounded,
-                    size: 20,
-                    color: DashboardV2Tokens.primaryIcon(context),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Monitoring Database SMART',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: DashboardV2Tokens.primaryText(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _buildDbMetricTile(
-                context,
-                isDark: isDark,
-                title: 'Cek Status',
-                subtitle: 'Terakhir update: $dbLastUpdated',
-                value: dbOk ? 'Normal' : 'Offline',
-              ),
-              const SizedBox(height: 8),
-              _buildDbMetricTile(
-                context,
-                isDark: isDark,
-                title: 'Total Koneksi Active',
-                subtitle: 'Koneksi aktif PostgreSQL SMART',
-                value: dbActiveTotal,
-              ),
-              const SizedBox(height: 8),
-              _buildDbMetricTile(
-                context,
-                isDark: isDark,
-                title: 'Query berjalan diatas 2 menit',
-                subtitle: 'Long-running query terdeteksi',
-                value: dbOver2Min,
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  GlassButton(
-                    variant: GlassButtonVariant.primary,
-                    label: 'Cancel All Query > 1 Menit',
-                    onPressed: () => _handleCancelSmartQuery(
-                      'over_1min',
-                      'Cancel All Query > 1 Menit',
-                    ),
-                  ),
-                  GlassButton(
-                    variant: GlassButtonVariant.glass,
-                    label: 'Cancel All Query > 2 Menit',
-                    onPressed: () => _handleCancelSmartQuery(
-                      'over_2min',
-                      'Cancel All Query > 2 Menit',
-                    ),
-                  ),
-                  GlassButton(
-                    variant: GlassButtonVariant.destructive,
-                    label: 'Cancel All',
-                    onPressed: () =>
-                        _handleCancelSmartQuery('all', 'Cancel All Query'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    ];
-  }
-
-  Widget _buildDbMetricTile(
-    BuildContext context, {
-    required bool isDark,
-    required String title,
-    required String subtitle,
-    required String value,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : const Color(0xFFF0F9FF),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: (isDark ? Colors.white : DashboardV2Tokens.iconPrimary)
-              .withValues(alpha: 0.14),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: DashboardV2Tokens.primaryText(context),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: DashboardV2Tokens.subtitleText(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: DashboardV2Tokens.primaryIcon(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildMonitoringSerenicSection(
-    BuildContext context,
-    bool isDark,
-  ) {
-    final accent = DashboardV2Tokens.primaryIcon(context);
-    return [
-      LiquidStaggeredEntrance(
-        index: 1,
-        child: GlassSurface(
-          variant: GlassSurfaceVariant.tinted,
-          tier: GlassSurfaceTier.premium,
-          borderRadius: BorderRadius.circular(24),
-          padding: const EdgeInsets.all(18),
-          child: const Row(
-            children: [
-              Icon(Icons.sync_alt_rounded, color: Colors.white, size: 28),
-              SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Monitoring Integrasi Serenic',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Pantau antrean Encounter (Prerequisites, New Encounter, Completed Encounter).',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: DashboardV2Tokens.tintedSubtitle,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 14),
-      LiquidStaggeredEntrance(
-        index: 2,
-        child: GlassSurface(
-          variant: GlassSurfaceVariant.frosted,
-          tier: GlassSurfaceTier.standard,
-          borderRadius: BorderRadius.circular(24),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Aksi Sinkronisasi Encounter',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: DashboardV2Tokens.primaryText(context),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  GlassButton(
-                    variant: GlassButtonVariant.primary,
-                    icon: Icons.send_rounded,
-                    label: 'Kirim Prerequisites',
-                    onPressed: () => _handleSerenicSend(
-                      'prerequisites',
-                      'Serenic Prerequisites',
-                    ),
-                  ),
-                  GlassButton(
-                    variant: GlassButtonVariant.glass,
-                    icon: Icons.add_task_rounded,
-                    label: 'New Encounter',
-                    onPressed: () => _handleSerenicSend(
-                      'new-ecounter',
-                      'Serenic New Encounter',
-                    ),
-                  ),
-                  GlassButton(
-                    variant: GlassButtonVariant.glass,
-                    icon: Icons.task_alt_rounded,
-                    label: 'Completed Encounter',
-                    onPressed: () => _handleSerenicSend(
-                      'completed-ecounter',
-                      'Serenic Completed Encounter',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Icon(Icons.info_outline_rounded, size: 16, color: accent),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _remoteSerenicEncounters.isEmpty
-                          ? 'Belum ada antrean unsent encounter hari ini.'
-                          : '${_remoteSerenicEncounters.length} antrean unsent encounter siap dikirim.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: DashboardV2Tokens.subtitleText(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    ];
-  }
+  List<String> get _resolvedMasterUsers => _remoteUsers.isNotEmpty
+      ? _remoteUsers.map((u) {
+          final name = u['name']?.toString() ?? '-';
+          final email = u['email']?.toString() ?? '';
+          final active = (u['is_active'] as num?)?.toInt() == 1 ? 'Aktif' : 'Nonaktif';
+          return email.isNotEmpty ? '$name — $email ($active)' : '$name ($active)';
+        }).toList()
+      : (_liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi);
 
   List<Widget> _buildLaporanKomplainSection(BuildContext context, bool isDark) {
     final bulanLabel = _formatMonthYear(_appliedMonth);
@@ -3027,259 +2463,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ];
   }
 
-  List<Widget> _buildMasterAplikasiSection(BuildContext context, bool isDark) {
-    final accent = DashboardV2Tokens.primaryIcon(context);
-    final apps = _remoteAplikasi.isNotEmpty
-        ? _remoteAplikasi
-            .map(
-              (a) => (
-                nama: a['nama_aplikasi']?.toString() ?? 'Aplikasi SIMRS',
-                kategori: a['url']?.toString() ?? '-',
-                status: 'Aktif',
-              ),
-            )
-            .toList()
-        : const [
-            (
-              nama: 'SIMRS SmartV1',
-              kategori: 'Core Hospital System',
-              status: 'Aktif',
-            ),
-            (
-              nama: 'Portal Permintaan & Komplain IT',
-              kategori: 'Helpdesk & Ticketing',
-              status: 'Aktif',
-            ),
-            (
-              nama: 'DATOL RSAB Harapan Kita',
-              kategori: 'Data Online & Integrasi',
-              status: 'Aktif',
-            ),
-            (
-              nama: 'Serenic SatuSehat Bridge',
-              kategori: 'Interoperabilitas Kemenkes',
-              status: 'Aktif',
-            ),
-          ];
-
-    return [
-      LiquidStaggeredEntrance(
-        index: 1,
-        child: GlassSurface(
-          variant: GlassSurfaceVariant.frosted,
-          tier: GlassSurfaceTier.standard,
-          borderRadius: BorderRadius.circular(24),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.apps_rounded, color: accent, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Daftar Aplikasi SIMRS (${apps.length})',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: DashboardV2Tokens.primaryText(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ...apps.map(
-                (app) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : Colors.white.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: (isDark
-                                ? Colors.white
-                                : DashboardV2Tokens.textPrimary)
-                            .withValues(alpha: 0.08),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.web_asset_rounded, color: accent, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                app.nama,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: DashboardV2Tokens.primaryText(context),
-                                ),
-                              ),
-                              Text(
-                                app.kategori,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: DashboardV2Tokens.subtitleText(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            app.status,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF15803D),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildMasterTab(BuildContext context, bool isDark) {
-    final accent = DashboardV2Tokens.primaryIcon(context);
-    final units = _unitFilterOptions.where((u) => u != 'Semua Unit').toList();
-    final teknisiList = _remoteUsers.isNotEmpty
-        ? _remoteUsers.map((u) {
-            final name = u['name']?.toString() ?? '-';
-            final email = u['email']?.toString() ?? '';
-            final active = (u['is_active'] as num?)?.toInt() == 1
-                ? 'Aktif'
-                : 'Nonaktif';
-            return email.isNotEmpty
-                ? '$name — $email ($active)'
-                : '$name ($active)';
-          }).toList()
-        : (_liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi);
-
-    return [
-      LiquidStaggeredEntrance(
-        index: 1,
-        child: GlassSurface(
-          variant: GlassSurfaceVariant.frosted,
-          tier: GlassSurfaceTier.standard,
-          borderRadius: BorderRadius.circular(24),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.engineering_outlined, color: accent, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Master Teknisi IT (${teknisiList.length})',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: DashboardV2Tokens.primaryText(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ...teknisiList.map(
-                (tech) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.verified_user_outlined,
-                        size: 16,
-                        color: accent,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          tech,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: DashboardV2Tokens.primaryText(context),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 14),
-      LiquidStaggeredEntrance(
-        index: 2,
-        child: GlassSurface(
-          variant: GlassSurfaceVariant.frosted,
-          tier: GlassSurfaceTier.simulated,
-          borderRadius: BorderRadius.circular(24),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.apartment_rounded, color: accent, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Master Unit Kerja (${units.length})',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: DashboardV2Tokens.primaryText(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: units
-                    .map(
-                      (u) => GlassChip(
-                        label: u,
-                        selected: false,
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ];
-  }
-
-  Widget _buildTicketCard(_AdminTicket ticket) {
+  Widget _buildTicketCard(AdminTicket ticket) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = DashboardV2Tokens.primaryIcon(context);
     final isPermintaan = ticket.jenis == 'Permintaan';
@@ -3483,251 +2667,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _TindakLanjutResult {
-  final String status;
-  final String? teknisi;
-  final String prioritas;
-  final String catatan;
-
-  const _TindakLanjutResult({
-    required this.status,
-    required this.teknisi,
-    required this.prioritas,
-    required this.catatan,
-  });
-}
-
-class _TindakLanjutSheet extends StatefulWidget {
-  final _AdminTicket ticket;
-  final List<String> statusOptions;
-  final List<String> daftarTeknisi;
-  final List<String> prioritasOptions;
-
-  const _TindakLanjutSheet({
-    required this.ticket,
-    required this.statusOptions,
-    required this.daftarTeknisi,
-    required this.prioritasOptions,
-  });
-
-  @override
-  State<_TindakLanjutSheet> createState() => _TindakLanjutSheetState();
-}
-
-class _TindakLanjutSheetState extends State<_TindakLanjutSheet> {
-  late String _draftStatus;
-  String? _draftTeknisi;
-  late String _draftPrioritas;
-  final TextEditingController _catatanController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _draftStatus = widget.statusOptions.contains(widget.ticket.status)
-        ? widget.ticket.status
-        : 'Proses';
-    _draftTeknisi = widget.ticket.teknisi ?? widget.daftarTeknisi.first;
-    _draftPrioritas = widget.ticket.prioritas;
-  }
-
-  @override
-  void dispose() {
-    _catatanController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = DashboardV2Tokens.primaryIcon(context);
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        4,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tindak Lanjut Tiket',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: DashboardV2Tokens.primaryText(context),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '#${widget.ticket.ticketNo} • ${widget.ticket.unitKerja}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: accent,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Tutup',
-                icon: Icon(
-                  Icons.close_rounded,
-                  color: DashboardV2Tokens.primaryText(context),
-                ),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Ubah Status
-          Text(
-            'Ubah Status Tiket',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: DashboardV2Tokens.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: widget.statusOptions.map((st) {
-              return GlassChip(
-                label: st,
-                selected: _draftStatus == st,
-                onSelected: (_) => setState(() => _draftStatus = st),
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Assign Teknisi
-          Text(
-            'Assign Teknisi IT',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: DashboardV2Tokens.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: widget.daftarTeknisi.map((tech) {
-              return GlassChip(
-                label: tech,
-                icon: Icons.engineering_outlined,
-                selected: _draftTeknisi == tech,
-                onSelected: (_) => setState(() => _draftTeknisi = tech),
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Prioritas
-          Text(
-            'Prioritas Tiket',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: DashboardV2Tokens.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: widget.prioritasOptions.map((prio) {
-              return GlassChip(
-                label: prio,
-                selected: _draftPrioritas == prio,
-                selectedColor: prio == 'Urgent'
-                    ? LiquidGlassTokens.accentRed
-                    : null,
-                onSelected: (_) => setState(() => _draftPrioritas = prio),
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Catatan pengerjaan
-          Text(
-            'Catatan Pengerjaan / Solusi',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: DashboardV2Tokens.primaryText(context),
-            ),
-          ),
-          const SizedBox(height: 8),
-          GlassTextFormField(
-            controller: _catatanController,
-            minLines: 2,
-            maxLines: 4,
-            decoration: InputDecoration(
-              hintText: 'Tulis catatan pemeriksaan atau solusi pengerjaan...',
-              prefixIcon: Icon(
-                Icons.note_alt_outlined,
-                size: 20,
-                color: accent,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          Row(
-            children: [
-              Expanded(
-                child: GlassButton(
-                  variant: GlassButtonVariant.glass,
-                  onPressed: () => Navigator.pop(context),
-                  label: 'Batal',
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: GlassButton(
-                  variant: GlassButtonVariant.primary,
-                  icon: Icons.check_circle_outline_rounded,
-                  onPressed: () => Navigator.pop(
-                    context,
-                    _TindakLanjutResult(
-                      status: _draftStatus,
-                      teknisi: _draftTeknisi,
-                      prioritas: _draftPrioritas,
-                      catatan: _catatanController.text.trim(),
-                    ),
-                  ),
-                  label: 'Simpan Tindak Lanjut',
-                ),
-              ),
-            ],
-          ),
-          if (!isDark) const SizedBox(height: 4),
-        ],
-      ),
     );
   }
 }

@@ -1,0 +1,47 @@
+import '../../../core/network/api_client.dart';
+
+class LoginUserResult {
+  const LoginUserResult({
+    required this.id,
+    required this.name,
+    required this.username,
+    required this.email,
+    required this.roleId,
+    required this.isTeknisi,
+    required this.isAdmin,
+  });
+
+  final int id;
+  final String name;
+  final String username;
+  final String email;
+  final int roleId;
+  final int isTeknisi;
+  final bool isAdmin;
+}
+
+class AuthRepository {
+  AuthRepository(this._api);
+
+  final MobileApiClient _api;
+
+  Future<LoginUserResult> login({
+    required String username,
+    required String password,
+  }) async {
+    final res = await _api.postJson('login', {
+      'username': username,
+      'password': password,
+    });
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    return LoginUserResult(
+      id: (data['id'] as num?)?.toInt() ?? 0,
+      name: data['name']?.toString() ?? username,
+      username: data['username']?.toString() ?? username,
+      email: data['email']?.toString() ?? '',
+      roleId: (data['role_id'] as num?)?.toInt() ?? 0,
+      isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
+      isAdmin: data['is_admin'] == true,
+    );
+  }
+}

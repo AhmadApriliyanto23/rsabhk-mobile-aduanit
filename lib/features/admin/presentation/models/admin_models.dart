@@ -1,0 +1,99 @@
+/// Model presentasi terstruktur untuk modul Admin IT.
+enum AdminSection {
+  dashboardKomplain,
+  listPermintaan,
+  monitoringSmart,
+  monitoringSerenic,
+  laporanKomplain,
+  masterUser,
+  masterAplikasi,
+}
+
+class AdminLogEntry {
+  const AdminLogEntry({
+    required this.status,
+    required this.teknisi,
+    required this.catatan,
+    required this.waktu,
+  });
+
+  final String status;
+  final String teknisi;
+  final String catatan;
+  final String waktu;
+}
+
+class AdminTicket {
+  AdminTicket({
+    required this.ticketNo,
+    required this.jenis,
+    required this.unitKerja,
+    required this.pelapor,
+    required this.noTelepon,
+    required this.judul,
+    required this.keterangan,
+    required this.tanggal,
+    required this.status,
+    DateTime? periodMonth,
+    this.teknisi,
+    this.prioritas = 'Normal',
+    this.rating,
+    this.processMinutes = 10,
+    this.resolveMinutes = 22,
+    List<AdminLogEntry>? logs,
+  })  : periodMonth = periodMonth ?? DateTime(2026, 11),
+        logs = logs ?? [];
+
+  final String ticketNo;
+  final String jenis; // 'Permintaan' atau 'Komplain'
+  final String unitKerja;
+  final String pelapor;
+  final String noTelepon;
+  final String judul;
+  final String keterangan;
+  final String tanggal;
+  final DateTime periodMonth;
+  String status;
+  String? teknisi;
+  String prioritas;
+  double? rating;
+  int processMinutes;
+  int resolveMinutes;
+  final List<AdminLogEntry> logs;
+}
+
+class TechnicianPerfRow {
+  const TechnicianPerfRow({
+    required this.namaTeknisi,
+    required this.totalSelesai,
+    required this.ratingRataRata,
+    required this.jumlahUlasan,
+    required this.prosesUnder15,
+    required this.prosesOverEq15,
+    required this.selesaiUnder30,
+    required this.selesaiOverEq30,
+  });
+
+  final String namaTeknisi;
+  final int totalSelesai;
+  final double? ratingRataRata;
+  final int jumlahUlasan;
+  final int prosesUnder15;
+  final int prosesOverEq15;
+  final int selesaiUnder30;
+  final int selesaiOverEq30;
+}
+
+class TindakLanjutResult {
+  const TindakLanjutResult({
+    required this.status,
+    required this.teknisi,
+    required this.prioritas,
+    required this.catatan,
+  });
+
+  final String status;
+  final String? teknisi;
+  final String prioritas;
+  final String catatan;
+}

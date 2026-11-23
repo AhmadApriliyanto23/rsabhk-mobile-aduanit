@@ -10,67 +10,18 @@
 //    - Production        : https://<HOST-PRODUCTION>/api/v1
 // ============================================================
 
-import 'dart:convert';
-
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:http/http.dart' as http;
 
-// ------------------------------------------------------------------
-// KONFIGURASI — ubah hanya di sini jika ingin ganti URL atau timeout
-// ------------------------------------------------------------------
-class ApiConfig {
-  static const String _envBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: '',
-  );
+import '../core/network/api_client.dart';
+import '../features/admin/data/admin_monitoring_repository.dart';
+import '../features/admin/data/admin_repository.dart';
+import '../features/auth/data/auth_repository.dart';
 
-  /// Base URL harus diakhiri dengan /api/v1 (tanpa trailing slash).
-  /// Default lokal otomatis:
-  /// - Android Emulator  : http://10.0.2.2:8000/api/v1
-  /// - Web/iOS/Desktop   : http://127.0.0.1:8000/api/v1
-  /// Override untuk perangkat fisik / server staging:
-  ///   flutter run --dart-define=API_BASE_URL=http://172.16.111.242:8000/api/v1
-  static String get baseUrl {
-    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000/api/v1';
-    }
-    return 'http://127.0.0.1:8000/api/v1';
-  }
-
-  /// Timeout per request
-  static const Duration timeout = Duration(seconds: 15);
-}
-
-// ------------------------------------------------------------------
-// EXCEPTION — semua error API dilempar sebagai ApiException
-// ------------------------------------------------------------------
-class ApiException implements Exception {
-  const ApiException(this.statusCode, this.message, {this.errors});
-
-  final int statusCode;
-  final String message;
-  final Object? errors; // Map<String, List<String>> untuk error validasi 422
-
-  @override
-  String toString() => 'ApiException($statusCode): $message';
-
-  /// Ambil pesan validasi per field, cocok untuk tampil di Form.
-  /// Contoh: errors['email']?.first
-  Map<String, List<String>> get fieldErrors {
-    if (errors is Map) {
-      return (errors as Map).map(
-        (k, v) => MapEntry(
-          k.toString(),
-          (v as List).map((e) => e.toString()).toList(),
-        ),
-      );
-    }
-    return {};
-  }
-}
+export '../core/network/api_client.dart';
+export '../features/admin/data/admin_monitoring_repository.dart';
+export '../features/admin/data/admin_repository.dart';
+export '../features/auth/data/auth_repository.dart';
 
 // ------------------------------------------------------------------
 // MODEL — hasil tiket setelah submit permintaan / komplain
@@ -149,97 +100,24 @@ class FormOptions {
       .toList();
 }
 
-// ------------------------------------------------------------------
-// INTERNAL HTTP CLIENT — tidak perlu diakses langsung dari UI
-// ------------------------------------------------------------------
-class _MobileApiClient {
-  _MobileApiClient()
-    : _baseUri = Uri.parse(
-        '${ApiConfig.baseUrl.replaceFirst(RegExp(r'/$'), '')}/',
-      ),
-      _client = http.Client();
-
-  final Uri _baseUri;
-  final http.Client _client;
-
-  Uri _endpoint(String path, {Map<String, String>? query}) =>
-      _baseUri.resolve(path).replace(queryParameters: query);
-
-  Future<Map<String, dynamic>> get(
-    String path, {
-    Map<String, String>? query,
-  }) async {
-    final response = await _client
-        .get(
-          _endpoint(path, query: query),
-          headers: {'Accept': 'application/json'},
-        )
-        .timeout(ApiConfig.timeout);
-    return _decode(response);
-  }
-
-  Future<Map<String, dynamic>> postJson(
-    String path,
-    Map<String, dynamic> payload,
-  ) async {
-    final response = await _client
-        .post(
-          _endpoint(path),
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode(payload),
-        )
-        .timeout(ApiConfig.timeout);
-    return _decode(response);
-  }
-
-  /// Decode response setelah multipart request (dipanggil dari luar)
-  Map<String, dynamic> decode(http.Response response) => _decode(response);
-
-  Uri endpoint(String path) => _endpoint(path);
-
-  Map<String, dynamic> _decode(http.Response response) {
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(response.body);
-    } on FormatException {
-      throw ApiException(
-        response.statusCode,
-        'Respons server bukan JSON. Periksa koneksi atau URL.',
-      );
-    }
-
-    if (decoded is! Map<String, dynamic>) {
-      throw ApiException(
-        response.statusCode,
-        'Format respons server tidak valid.',
-      );
-    }
-
-    if (response.statusCode < 200 ||
-        response.statusCode >= 300 ||
-        decoded['success'] != true) {
-      throw ApiException(
-        response.statusCode,
-        decoded['message']?.toString() ?? 'Request gagal.',
-        errors: decoded['errors'],
-      );
-    }
-
-    return decoded;
-  }
-}
-
 // ==================================================================
-//  ApiService — SATU-SATUNYA class yang dipakai dari halaman UI
+//  ApiService — Facade terpusat (backwards-compatible) yang mendelegasikan
+//  komunikasi ke [MobileApiClient] dan repository per domain.
 // ==================================================================
 class ApiService {
-  ApiService._();
+  ApiService._()
+    : _api = MobileApiClient() {
+    auth = AuthRepository(_api);
+    admin = AdminRepository(_api);
+    monitoring = AdminMonitoringRepository(_api);
+  }
+
   static final ApiService instance = ApiService._();
 
-  final _MobileApiClient _api = _MobileApiClient();
+  final MobileApiClient _api;
+  late final AuthRepository auth;
+  late final AdminRepository admin;
+  late final AdminMonitoringRepository monitoring;
 
   // ----------------------------------------------------------------
   // HEALTH — ping untuk cek koneksi ke backend
@@ -545,61 +423,17 @@ class ApiService {
   }
 
   // ----------------------------------------------------------------
-  // AUTH & ADMIN — login akun & dashboard monitoring komplain IT
+  // AUTH & ADMIN — didelegasikan ke repository per domain
   // ----------------------------------------------------------------
 
   Future<LoginUserResult> login({
     required String username,
     required String password,
-  }) async {
-    final res = await _api.postJson('login', {
-      'username': username,
-      'password': password,
-    });
-    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
-    return LoginUserResult(
-      id: (data['id'] as num?)?.toInt() ?? 0,
-      name: data['name']?.toString() ?? username,
-      username: data['username']?.toString() ?? username,
-      email: data['email']?.toString() ?? '',
-      roleId: (data['role_id'] as num?)?.toInt() ?? 0,
-      isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
-      isAdmin: data['is_admin'] == true,
-    );
-  }
+  }) => auth.login(username: username, password: password);
 
   Future<AdminDashboardKomplainData> getAdminDashboardKomplain({
     required String bulan,
-  }) async {
-    final res = await _api.get(
-      'admin/dashboard-komplain',
-      query: {'bulan': bulan},
-    );
-    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
-    final summary = Map<String, dynamic>.from(data['summary'] as Map? ?? {});
-    final perfRaw = (data['teknisi_performa'] as List? ?? []);
-    final techRaw = (data['teknisi_list'] as List? ?? []);
-    final statusRaw = (data['statuses'] as List? ?? []);
-
-    return AdminDashboardKomplainData(
-      bulan: data['bulan']?.toString() ?? bulan,
-      dibuat: (summary['dibuat'] as num?)?.toInt() ?? 0,
-      proses: (summary['proses'] as num?)?.toInt() ?? 0,
-      pending: (summary['pending'] as num?)?.toInt() ?? 0,
-      menungguUlasan: (summary['menunggu_ulasan'] as num?)?.toInt() ?? 0,
-      selesai: (summary['selesai'] as num?)?.toInt() ?? 0,
-      total: (summary['total'] as num?)?.toInt() ?? 0,
-      teknisiPerforma: perfRaw
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-      teknisiList: techRaw
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-      statuses: statusRaw
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-    );
-  }
+  }) => admin.getDashboardKomplain(bulan: bulan);
 
   Future<KomplainItem> submitAdminTindakLanjut({
     required String ticketNo,
@@ -607,116 +441,35 @@ class ApiService {
     List<int>? teknisiIds,
     String? catatan,
   }) async {
-    final payload = <String, dynamic>{
-      'status_id': statusId,
-      if (teknisiIds != null && teknisiIds.isNotEmpty)
-        'teknisi_ids': teknisiIds,
-      if (catatan != null && catatan.isNotEmpty) 'catatan': catatan,
-    };
-    final res = await _api.postJson(
-      'admin/komplain/${Uri.encodeComponent(ticketNo)}/tindak-lanjut',
-      payload,
+    final data = await admin.submitTindakLanjut(
+      ticketNo: ticketNo,
+      statusId: statusId,
+      teknisiIds: teknisiIds,
+      catatan: catatan,
     );
-    return KomplainItem(
-      raw: Map<String, dynamic>.from(res['data'] as Map? ?? {}),
-    );
+    return KomplainItem(raw: data);
   }
 
-  Future<Map<String, dynamic>> getAdminMonitoringSmart() async {
-    final res = await _api.get('admin/monitoring-smart');
-    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
-  }
+  Future<Map<String, dynamic>> getAdminMonitoringSmart() =>
+      monitoring.getMonitoringSmart();
 
   Future<Map<String, dynamic>> cancelAdminMonitoringSmartQuery({
     required String mode,
-  }) async {
-    final res = await _api.postJson('admin/monitoring-smart/cancel', {
-      'mode': mode,
-    });
-    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
-  }
+  }) => monitoring.cancelMonitoringSmartQuery(mode: mode);
 
   Future<List<Map<String, dynamic>>> getAdminSerenicUnsentEncounters({
     String? startDate,
     String? endDate,
-  }) async {
-    final query = <String, String>{};
-    if (startDate != null) query['start_date'] = startDate;
-    if (endDate != null) query['end_date'] = endDate;
-    final res = await _api.get(
-      'admin/serenic/unsent-encounters',
-      query: query.isEmpty ? null : query,
-    );
-    return (res['data'] as List? ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-  }
+  }) => monitoring.getSerenicUnsentEncounters(
+    startDate: startDate,
+    endDate: endDate,
+  );
 
-  Future<Map<String, dynamic>> sendAdminSerenicAction(String action) async {
-    final res = await _api.postJson(
-      'admin/serenic/send/${Uri.encodeComponent(action)}',
-      const {},
-    );
-    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
-  }
+  Future<Map<String, dynamic>> sendAdminSerenicAction(String action) =>
+      monitoring.sendSerenicAction(action);
 
-  Future<List<Map<String, dynamic>>> getAdminUsers() async {
-    final res = await _api.get('admin/users');
-    return (res['data'] as List? ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-  }
+  Future<List<Map<String, dynamic>>> getAdminUsers() => monitoring.getUsers();
 
-  Future<List<Map<String, dynamic>>> getAdminAplikasi() async {
-    final res = await _api.get('admin/aplikasi');
-    return (res['data'] as List? ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-  }
-}
-
-class LoginUserResult {
-  const LoginUserResult({
-    required this.id,
-    required this.name,
-    required this.username,
-    required this.email,
-    required this.roleId,
-    required this.isTeknisi,
-    required this.isAdmin,
-  });
-
-  final int id;
-  final String name;
-  final String username;
-  final String email;
-  final int roleId;
-  final int isTeknisi;
-  final bool isAdmin;
-}
-
-class AdminDashboardKomplainData {
-  const AdminDashboardKomplainData({
-    required this.bulan,
-    required this.dibuat,
-    required this.proses,
-    required this.pending,
-    required this.menungguUlasan,
-    required this.selesai,
-    required this.total,
-    required this.teknisiPerforma,
-    required this.teknisiList,
-    required this.statuses,
-  });
-
-  final String bulan;
-  final int dibuat;
-  final int proses;
-  final int pending;
-  final int menungguUlasan;
-  final int selesai;
-  final int total;
-  final List<Map<String, dynamic>> teknisiPerforma;
-  final List<Map<String, dynamic>> teknisiList;
-  final List<Map<String, dynamic>> statuses;
+  Future<List<Map<String, dynamic>>> getAdminAplikasi() =>
+      monitoring.getAplikasi();
 }

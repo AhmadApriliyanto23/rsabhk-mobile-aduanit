@@ -245,6 +245,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
               continue;
             }
 
+            final rawDate = raw['created_at']?.toString() ?? '';
             items.add({
               'noTiket': ticketNo,
               'jenis': 'Permintaan',
@@ -254,7 +255,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
               'kerusakan': raw['permintaan']?.toString() ?? 'Permintaan Layanan IT',
               'teknisi': '-',
               'status': statusText,
-              'tanggal': _parseApiDate(raw['created_at']?.toString() ?? ''),
+              'tanggal': _parseApiDate(rawDate),
+              'tanggalRaw': rawDate,
               'keterangan': raw['keterangan']?.toString() ?? '-',
             });
           }
@@ -387,6 +389,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       'teknisi': _value(raw, const ['teknisi', 'nama_teknisi']),
       'status': _value(raw, const ['status', 'status_name', 'nama_status']),
       'tanggal': _parseApiDate(dateValue),
+      'tanggalRaw': dateValue,
       'keterangan': item.keterangan.isNotEmpty ? item.keterangan : '-',
     };
   }
@@ -400,6 +403,19 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       selectedRuangan = null;
     });
     await applyFilter();
+  }
+
+  String _formatTableDate(DateTime? dt, String rawFallback) {
+    if (dt != null) {
+      final d = dt.day.toString().padLeft(2, '0');
+      final m = dt.month.toString().padLeft(2, '0');
+      final hh = dt.hour.toString().padLeft(2, '0');
+      final mm = dt.minute.toString().padLeft(2, '0');
+      final hasTime = dt.hour != 0 || dt.minute != 0;
+      return hasTime ? '$d/$m/${dt.year} $hh:$mm' : '$d/$m/${dt.year}';
+    }
+    final cleaned = rawFallback.trim();
+    return cleaned.isNotEmpty ? cleaned : '-';
   }
 
   String formatDate(DateTime? dt) {
@@ -1464,7 +1480,14 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                                     ),
                                   ),
                                 ),
-                                DataCell(Text(formatDate(tanggal))),
+                                DataCell(
+                                  Text(
+                                    _formatTableDate(
+                                      tanggal,
+                                      (item['tanggalRaw'] ?? '').toString(),
+                                    ),
+                                  ),
+                                ),
                                 DataCell(
                                   ConstrainedBox(
                                     constraints:

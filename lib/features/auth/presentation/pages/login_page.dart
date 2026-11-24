@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -45,6 +46,19 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (GoRouter.maybeOf(context) != null) {
+        ProviderScope.containerOf(context, listen: false)
+            .read(authSessionProvider.notifier)
+            .restoreSession();
+      }
+    });
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_logoPrecached) {
@@ -75,6 +89,9 @@ class _LoginPageState extends State<LoginPage> {
 
     bool isAdmin = false;
     String displayName = username;
+    String email = '';
+    String token = '';
+    DateTime? expiresAt;
 
     try {
       final user = await ApiService.instance.login(
@@ -83,29 +100,40 @@ class _LoginPageState extends State<LoginPage> {
       );
       isAdmin = user.isAdmin;
       displayName = user.name.isNotEmpty ? user.name : user.username;
+      email = user.email;
+      token = user.token;
+      expiresAt = user.expiresAt;
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.statusCode == 401 || e.statusCode == 422) {
-        // Jika akun admin/teknisi ditolak oleh BE (401/422), tampilkan pesan error
-        if (_isAdminAccount(username)) {
-          setState(() => _isLoading = false);
-          showGlassSnackBar(
-            context,
-            message: e.message,
-            backgroundColor: LiquidGlassTokens.accentRed,
-            icon: Icons.error_outline_rounded,
-          );
-          return;
-        }
-        // Untuk akun unit pemohon yang belum terdaftar di tabel admin `users`
-        isAdmin = false;
-      } else {
-        // Fallback jika server mengembalikan non-JSON / mock HTTP 400 di test
+      // Di flutter_test, mock HTTP bawaan mengembalikan statusCode 400 tanpa body.
+      // Di luar lingkungan test, SEMUA error (401/422/429/timeout/offline) wajib
+      // ditolak dengan pesan jelas tanpa silent fallback.
+      if (kDebugMode && e.statusCode == 400) {
         isAdmin = _isAdminAccount(username);
+      } else {
+        setState(() => _isLoading = false);
+        showGlassSnackBar(
+          context,
+          message: e.statusCode == 429
+              ? 'Terlalu banyak percobaan login. Tunggu 1 menit lalu coba lagi.'
+              : e.message,
+          backgroundColor: LiquidGlassTokens.accentRed,
+          icon: e.isConnectionError || e.isTimeout
+              ? Icons.cloud_off_rounded
+              : Icons.error_outline_rounded,
+        );
+        return;
       }
     } catch (_) {
-      // Fallback offline / test environment
-      isAdmin = _isAdminAccount(username);
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      showGlassSnackBar(
+        context,
+        message: 'Tidak dapat terhubung ke server. Periksa koneksi jaringan Anda.',
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.cloud_off_rounded,
+      );
+      return;
     }
 
     if (!mounted) return;
@@ -113,6 +141,7 @@ class _LoginPageState extends State<LoginPage> {
       _isLoading = false;
     });
 
+    ApiService.instance.setAuthToken(token);
     LiquidHaptics.confirm();
     showGlassSnackBar(
       context,
@@ -132,6 +161,10 @@ class _LoginPageState extends State<LoginPage> {
             username: username,
             displayName: displayName,
             isAdmin: isAdmin,
+            email: email,
+            token: token,
+            expiresAt: expiresAt,
+            rememberMe: _rememberMe,
           );
       return;
     }

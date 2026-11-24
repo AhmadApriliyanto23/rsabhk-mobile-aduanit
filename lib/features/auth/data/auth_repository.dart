@@ -9,6 +9,8 @@ class LoginUserResult {
     required this.roleId,
     required this.isTeknisi,
     required this.isAdmin,
+    this.token = '',
+    this.expiresAt,
   });
 
   final int id;
@@ -18,6 +20,8 @@ class LoginUserResult {
   final int roleId;
   final int isTeknisi;
   final bool isAdmin;
+  final String token;
+  final DateTime? expiresAt;
 }
 
 class AuthRepository {
@@ -34,6 +38,7 @@ class AuthRepository {
       'password': password,
     });
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    final expiresRaw = data['expires_at']?.toString();
     return LoginUserResult(
       id: (data['id'] as num?)?.toInt() ?? 0,
       name: data['name']?.toString() ?? username,
@@ -42,6 +47,16 @@ class AuthRepository {
       roleId: (data['role_id'] as num?)?.toInt() ?? 0,
       isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
       isAdmin: data['is_admin'] == true,
+      token: data['token']?.toString() ?? '',
+      expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
     );
+  }
+
+  Future<void> logout() async {
+    try {
+      await _api.postJson('logout', const {});
+    } catch (_) {
+      // Logout lokal tetap berjalan meskipun server sedang tidak terjangkau
+    }
   }
 }

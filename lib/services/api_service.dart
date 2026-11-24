@@ -12,6 +12,7 @@
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show VoidCallback;
 
 import '../core/network/api_client.dart';
 import '../features/admin/data/admin_monitoring_repository.dart';
@@ -105,8 +106,11 @@ class FormOptions {
 //  komunikasi ke [MobileApiClient] dan repository per domain.
 // ==================================================================
 class ApiService {
-  ApiService._()
-    : _api = MobileApiClient() {
+  ApiService._() {
+    _api = MobileApiClient(
+      tokenProvider: () => _authToken,
+      onUnauthorized: () => onUnauthorized?.call(),
+    );
     auth = AuthRepository(_api);
     admin = AdminRepository(_api);
     monitoring = AdminMonitoringRepository(_api);
@@ -114,7 +118,17 @@ class ApiService {
 
   static final ApiService instance = ApiService._();
 
-  final MobileApiClient _api;
+  String? _authToken;
+  VoidCallback? onUnauthorized;
+
+  String? get authToken => _authToken;
+
+  void setAuthToken(String? token) {
+    final normalized = token?.trim();
+    _authToken = (normalized == null || normalized.isEmpty) ? null : normalized;
+  }
+
+  late final MobileApiClient _api;
   late final AuthRepository auth;
   late final AdminRepository admin;
   late final AdminMonitoringRepository monitoring;
@@ -448,6 +462,11 @@ class ApiService {
     required String username,
     required String password,
   }) => auth.login(username: username, password: password);
+
+  Future<void> logout() async {
+    await auth.logout();
+    setAuthToken(null);
+  }
 
   Future<AdminDashboardKomplainData> getAdminDashboardKomplain({
     required String bulan,

@@ -29,6 +29,7 @@ class _HomePageState extends State<HomePage> {
   int _permintaanTotal = 0;
   int _komplainTotal = 0;
   bool _summarySynced = false;
+  List<_RecentTicketPreview> _recentTickets = const [];
 
   static const String _logoAsset = 'icons/logo-fullname.png';
 
@@ -51,10 +52,36 @@ class _HomePageState extends State<HomePage> {
     try {
       final dash = await ApiService.instance.getDashboard();
       final summary = dash.raw['summary'] as Map<String, dynamic>? ?? {};
+      final previews = <_RecentTicketPreview>[];
+
+      void collect(dynamic rawList, String jenis) {
+        if (rawList is! List) return;
+        for (final entry in rawList) {
+          if (entry is! Map) continue;
+          final map = Map<String, dynamic>.from(entry);
+          final ticketNo = map['ticket_no']?.toString().trim() ?? '';
+          if (ticketNo.isEmpty) continue;
+          previews.add(
+            _RecentTicketPreview(
+              ticketNo: ticketNo,
+              jenis: jenis,
+              judul: (map['kerusakan'] ?? map['permintaan'] ?? 'Tiket IT')
+                  .toString(),
+              unit: (map['unit_kerja'] ?? '-').toString(),
+              tanggal: (map['created_at'] ?? '').toString(),
+            ),
+          );
+        }
+      }
+
+      collect(dash.raw['latest_komplains'], 'Komplain');
+      collect(dash.raw['latest_permintaans'], 'Permintaan');
+
       if (!mounted) return;
       setState(() {
         _permintaanTotal = (summary['permintaan_total'] as num?)?.toInt() ?? 0;
         _komplainTotal = (summary['komplain_total'] as num?)?.toInt() ?? 0;
+        _recentTickets = previews.take(3).toList();
         _summarySynced = true;
       });
     } catch (_) {
@@ -86,7 +113,7 @@ class _HomePageState extends State<HomePage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
 
-    // 4 tab utama yang non-redundan: Beranda, Permintaan, Status, Komplain
+    // 4 tab utama di Bottom Bar — tanpa duplikasi kartu di body Beranda
     const navItems = [
       GlassNavItem(
         icon: Icons.dashboard_outlined,
@@ -159,7 +186,7 @@ class _HomePageState extends State<HomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Header bersih: kapsul logo + 1 tombol Keluar kaca (BackdropFilter #1)
+                  // 1. Header bersih: kapsul logo + tombol Keluar kaca (BackdropFilter #1)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -287,7 +314,7 @@ class _HomePageState extends State<HomePage> {
 
                   const SizedBox(height: 20),
 
-                  // 3. Kartu Aksi Utama "Request Permintaan Baru" (tinted BackdropFilter #2)
+                  // 3. Hero CTA Utama (tinted BackdropFilter #2)
                   LiquidStaggeredEntrance(
                     index: 1,
                     child: GlassSurface(
@@ -370,9 +397,9 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
 
-                  // 4. Ringkasan Real-Time Tiket + Akses Dashboard Permintaan
+                  // 4. Ringkasan Real-Time & Akses Dashboard Permintaan (non-duplikat)
                   LiquidStaggeredEntrance(
                     index: 2,
                     child: GlassSurface(
@@ -455,49 +482,69 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ],
                           ),
+                          if (_recentTickets.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            Text(
+                              'Tiket Terbaru',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: DashboardV2Tokens.subtitleText(context),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ..._recentTickets.map(
+                              (ticket) => Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: (ticket.jenis == 'Komplain'
+                                                ? LiquidGlassTokens.accentOrange
+                                                : LiquidGlassTokens.primaryBlue)
+                                            .withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '#${ticket.ticketNo}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: ticket.jenis == 'Komplain'
+                                              ? LiquidGlassTokens.accentOrange
+                                              : DashboardV2Tokens.primaryIcon(
+                                                  context,
+                                                ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '${ticket.judul} • ${ticket.unit}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: DashboardV2Tokens.primaryText(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // 5. Akses Cepat Non-Redundan (hanya 2 layanan utama: Lapor Komplain & Cek Status)
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Layanan Cepat',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: DashboardV2Tokens.primaryText(context),
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  LiquidStaggeredEntrance(
-                    index: 3,
-                    child: _DashboardMenuCard(
-                      icon: Icons.build_outlined,
-                      title: 'Permintaan Komplain Hardware',
-                      subtitle:
-                          'Laporkan kendala hardware, jaringan, atau aplikasi',
-                      onTap: () => _navigateTo(const KomplainFormPage(), 3),
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  LiquidStaggeredEntrance(
-                    index: 4,
-                    child: _DashboardMenuCard(
-                      icon: Icons.assignment_turned_in_outlined,
-                      title: 'Cek Status Permintaan',
-                      subtitle: 'Lacak progres tiket berdasarkan nomor tiket',
-                      onTap: () => _navigateTo(const CekStatusPage(), 2),
                     ),
                   ),
                 ],
@@ -508,6 +555,22 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+class _RecentTicketPreview {
+  const _RecentTicketPreview({
+    required this.ticketNo,
+    required this.jenis,
+    required this.judul,
+    required this.unit,
+    required this.tanggal,
+  });
+
+  final String ticketNo;
+  final String jenis;
+  final String judul;
+  final String unit;
+  final String tanggal;
 }
 
 class _LiveCounterTile extends StatelessWidget {
@@ -554,110 +617,6 @@ class _LiveCounterTile extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: DashboardV2Tokens.subtitleText(context),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DashboardMenuCard extends StatelessWidget {
-  const _DashboardMenuCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return GlassSurface(
-      variant: GlassSurfaceVariant.frosted,
-      tier: GlassSurfaceTier.simulated,
-      borderRadius: BorderRadius.circular(24),
-      constraints: const BoxConstraints(minHeight: 92),
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-      onTap: onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(15),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [
-                        Colors.white.withValues(alpha: 0.16),
-                        Colors.white.withValues(alpha: 0.06),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.96),
-                        Colors.white.withValues(alpha: 0.55),
-                      ],
-              ),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.24)
-                    : Colors.white,
-                width: 1.0,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  offset: Offset(0, 4),
-                  blurRadius: 12,
-                  color: Color.fromRGBO(30, 70, 150, 0.10),
-                ),
-              ],
-            ),
-            child: Icon(
-              icon,
-              size: 22,
-              color: DashboardV2Tokens.primaryIcon(context),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: DashboardV2Tokens.primaryText(context),
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: DashboardV2Tokens.subtitleText(context),
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 16,
-            color: DashboardV2Tokens.chevronColor(context),
           ),
         ],
       ),

@@ -206,8 +206,6 @@ void main() {
       expect(primaryCardRect.height, greaterThanOrEqualTo(104.0));
 
       for (final menuTitle in const [
-        'Cek Status Permintaan',
-        'Permintaan Komplain Hardware',
         'Dashboard Permintaan',
       ]) {
         final cardRect = tester.getRect(

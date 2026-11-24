@@ -248,11 +248,13 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
             items.add({
               'noTiket': ticketNo,
               'jenis': 'Permintaan',
-              'tanggal': raw['created_at']?.toString() ?? '-',
-              'nama': nama,
-              'unit': unit,
+              'namaPengusul': nama,
+              'ruangan': unit,
               'kategori': raw['permintaan']?.toString() ?? 'Permintaan IT',
+              'kerusakan': raw['permintaan']?.toString() ?? 'Permintaan Layanan IT',
+              'teknisi': '-',
               'status': statusText,
+              'tanggal': _parseApiDate(raw['created_at']?.toString() ?? ''),
               'keterangan': raw['keterangan']?.toString() ?? '-',
             });
           }
@@ -306,6 +308,26 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
 
+  DateTime? _parseApiDate(String rawDate) {
+    final trimmed = rawDate.trim();
+    if (trimmed.isEmpty) return null;
+    final iso = DateTime.tryParse(trimmed);
+    if (iso != null) return iso;
+    // Format DD-MM-YYYY (opsional HH:mm) dari Laravel Asia/Jakarta
+    final dmy = RegExp(
+      r'^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}))?',
+    ).firstMatch(trimmed);
+    if (dmy != null) {
+      final day = int.tryParse(dmy.group(1)!) ?? 1;
+      final month = int.tryParse(dmy.group(2)!) ?? 1;
+      final year = int.tryParse(dmy.group(3)!) ?? 2026;
+      final hour = int.tryParse(dmy.group(4) ?? '0') ?? 0;
+      final minute = int.tryParse(dmy.group(5) ?? '0') ?? 0;
+      return DateTime(year, month, day, hour, minute);
+    }
+    return null;
+  }
+
   String _value(
     Map<String, dynamic> item,
     List<String> keys, [
@@ -313,7 +335,20 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
   ]) {
     for (final key in keys) {
       final value = item[key];
-      if (value is Map) {
+      if (value is List) {
+        final names = value
+            .map((e) {
+              if (e is Map) {
+                return (e['name'] ?? e['nama'] ?? e['label'] ?? '')
+                    .toString()
+                    .trim();
+              }
+              return e?.toString().trim() ?? '';
+            })
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (names.isNotEmpty) return names.join(', ');
+      } else if (value is Map) {
         final nested = value['name'] ?? value['nama'] ?? value['label'];
         if (nested != null && nested.toString().isNotEmpty) {
           return nested.toString();
@@ -334,6 +369,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     ], '');
     return {
       'noTiket': _value(raw, const ['ticket_no', 'no_tiket', 'ticketNo']),
+      'jenis': 'Komplain',
       'namaPengusul': _value(raw, const [
         'pic_internal',
         'pic_eksternal',
@@ -350,8 +386,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       'kerusakan': _value(raw, const ['kerusakan', 'judul_kerusakan']),
       'teknisi': _value(raw, const ['teknisi', 'nama_teknisi']),
       'status': _value(raw, const ['status', 'status_name', 'nama_status']),
-      'tanggal': DateTime.tryParse(dateValue),
-      'keterangan': item.keterangan,
+      'tanggal': _parseApiDate(dateValue),
+      'keterangan': item.keterangan.isNotEmpty ? item.keterangan : '-',
     };
   }
 
@@ -1357,11 +1393,33 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                             const DataColumn(label: Text('#')),
                           ],
                           rows: displayedTiketList.map((item) {
+                            final noTiket =
+                                (item['noTiket'] ?? '-').toString();
+                            final namaPengusul =
+                                (item['namaPengusul'] ?? '-').toString();
+                            final ruangan =
+                                (item['ruangan'] ?? '-').toString();
+                            final kategori =
+                                (item['kategori'] ?? '-').toString();
+                            final kerusakan =
+                                (item['kerusakan'] ?? '-').toString();
+                            final teknisi =
+                                (item['teknisi'] ?? '-').toString();
+                            final status =
+                                (item['status'] ?? 'Dibuat').toString();
+                            final tanggal = item['tanggal'] is DateTime
+                                ? item['tanggal'] as DateTime
+                                : _parseApiDate(
+                                    item['tanggal']?.toString() ?? '',
+                                  );
+                            final keterangan =
+                                (item['keterangan'] ?? '-').toString();
+
                             return DataRow(
                               cells: [
                                 DataCell(
                                   Text(
-                                    item['noTiket'],
+                                    noTiket,
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       color: accent,
@@ -1372,20 +1430,20 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                                     showDetailDialog(item);
                                   },
                                 ),
-                                DataCell(Text(item['namaPengusul'])),
-                                DataCell(Text(item['ruangan'])),
-                                DataCell(Text(item['kategori'])),
+                                DataCell(Text(namaPengusul)),
+                                DataCell(Text(ruangan)),
+                                DataCell(Text(kategori)),
                                 DataCell(
                                   ConstrainedBox(
                                     constraints:
                                         const BoxConstraints(maxWidth: 160),
                                     child: Text(
-                                      item['kerusakan'],
+                                      kerusakan,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 ),
-                                DataCell(Text(item['teknisi'])),
+                                DataCell(Text(teknisi)),
                                 DataCell(
                                   Container(
                                     padding: const EdgeInsets.symmetric(
@@ -1393,27 +1451,26 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: getStatusBgColor(item['status']),
+                                      color: getStatusBgColor(status),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
-                                      item['status'],
+                                      status,
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
-                                        color:
-                                            getStatusTextColor(item['status']),
+                                        color: getStatusTextColor(status),
                                       ),
                                     ),
                                   ),
                                 ),
-                                DataCell(Text(formatDate(item['tanggal']))),
+                                DataCell(Text(formatDate(tanggal))),
                                 DataCell(
                                   ConstrainedBox(
                                     constraints:
                                         const BoxConstraints(maxWidth: 180),
                                     child: Text(
-                                      item['keterangan'],
+                                      keterangan,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),

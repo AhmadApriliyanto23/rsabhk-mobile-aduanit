@@ -279,7 +279,7 @@ void main() {
       );
       expectMinTouchTarget(
         find.ancestor(
-          of: find.text('+ Buat Baru'),
+          of: find.text('Buat Baru'),
           matching: find.byType(ElevatedButton),
         ),
       );

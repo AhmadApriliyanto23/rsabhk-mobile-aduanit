@@ -108,7 +108,7 @@ void main() {
     expect(find.text('Tanggal Awal'), findsOneWidget);
     expect(find.text('Tanggal Akhir'), findsOneWidget);
     expect(find.text('Cari'), findsOneWidget);
-    expect(find.text('+ Buat Baru'), findsOneWidget);
+    expect(find.text('Buat Baru'), findsOneWidget);
     expect(find.text('Nomor Tiket'), findsOneWidget);
 
     await tester.pumpAndSettle();

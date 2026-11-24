@@ -238,7 +238,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 350));
 
-      final createBtn = find.text('+ Buat Baru');
+      final createBtn = find.text('Buat Baru');
       await tester.ensureVisible(createBtn);
       await tester.tap(createBtn);
       await tester.pump(const Duration(milliseconds: 400));

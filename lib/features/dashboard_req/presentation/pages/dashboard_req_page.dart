@@ -1158,9 +1158,9 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.add, size: 16),
+                    icon: const Icon(Icons.add_rounded, size: 18),
                     label: const Text(
-                      '+ Buat Baru',
+                      'Buat Baru',
                       style:
                           TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                     ),

@@ -1542,8 +1542,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             borderRadius: BorderRadius.circular(24),
                             tooltip: 'Keluar Admin',
                             semanticLabel: 'Keluar Admin',
-                            onTap: () {
+                            onTap: () async {
                               LiquidHaptics.tap();
+                              final confirmed = await showLogoutConfirmDialog(
+                                context,
+                                isAdmin: true,
+                              );
+                              if (!confirmed || !context.mounted) return;
+
                               final router = GoRouter.maybeOf(context);
                               if (router != null) {
                                 ProviderScope.containerOf(

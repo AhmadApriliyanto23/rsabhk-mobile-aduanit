@@ -238,8 +238,13 @@ class _HomePageState extends State<HomePage> {
                         borderRadius: BorderRadius.circular(24),
                         tooltip: 'Keluar',
                         semanticLabel: 'Keluar',
-                        onTap: () {
+                        onTap: () async {
                           LiquidHaptics.tap();
+                          final confirmed = await showLogoutConfirmDialog(
+                            context,
+                          );
+                          if (!confirmed || !context.mounted) return;
+
                           final router = GoRouter.maybeOf(context);
                           if (router != null) {
                             ProviderScope.containerOf(context, listen: false)

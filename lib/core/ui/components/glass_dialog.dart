@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../glass/glass_surface.dart';
 import '../motion/liquid_motion.dart';
 import '../tokens/dashboard_v2_tokens.dart';
+import '../tokens/liquid_glass_tokens.dart';
+import 'glass_button.dart';
 
 /// Dialog Liquid Glass (v2) dengan [GlassSurface] premium, highlight specular,
 /// dan tampilan bersih selaras dengan Dashboard v2.
@@ -100,4 +102,56 @@ Future<T?> showGlassDialog<T>({
       icon: icon,
     ),
   );
+}
+
+/// Dialog konfirmasi logout bergaya Liquid Glass v2 untuk User & Admin.
+Future<bool> showLogoutConfirmDialog(
+  BuildContext context, {
+  bool isAdmin = false,
+}) async {
+  final confirmed = await showGlassDialog<bool>(
+    context: context,
+    icon: Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: LiquidGlassTokens.accentRed.withValues(alpha: 0.14),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: LiquidGlassTokens.accentRed.withValues(alpha: 0.30),
+        ),
+      ),
+      child: const Icon(
+        Icons.logout_rounded,
+        color: LiquidGlassTokens.accentRed,
+        size: 24,
+      ),
+    ),
+    title: const Text('Keluar dari Akun?'),
+    content: Text(
+      isAdmin
+          ? 'Anda akan keluar dari Panel Admin IT dan kembali ke halaman login.'
+          : 'Anda akan keluar dari Portal Layanan IT dan kembali ke halaman login.',
+      textAlign: TextAlign.center,
+    ),
+    actions: [
+      Expanded(
+        child: GlassButton(
+          variant: GlassButtonVariant.glass,
+          label: 'Batal',
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: GlassButton(
+          variant: GlassButtonVariant.destructive,
+          label: 'Keluar',
+          icon: Icons.logout_rounded,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ),
+    ],
+  );
+  return confirmed == true;
 }

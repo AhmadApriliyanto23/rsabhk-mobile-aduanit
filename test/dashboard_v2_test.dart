@@ -526,6 +526,10 @@ void main() {
       await tester.tap(logoutBtn);
       await tester.pumpAndSettle();
 
+      expect(find.text('Keluar dari Akun?'), findsOneWidget);
+      await tester.tap(find.text('Keluar'));
+      await tester.pumpAndSettle();
+
       expect(find.byType(LoginPage), findsOneWidget);
       expect(find.text('Masuk ke Sistem'), findsOneWidget);
     },

@@ -106,17 +106,18 @@ class FormOptions {
 //  komunikasi ke [MobileApiClient] dan repository per domain.
 // ==================================================================
 class ApiService {
-  ApiService._() {
-    _api = MobileApiClient(
-      tokenProvider: () => _authToken,
-      onUnauthorized: () => onUnauthorized?.call(),
-    );
+  ApiService({MobileApiClient? apiClient}) {
+    _api = apiClient ??
+        MobileApiClient(
+          tokenProvider: () => _authToken,
+          onUnauthorized: () => onUnauthorized?.call(),
+        );
     auth = AuthRepository(_api);
     admin = AdminRepository(_api);
     monitoring = AdminMonitoringRepository(_api);
   }
 
-  static final ApiService instance = ApiService._();
+  static final ApiService instance = ApiService();
 
   String? _authToken;
   VoidCallback? onUnauthorized;

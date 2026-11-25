@@ -126,6 +126,10 @@ final apiClientProvider = Provider<MobileApiClient>((ref) {
   );
 });
 
+final apiServiceProvider = Provider<ApiService>((ref) {
+  return ApiService(apiClient: ref.watch(apiClientProvider));
+});
+
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(ref.watch(apiClientProvider));
 });

@@ -1,142 +1,46 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
-import 'package:req_rsab/services/api_service.dart';
+import 'package:req_rsab/features/dashboard_req/presentation/providers/dashboard_req_controller.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
+import 'package:req_rsab/services/api_service.dart';
 
-class DashboardReqPage extends StatefulWidget {
+class DashboardReqPage extends StatelessWidget {
   const DashboardReqPage({super.key});
 
   @override
-  State<DashboardReqPage> createState() => _DashboardReqPageState();
+  Widget build(BuildContext context) {
+    return const EnsureProviderScope(
+      child: _DashboardReqView(),
+    );
+  }
 }
 
-class _DashboardReqPageState extends State<DashboardReqPage> {
+class _DashboardReqView extends ConsumerStatefulWidget {
+  const _DashboardReqView();
+
+  @override
+  ConsumerState<_DashboardReqView> createState() => _DashboardReqViewState();
+}
+
+class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
   final TextEditingController namaController = TextEditingController();
-  DateTime? tanggalAwal;
-  DateTime? tanggalAkhir;
-  String? selectedStatus;
-  String? selectedRuangan;
-  final List<Map<String, dynamic>> _apiStatuses = [];
-  List<String>? _apiRuangans;
-  bool _isLoadingTickets = true;
-  String? _optionsError;
-  String? _ticketError;
   Timer? _filterDebounce;
-
-  final List<String> listStatus = [
-    'Dibuat',
-    'Proses',
-    'Pending',
-    'Beri Ulasan',
-    'Batal',
-    'Selesai TL',
-    'Selesai',
-  ];
-
-  final List<String> listRuangan = [
-    'Semua Ruangan',
-    'Ruang Tanjung',
-    'Ruang Teratai',
-    'Ruang Widuri',
-    'Laboratorium',
-    'Instalasi Farmasi',
-    'Klinik Terpadu Laktasi',
-    'Klinik Terpadu Remaja',
-    'Klinik Eksekutif Gigi Anak',
-    'Laboratorium Patologi Klinik',
-    'Klinik False Emergency',
-    'Ruang Gambir',
-    'Klinik Ginekologi',
-    'Klinik Umroh dan Haji Terpadu',
-    'Klinik Terpadu Kontrasepsi',
-    'Klinik Genetika Klinik',
-    'Klinik Gigi Ortodonti',
-    'Klinik Eksekutif Gigi dan Mulut Umum',
-    'Klinik Eksekutif Gigi Ortodonti',
-    'Klinik Eksekutif Gigi Konservasi',
-    'Klinik Terpadu Intervensi Pra Natal',
-    'Klinik Terpadu Edukasi Keluarga',
-    'Klinik Terpadu Kembar Siam',
-    'Pusat Kelainan Bawaan Lahir Terpadu/Birth Defects Integrated Center (BIDIC)',
-    'Klinik Terpadu Geriatri',
-    'Klinik Terpadu Perempuan Sehat (KLIPS)',
-    'Klinik Vaksinasi Terpadu',
-    'Unit Pendidikan dan Pelatihan',
-    'Lab. Sitogenetika dan Genetika Molekular',
-    'CathLab',
-    'Klinik Eksekutif Gigi Periodonsia',
-    'Ruang IBS - Post Anesthesia Care Unit (PACU)',
-    'Ruang IBS - Pusat Diagnostik',
-    'Klinik Eksekutif Gigi Penyakit Mulut',
-    'Klinik Gigi Penyakit Mulut',
-    'Klinik Gigi Periodonsia',
-    'Klinik Gigi Prostodonsia',
-    'Klinik Pinere',
-    'Klinik Konseling Gizi',
-    'Klinik Eksekutif Fetal Echo',
-    'Poli Kebidanan Klinik Utama',
-    'Poli Anak Klinik Utama',
-    'Terapi Sensori Integrasi Klinik Utama',
-    'Terapi Okupasi Klinik Utama',
-    'Terapi Wicara Klinik Utama',
-    'Fisioterapi Klinik Utama',
-    'Klinik Utama Bintaro',
-    'RAK',
-    'Inst. Penelitian Pusat Inisiatif Sekuensing Geom dan Biomedis',
-    'Okupasi Terapi',
-    'Bag. Informasi & Rekam Medik',
-    'Ruang Melati',
-    'Klinik Eksekutif Akupuntur',
-    'Gudang Farmasi non Persediaan',
-    'Farmasi Edelweis',
-    'Ruang Produksi Gizi',
-    'Kelompok Staf Medik Anak',
-    'Staf Medik Fungsional Kebidanan',
-    'Kelompok Staf Medik Bedah',
-    'Gudang Bagian Umum',
-    'Gudang Pinjaman',
-    'Depo Farmasi Amarylis',
-    'CSSD',
-    'Gudang Terminal Gizi',
-    'Gudang Terminal Laundry & CSSD',
-    'Sarana Sandang dan Sterilisasi Sentral',
-    'Inst. Prasarana Dan Sarana RS',
-    'Kepala Subbagian Diklat Kesehatan',
-    'Kepala Subbagian Diklat Non Kesehatan',
-    'Kepala Subbagian Evaluasi Anggaran',
-    'Ambulan',
-    'Asrama Lantai VII',
-    'Rawat Jalan Anak Administrasi Ruangan',
-    'Instalasi Perinatal Terpadu dan Rujukan',
-    'Kelompok Staf Medik Dokter Umum',
-    'Kelompok Staf Medik Gigi dan Mulut',
-    'Kelompok Staf Medik Kebidanan',
-    'Kelompok Staf Medik Spesialis Lain',
-    'Sekretaris Dewas',
-    'Rawat Jalan Ibu Administrasi Ruangan',
-    'IP3RS',
-    'Farmasi 1',
-    'Farmasi 2',
-    'Farmasi 3 OK',
-    'Farmasi 4',
-    'Farmasi 9',
-    'FARMASI 06',
-    'Farmasi Steril Rawat Inap',
-  ];
-
-  List<Map<String, dynamic>> displayedTiketList = [];
-  bool isSortedAscending = true;
   bool _logoPrecached = false;
 
   static const String _logoAsset = 'icons/logo-fullname.png';
+
+  DashboardReqController get _controller =>
+      ref.read(dashboardReqControllerProvider.notifier);
 
   @override
   void didChangeDependencies() {
@@ -150,7 +54,11 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
   @override
   void initState() {
     super.initState();
-    _loadRemoteData();
+    Future.microtask(() {
+      if (mounted) {
+        _controller.loadInitialData();
+      }
+    });
   }
 
   @override
@@ -164,245 +72,31 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     _filterDebounce?.cancel();
     _filterDebounce = Timer(
       const Duration(milliseconds: 400),
-      () => applyFilter(),
+      () => _applyFilter(),
     );
   }
 
-  Future<void> _loadRemoteData() async {
-    try {
-      final options = await ApiService.instance.getOptions();
-      if (mounted) {
-        setState(() {
-          _apiStatuses
-            ..clear()
-            ..addAll(options.statuses);
-          _apiRuangans = options.ruangans;
-        });
-      }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _optionsError = e.message);
-    } catch (e) {
-      if (mounted) setState(() => _optionsError = 'Gagal memuat pilihan: $e');
-    }
-
-    await applyFilter(showError: false);
-  }
-
-  Future<void> applyFilter({bool showError = true}) async {
-    if (!mounted) return;
-    final queryNama = namaController.text.trim().toLowerCase();
-    final selectedStatusId = _statusIdFor(selectedStatus);
-    final dateStart = tanggalAwal == null ? null : _apiDate(tanggalAwal!);
-    final dateEnd = tanggalAkhir == null ? null : _apiDate(tanggalAkhir!);
-
-    setState(() {
-      _isLoadingTickets = true;
-    });
-    try {
-      final result = await ApiService.instance.getKomplainList(
-        search: queryNama.isEmpty ? null : queryNama,
-        statusId: selectedStatusId,
-        unitKerja: selectedRuangan == null || selectedRuangan == 'Semua Ruangan'
-            ? null
-            : selectedRuangan,
-        tanggalAwal: dateStart,
-        tanggalAkhir: dateEnd,
-        page: 1,
-        perPage: 50,
+  Future<void> _applyFilter({bool showError = true}) async {
+    final errorMsg = await _controller.applyFilter();
+    if (errorMsg != null && showError && mounted) {
+      showGlassSnackBar(
+        context,
+        message: errorMsg,
+        icon: Icons.error_outline_rounded,
       );
-      final items = result.items.map(_toTableItem).toList();
-
-      // Sertakan tiket dari tabel `permintaans` (GET /api/v1/dashboard) agar
-      // tiket yang baru disubmit lewat Form Permintaan IT juga tampil di sini.
-      try {
-        final dash = await ApiService.instance.getDashboard();
-        final rawPermintaans = dash.raw['latest_permintaans'];
-        if (rawPermintaans is List) {
-          for (final entry in rawPermintaans) {
-            if (entry is! Map) continue;
-            final raw = Map<String, dynamic>.from(entry);
-            final ticketNo = raw['ticket_no']?.toString() ?? '-';
-            final nama = raw['pic']?.toString() ?? '-';
-            final unit = raw['unit_kerja']?.toString() ?? '-';
-            final statusText = (raw['status']?.toString().trim().isNotEmpty ?? false)
-                ? raw['status'].toString().trim()
-                : _statusLabelFromId(raw['status_id']);
-
-            if (queryNama.isNotEmpty &&
-                !nama.toLowerCase().contains(queryNama) &&
-                !ticketNo.toLowerCase().contains(queryNama) &&
-                !unit.toLowerCase().contains(queryNama)) {
-              continue;
-            }
-            if (selectedStatus != null &&
-                selectedStatus != 'Semua Status' &&
-                statusText.toLowerCase() != selectedStatus!.toLowerCase()) {
-              continue;
-            }
-            if (selectedRuangan != null &&
-                selectedRuangan != 'Semua Ruangan' &&
-                unit.toLowerCase() != selectedRuangan!.toLowerCase()) {
-              continue;
-            }
-
-            final rawDate = raw['created_at']?.toString() ?? '';
-            items.add({
-              'noTiket': ticketNo,
-              'jenis': 'Permintaan',
-              'namaPengusul': nama,
-              'ruangan': unit,
-              'kategori': raw['permintaan']?.toString() ?? 'Permintaan IT',
-              'kerusakan': raw['permintaan']?.toString() ?? 'Permintaan Layanan IT',
-              'teknisi': '-',
-              'status': statusText,
-              'tanggal': _parseApiDate(rawDate),
-              'tanggalRaw': rawDate,
-              'keterangan': raw['keterangan']?.toString() ?? '-',
-            });
-          }
-        }
-      } catch (_) {}
-
-      if (!mounted) return;
-      setState(() {
-        displayedTiketList = items;
-        _ticketError = null;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _ticketError = e.message);
-      if (showError) {
-        showGlassSnackBar(
-          context,
-          message: e.message,
-          icon: Icons.error_outline_rounded,
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _ticketError = 'Gagal memuat data komplain: $e');
-      if (showError) {
-        showGlassSnackBar(
-          context,
-          message: 'Gagal memuat data komplain: $e',
-          icon: Icons.cloud_off_rounded,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoadingTickets = false);
     }
   }
 
-  int? _statusIdFor(String? label) {
-    if (label == null || label == 'Semua Status') return null;
-    for (final status in _apiStatuses) {
-      final name = _value(status, const ['name', 'nama', 'label', 'status']);
-      if (name.toLowerCase() == label.toLowerCase()) {
-        final id = status['id'] ?? status['status_id'];
-        return int.tryParse(id?.toString() ?? '');
-      }
+  Future<void> _resetFilter() async {
+    namaController.clear();
+    final errorMsg = await _controller.resetFilter();
+    if (errorMsg != null && mounted) {
+      showGlassSnackBar(
+        context,
+        message: errorMsg,
+        icon: Icons.error_outline_rounded,
+      );
     }
-    return null;
-  }
-
-  String _apiDate(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
-
-  DateTime? _parseApiDate(String rawDate) {
-    final trimmed = rawDate.trim();
-    if (trimmed.isEmpty) return null;
-    final iso = DateTime.tryParse(trimmed);
-    if (iso != null) return iso;
-    // Format DD-MM-YYYY (opsional HH:mm) dari Laravel Asia/Jakarta
-    final dmy = RegExp(
-      r'^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}))?',
-    ).firstMatch(trimmed);
-    if (dmy != null) {
-      final day = int.tryParse(dmy.group(1)!) ?? 1;
-      final month = int.tryParse(dmy.group(2)!) ?? 1;
-      final year = int.tryParse(dmy.group(3)!) ?? 2026;
-      final hour = int.tryParse(dmy.group(4) ?? '0') ?? 0;
-      final minute = int.tryParse(dmy.group(5) ?? '0') ?? 0;
-      return DateTime(year, month, day, hour, minute);
-    }
-    return null;
-  }
-
-  String _value(
-    Map<String, dynamic> item,
-    List<String> keys, [
-    String fallback = '-',
-  ]) {
-    for (final key in keys) {
-      final value = item[key];
-      if (value is List) {
-        final names = value
-            .map((e) {
-              if (e is Map) {
-                return (e['name'] ?? e['nama'] ?? e['label'] ?? '')
-                    .toString()
-                    .trim();
-              }
-              return e?.toString().trim() ?? '';
-            })
-            .where((e) => e.isNotEmpty)
-            .toList();
-        if (names.isNotEmpty) return names.join(', ');
-      } else if (value is Map) {
-        final nested = value['name'] ?? value['nama'] ?? value['label'];
-        if (nested != null && nested.toString().isNotEmpty) {
-          return nested.toString();
-        }
-      } else if (value != null && value.toString().isNotEmpty) {
-        return value.toString();
-      }
-    }
-    return fallback;
-  }
-
-  Map<String, dynamic> _toTableItem(KomplainItem item) {
-    final raw = item.raw;
-    final dateValue = _value(raw, const [
-      'created_at',
-      'tanggal',
-      'tanggal_dibuat',
-    ], '');
-    return {
-      'noTiket': _value(raw, const ['ticket_no', 'no_tiket', 'ticketNo']),
-      'jenis': 'Komplain',
-      'namaPengusul': _value(raw, const [
-        'pic_internal',
-        'pic_eksternal',
-        'pic',
-        'nama_pengusul',
-      ]),
-      'ruangan': _value(raw, const [
-        'unit_kerja_internal',
-        'lokasi_external',
-        'unit_kerja',
-        'ruangan',
-      ]),
-      'kategori': _value(raw, const ['permintaan', 'kategori']),
-      'kerusakan': _value(raw, const ['kerusakan', 'judul_kerusakan']),
-      'teknisi': _value(raw, const ['teknisi', 'nama_teknisi']),
-      'status': _value(raw, const ['status', 'status_name', 'nama_status']),
-      'tanggal': _parseApiDate(dateValue),
-      'tanggalRaw': dateValue,
-      'keterangan': item.keterangan.isNotEmpty ? item.keterangan : '-',
-    };
-  }
-
-  Future<void> resetFilter() async {
-    setState(() {
-      namaController.clear();
-      tanggalAwal = null;
-      tanggalAkhir = null;
-      selectedStatus = null;
-      selectedRuangan = null;
-    });
-    await applyFilter();
   }
 
   String _formatTableDate(DateTime? dt, String rawFallback) {
@@ -425,12 +119,15 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     return '$m/$d/${dt.year}';
   }
 
-  Future<void> pickDate({required bool isStart}) async {
+  Future<void> pickDate({
+    required bool isStart,
+    required DashboardReqState reqState,
+  }) async {
     final picked = await showDatePicker(
       context: context,
       initialDate: isStart
-          ? (tanggalAwal ?? DateTime.now())
-          : (tanggalAkhir ?? DateTime.now()),
+          ? (reqState.tanggalAwal ?? DateTime.now())
+          : (reqState.tanggalAkhir ?? DateTime.now()),
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
       builder: (context, child) {
@@ -447,14 +144,12 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       },
     );
 
-    if (picked != null) {
-      setState(() {
-        if (isStart) {
-          tanggalAwal = picked;
-        } else {
-          tanggalAkhir = picked;
-        }
-      });
+    if (picked != null && mounted) {
+      if (isStart) {
+        _controller.setTanggalAwal(picked);
+      } else {
+        _controller.setTanggalAkhir(picked);
+      }
     }
   }
 
@@ -494,45 +189,22 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     }
   }
 
-  String _statusLabelFromId(dynamic statusId) {
-    return switch (int.tryParse(statusId?.toString() ?? '')) {
-      1 => 'Dibuat',
-      2 => 'Proses',
-      3 => 'Pending',
-      4 => 'Selesai',
-      5 => 'Batal',
-      7 => 'Selesai TL',
-      _ => 'Dibuat',
-    };
-  }
-
   void showDetailDialog(Map<String, dynamic> item) {
     final ticketNo = item['noTiket'].toString();
     final isPermintaan = item['jenis'] == 'Permintaan';
-    final detailFuture = isPermintaan
-        ? ApiService.instance.getPermintaanStatus(ticketNo)
-        : ApiService.instance.getKomplainStatus(ticketNo);
+    final detailFuture = _controller.fetchTicketDetail(
+      ticketNo: ticketNo,
+      isPermintaan: isPermintaan,
+    );
     showGlassDialog(
       context: context,
-      title: Text(item['noTiket'].toString()),
+      title: Text(ticketNo),
       content: FutureBuilder<TicketDetail>(
         future: detailFuture,
         builder: (context, snapshot) {
           final detail = snapshot.data?.detail ?? {};
           String read(List<String> keys, String fallback) {
-            for (final key in keys) {
-              final value = detail[key];
-              if (value != null && value.toString().isNotEmpty) {
-                if (value is Map) {
-                  final nested =
-                      value['name'] ?? value['nama'] ?? value['label'];
-                  if (nested != null) return nested.toString();
-                } else {
-                  return value.toString();
-                }
-              }
-            }
-            return fallback;
+            return DashboardReqController.extractValue(detail, keys, fallback);
           }
 
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -602,7 +274,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   read(const [
                     'created_at',
                     'tanggal',
-                  ], formatDate(item['tanggal'])),
+                  ], formatDate(item['tanggal'] as DateTime?)),
                 ),
                 buildDetailRow(
                   'Keterangan',
@@ -678,13 +350,15 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
   @override
   Widget build(BuildContext context) {
+    final reqState = ref.watch(dashboardReqControllerProvider);
+
     return GlassScaffold(
       appBar: const GlassAppBar(
         title: Text('Daftar Komplain IT'),
       ),
       body: SafeArea(
         child: RefreshIndicator.adaptive(
-          onRefresh: () => applyFilter(),
+          onRefresh: () => _applyFilter(),
           color: DashboardV2Tokens.primaryIcon(context),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -698,7 +372,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   child: buildHeaderLogo(),
                 ),
 
-                if (_optionsError != null || _ticketError != null) ...[
+                if (reqState.optionsError != null ||
+                    reqState.ticketError != null) ...[
                   const SizedBox(height: 12),
                   GlassCard(
                     quality: GlassQuality.fallback,
@@ -719,7 +394,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            [_optionsError, _ticketError]
+                            [reqState.optionsError, reqState.ticketError]
                                 .whereType<String>()
                                 .join('\n'),
                             style: const TextStyle(
@@ -733,7 +408,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                           tooltip: 'Muat ulang',
                           onPressed: () {
                             LiquidHaptics.tap();
-                            _loadRemoteData();
+                            _controller.loadInitialData();
                           },
                         ),
                       ],
@@ -746,7 +421,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                 // Filter Card
                 LiquidStaggeredEntrance(
                   index: 1,
-                  child: buildFilterCard(),
+                  child: buildFilterCard(reqState),
                 ),
 
                 const SizedBox(height: 16),
@@ -754,7 +429,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                 // Tabel Data Komplain
                 LiquidStaggeredEntrance(
                   index: 2,
-                  child: buildTableCard(),
+                  child: buildTableCard(reqState),
                 ),
                 const SizedBox(height: 24),
               ],
@@ -830,21 +505,11 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
   }
 
   // 2. Card Filter (aktif glass 3/3)
-  Widget buildFilterCard() {
+  Widget buildFilterCard(DashboardReqState reqState) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = DashboardV2Tokens.primaryIcon(context);
-    final apiStatusNames = _apiStatuses
-        .map(
-          (status) =>
-              _value(status, const ['name', 'nama', 'label', 'status'], ''),
-        )
-        .where((status) => status.isNotEmpty)
-        .toSet()
-        .toList();
-    final statusOptions = apiStatusNames.isEmpty ? listStatus : apiStatusNames;
-    final ruanganOptions = _apiRuangans == null
-        ? listRuangan
-        : ['Semua Ruangan', ..._apiRuangans!];
+    final statusOptions = reqState.statusOptions;
+    final ruanganOptions = reqState.ruanganOptions;
 
     const filterFieldRadius = BorderRadius.all(Radius.circular(16));
 
@@ -863,7 +528,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                 'Cari nama pengusul...',
                 Icons.person_search_rounded,
               ),
-              onChanged: (_) => _scheduleFilter(),
+              onChanged: (val) {
+                _controller.setSearchQuery(val);
+                _scheduleFilter();
+              },
             ),
           ),
 
@@ -884,7 +552,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         child: InkWell(
                           onTap: () {
                             LiquidHaptics.selection();
-                            pickDate(isStart: true);
+                            pickDate(isStart: true, reqState: reqState);
                           },
                           borderRadius: filterFieldRadius,
                           child: Container(
@@ -911,10 +579,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    formatDate(tanggalAwal),
+                                    formatDate(reqState.tanggalAwal),
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: tanggalAwal == null
+                                      color: reqState.tanggalAwal == null
                                           ? DashboardV2Tokens.chevronColor(
                                               context,
                                             )
@@ -952,7 +620,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         child: InkWell(
                           onTap: () {
                             LiquidHaptics.selection();
-                            pickDate(isStart: false);
+                            pickDate(isStart: false, reqState: reqState);
                           },
                           borderRadius: filterFieldRadius,
                           child: Container(
@@ -979,10 +647,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    formatDate(tanggalAkhir),
+                                    formatDate(reqState.tanggalAkhir),
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: tanggalAkhir == null
+                                      color: reqState.tanggalAkhir == null
                                           ? DashboardV2Tokens.chevronColor(
                                               context,
                                             )
@@ -1022,16 +690,14 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     buildFieldLabel('Status'),
                     GlassDropdownField<String>(
                       fieldKey: const ValueKey('dashboard-req-status-dropdown'),
-                      value: selectedStatus,
+                      value: reqState.selectedStatus,
                       hintText: 'Pilih Status',
                       prefixIcon: Icons.flag_outlined,
-                      isActive: selectedStatus != null,
+                      isActive: reqState.selectedStatus != null,
                       items: statusOptions,
                       onChanged: (val) {
-                        setState(() {
-                          selectedStatus = val;
-                        });
-                        applyFilter();
+                        _controller.setSelectedStatus(val);
+                        _applyFilter();
                       },
                     ),
                   ],
@@ -1045,16 +711,14 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     buildFieldLabel('Unit Kerja'),
                     GlassDropdownField<String>(
                       fieldKey: const ValueKey('dashboard-req-unit-dropdown'),
-                      value: selectedRuangan,
+                      value: reqState.selectedRuangan,
                       hintText: 'Pilih Ruangan',
                       prefixIcon: Icons.apartment_rounded,
-                      isActive: selectedRuangan != null,
+                      isActive: reqState.selectedRuangan != null,
                       items: ruanganOptions,
                       onChanged: (val) {
-                        setState(() {
-                          selectedRuangan = val;
-                        });
-                        applyFilter();
+                        _controller.setSelectedRuangan(val);
+                        _applyFilter();
                       },
                     ),
                   ],
@@ -1065,7 +729,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
           const SizedBox(height: 16),
 
-          // Tombol Filter: Cari, Reset, + Buat Baru (Wrap + min 48x48dp aman pada font besar)
+          // Tombol Filter: Cari, Reset, + Buat Baru
           SizedBox(
             width: double.infinity,
             child: Wrap(
@@ -1082,7 +746,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                       child: ElevatedButton.icon(
                         onPressed: () {
                           LiquidHaptics.tap();
-                          applyFilter();
+                          _applyFilter();
                         },
                         icon: const Icon(Icons.search, size: 16),
                         label: const Text(
@@ -1113,7 +777,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                       child: OutlinedButton(
                         onPressed: () {
                           LiquidHaptics.tap();
-                          resetFilter();
+                          _resetFilter();
                         },
                         style: OutlinedButton.styleFrom(
                           foregroundColor: DashboardV2Tokens.primaryText(
@@ -1188,9 +852,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
   }
 
   // 3. Card Tabel Komplain IT (tier simulated - v2 frosted)
-  Widget buildTableCard() {
+  Widget buildTableCard(DashboardReqState reqState) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = DashboardV2Tokens.primaryIcon(context);
+    final displayedTiketList = reqState.displayedTickets;
 
     return GlassCard(
       quality: GlassQuality.fallback,
@@ -1244,7 +909,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
           ),
 
           LiquidContentTransition(
-            child: _isLoadingTickets
+            child: reqState.isLoadingTickets
                 ? Skeletonizer(
                     key: const ValueKey('dashboard-skeleton'),
                     enabled: true,
@@ -1278,7 +943,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                               DataCell(Text('11/20/2026')),
                               DataCell(Text('Keterangan singkat')),
                               DataCell(
-                                  Icon(Icons.remove_red_eye_outlined, size: 18)),
+                                Icon(Icons.remove_red_eye_outlined, size: 18),
+                              ),
                             ],
                           );
                         }),
@@ -1289,7 +955,9 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     ? Padding(
                         key: const ValueKey('dashboard-empty'),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 40),
+                          horizontal: 20,
+                          vertical: 40,
+                        ),
                         child: Center(
                           child: Column(
                             children: [
@@ -1367,7 +1035,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                           horizontalMargin: 16,
                           columnSpacing: 18,
                           sortColumnIndex: 0,
-                          sortAscending: isSortedAscending,
+                          sortAscending: reqState.isSortedAscending,
                           columns: [
                             DataColumn(
                               label: Row(
@@ -1384,18 +1052,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                               ),
                               onSort: (columnIndex, ascending) {
                                 LiquidHaptics.selection();
-                                setState(() {
-                                  isSortedAscending = !isSortedAscending;
-                                  displayedTiketList.sort((a, b) {
-                                    return isSortedAscending
-                                        ? (a['noTiket'] as String).compareTo(
-                                            b['noTiket'] as String,
-                                          )
-                                        : (b['noTiket'] as String).compareTo(
-                                            a['noTiket'] as String,
-                                          );
-                                  });
-                                });
+                                _controller.toggleSortByTicketNo();
                               },
                             ),
                             const DataColumn(label: Text('Nama Pengusul')),
@@ -1425,7 +1082,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                                 (item['status'] ?? 'Dibuat').toString();
                             final tanggal = item['tanggal'] is DateTime
                                 ? item['tanggal'] as DateTime
-                                : _parseApiDate(
+                                : DashboardReqController.parseApiDate(
                                     item['tanggal']?.toString() ?? '',
                                   );
                             final keterangan =
@@ -1552,42 +1209,6 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
         color: DashboardV2Tokens.primaryIcon(context),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      isDense: true,
-      filled: true,
-      fillColor: isDark
-          ? const Color(0xFF131A29).withValues(alpha: 0.78)
-          : Colors.white.withValues(alpha: 0.86),
-      border: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.22)
-              : DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
-        ),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.22)
-              : DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
-        ),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide(
-          color: DashboardV2Tokens.primaryIcon(context),
-          width: 1.6,
-        ),
-      ),
-    );
-  }
-
-  InputDecoration dropdownDecoration() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const radius = BorderRadius.all(Radius.circular(16));
-    return InputDecoration(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       isDense: true,
       filled: true,
       fillColor: isDark

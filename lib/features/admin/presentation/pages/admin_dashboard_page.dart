@@ -4,25 +4,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
-import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/motion/glass_tab_transition.dart';
 import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
+import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_master_sections.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_serenic_section.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_smart_section.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_performance_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_ticket_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 /// Panel Admin IT (Liquid Glass v2) — Dashboard Monitoring Komplain IT,
-/// Performa Teknisi, Master Data, & Tindak Lanjut Tiket tanpa mengubah [ApiService].
-class AdminDashboardPage extends StatefulWidget {
+/// Performa Teknisi, Master Data, & Tindak Lanjut Tiket dengan state terpusat
+/// di [AdminDashboardController] (Riverpod).
+class AdminDashboardPage extends StatelessWidget {
   const AdminDashboardPage({
     super.key,
     this.adminName = 'Admin IT',
@@ -31,10 +34,24 @@ class AdminDashboardPage extends StatefulWidget {
   final String adminName;
 
   @override
-  State<AdminDashboardPage> createState() => _AdminDashboardPageState();
+  Widget build(BuildContext context) {
+    return EnsureProviderScope(
+      child: _AdminDashboardView(adminName: adminName),
+    );
+  }
 }
 
-class _AdminDashboardPageState extends State<AdminDashboardPage>
+class _AdminDashboardView extends ConsumerStatefulWidget {
+  const _AdminDashboardView({required this.adminName});
+
+  final String adminName;
+
+  @override
+  ConsumerState<_AdminDashboardView> createState() =>
+      _AdminDashboardViewState();
+}
+
+class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     with WidgetsBindingObserver {
   static const String _logoAsset = 'icons/logo-fullname.png';
 
@@ -53,14 +70,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     'Urgent',
   ];
 
-  static const List<String> _daftarTeknisi = [
-    'Andi Pratama — Hardware & Jaringan',
-    'Budi Santoso — Infrastruktur & Server',
-    'Citra Lestari — SIMRS & Aplikasi',
-    'Dedi Kurniawan — Helpdesk & Support',
-    'Eka Wijaya — Database & Integrasi',
-  ];
-
   static const List<String> _monthNames = [
     'Januari',
     'Februari',
@@ -76,48 +85,45 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     'Desember',
   ];
 
+  static final AdminTicket _skeletonPlaceholderTicket = AdminTicket(
+    ticketNo: 'KMP-2026-0000',
+    jenis: 'Komplain',
+    unitKerja: 'Unit Layanan RSAB',
+    pelapor: 'Memuat data tiket...',
+    noTelepon: '-',
+    judul: 'Memuat daftar tiket masuk',
+    keterangan: 'Sinkronisasi data dari server...',
+    tanggal: 'Hari ini',
+    status: 'Proses',
+    prioritas: 'Normal',
+    logs: const [],
+  );
+
   final TextEditingController _searchController = TextEditingController();
 
   int _currentTabIndex = 0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
   AdminSection _activeSection = AdminSection.dashboardKomplain;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
-  bool _isRefreshing = false;
-  bool _isLoadingAdminData = false;
-  DateTime? _lastAdminSyncAt;
-  bool _syncedFromApi = false;
-  String _selectedStatusFilter = 'Semua Status';
-  String _selectedUnitFilter = 'Semua Unit';
-  late DateTime _draftMonth = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-  );
-  late DateTime _appliedMonth = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-  );
-  AdminDashboardKomplainData? _remoteDashboard;
-  List<String> _liveTeknisiList = const [];
-  Map<String, dynamic>? _remoteMonitoringSmart;
-  List<Map<String, dynamic>> _remoteUsers = const [];
-  List<Map<String, dynamic>> _remoteAplikasi = const [];
-  List<Map<String, dynamic>> _remoteSerenicEncounters = const [];
-  bool _isLoadingSectionData = false;
 
-  List<String> _unitFilterOptions = ['Semua Unit'];
-  List<AdminTicket> _tickets = [];
+  AdminDashboardController get _controller =>
+      ref.read(adminDashboardControllerProvider.notifier);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadAdminData(showFeedback: false);
+    Future.microtask(() {
+      if (mounted) {
+        _controller.loadAdminData(showFeedback: false);
+      }
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      _loadAdminData(showFeedback: false);
+      _controller.loadAdminData(showFeedback: false);
     }
   }
 
@@ -137,570 +143,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     super.dispose();
   }
 
-  List<AdminTicket> _buildSeedTickets() {
-    return [
-      AdminTicket(
-        ticketNo: 'REQ-2026-0104',
-        jenis: 'Permintaan',
-        unitKerja: 'Instalasi Farmasi',
-        pelapor: 'Apt. Nadia Kusuma',
-        noTelepon: '081234567890',
-        judul: 'Pengembangan Modul E-Resep Farmasi',
-        keterangan:
-            'Penambahan validasi dosis otomatis dan cetak etiket obat rawat jalan.',
-        tanggal: '20 Nov 2026',
-        status: 'Dibuat',
-        prioritas: 'Tinggi',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Belum Ditugaskan',
-            catatan: 'Tiket permintaan layanan baru diterima sistem.',
-            waktu: '20 Nov 2026 • 08:45',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'KMP-2026-0219',
-        jenis: 'Komplain',
-        unitKerja: 'Instalasi Gawat Darurat',
-        pelapor: 'Ns. Raka Pratama',
-        noTelepon: '081398765432',
-        judul: 'Printer Thermal IGD Tidak Merespon',
-        keterangan:
-            'Antrean cetak gelang pasien macet di loket triase IGD sejak pagi.',
-        tanggal: '20 Nov 2026',
-        status: 'Proses',
-        teknisi: _daftarTeknisi[0],
-        prioritas: 'Urgent',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Helpdesk IT',
-            catatan: 'Laporan kerusakan perangkat diterima.',
-            waktu: '20 Nov 2026 • 09:05',
-          ),
-          AdminLogEntry(
-            status: 'Proses',
-            teknisi: _daftarTeknisi[0],
-            catatan: 'Teknisi menuju IGD untuk pengecekan kabel USB & spooler.',
-            waktu: '20 Nov 2026 • 09:15',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'REQ-2026-0102',
-        jenis: 'Permintaan',
-        unitKerja: 'Instalasi Rekam Medik',
-        pelapor: 'Sari Wulandari',
-        noTelepon: '082112233445',
-        judul: 'Permintaan Data Kunjungan Pasien Rawat Jalan',
-        keterangan:
-            'Ekspor rekap kunjungan per poliklinik periode Oktober 2026 untuk laporan mutu.',
-        tanggal: '19 Nov 2026',
-        status: 'Pending',
-        teknisi: _daftarTeknisi[4],
-        prioritas: 'Normal',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Belum Ditugaskan',
-            catatan: 'Permintaan data masuk antrean verifikasi.',
-            waktu: '19 Nov 2026 • 14:10',
-          ),
-          AdminLogEntry(
-            status: 'Pending',
-            teknisi: _daftarTeknisi[4],
-            catatan: 'Menunggu persetujuan kepala instalasi untuk ekspor data.',
-            waktu: '19 Nov 2026 • 15:30',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'KMP-2026-0215',
-        jenis: 'Komplain',
-        unitKerja: 'Ruang Teratai',
-        pelapor: 'dr. Fania Rahma',
-        noTelepon: '085786472830',
-        judul: 'Koneksi Jaringan WiFi Ruang Teratai Terputus',
-        keterangan:
-            'Akses SIMRS di nurse station terputus intermiten saat jam visite.',
-        tanggal: '19 Nov 2026',
-        status: 'Selesai',
-        teknisi: _daftarTeknisi[1],
-        prioritas: 'Tinggi',
-        rating: 5.0,
-        processMinutes: 10,
-        resolveMinutes: 25,
-        logs: [
-          AdminLogEntry(
-            status: 'Proses',
-            teknisi: _daftarTeknisi[1],
-            catatan: 'Restart PoE switch lantai 3 dan pembaruan channel AP.',
-            waktu: '19 Nov 2026 • 10:20',
-          ),
-          AdminLogEntry(
-            status: 'Selesai',
-            teknisi: _daftarTeknisi[1],
-            catatan: 'Koneksi stabil kembali dan sudah dikonfirmasi perawat jaga.',
-            waktu: '19 Nov 2026 • 11:05',
-          ),
-        ],
-      ),
-    ];
-  }
-
-  void _rebuildUnitOptions() {
-    final units = _tickets
-        .map((t) => t.unitKerja.trim())
-        .where((u) => u.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
-    _unitFilterOptions = ['Semua Unit', ...units];
-  }
-
-  String _statusNameFromId(dynamic statusId, dynamic rawStatus) {
-    final text = rawStatus?.toString().trim() ?? '';
-    if (text.isNotEmpty && text != 'null') return text;
-    final id = int.tryParse(statusId?.toString() ?? '');
-    return switch (id) {
-      1 => 'Dibuat',
-      2 => 'Proses',
-      3 => 'Pending',
-      4 => 'Selesai',
-      5 => 'Batal',
-      7 => 'Selesai TL',
-      _ => 'Dibuat',
-    };
-  }
-
-  DateTime _parseTicketMonth(String rawDate) {
-    final trimmed = rawDate.trim();
-    // Format DD-MM-YYYY HH:mm
-    final dmy = RegExp(r'^(\d{2})-(\d{2})-(\d{4})').firstMatch(trimmed);
-    if (dmy != null) {
-      final month = int.tryParse(dmy.group(2)!) ?? _appliedMonth.month;
-      final year = int.tryParse(dmy.group(3)!) ?? _appliedMonth.year;
-      return DateTime(year, month);
-    }
-    // Format YYYY-MM-DD
-    final ymd = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(trimmed);
-    if (ymd != null) {
-      final year = int.tryParse(ymd.group(1)!) ?? _appliedMonth.year;
-      final month = int.tryParse(ymd.group(2)!) ?? _appliedMonth.month;
-      return DateTime(year, month);
-    }
-    return DateTime(DateTime.now().year, DateTime.now().month);
-  }
-
-  Future<void> _loadAdminData({
-    bool showFeedback = true,
-    bool force = false,
-  }) async {
-    if (_isLoadingAdminData && !showFeedback) return;
-    if (!showFeedback &&
-        !force &&
-        _syncedFromApi &&
-        _lastAdminSyncAt != null &&
-        DateTime.now().difference(_lastAdminSyncAt!) <
-            const Duration(seconds: 10)) {
-      return;
-    }
-    _isLoadingAdminData = true;
-    if (showFeedback && mounted) {
-      setState(() => _isRefreshing = true);
-    }
-
-    try {
-      final results = await Future.wait([
-        ApiService.instance.getKomplainList(page: 1, perPage: 50),
-        ApiService.instance.getOptions(forceRefresh: showFeedback),
-        ApiService.instance.getAdminDashboardKomplain(
-          bulan: _formatApiMonth(_appliedMonth),
-        ),
-        ApiService.instance.getDashboard(),
-      ]);
-
-      final listResult = results[0] as KomplainListResult;
-      final options = results[1] as FormOptions;
-      final remoteDash = results[2] as AdminDashboardKomplainData;
-      final overallDash = results[3] as DashboardData;
-
-      if (!mounted) return;
-
-      final liveTickets = <AdminTicket>[];
-
-      for (final item in listResult.items) {
-        final raw = item.raw;
-        final ticketNo = item.ticketNo.isNotEmpty
-            ? item.ticketNo
-            : _readRaw(raw, const ['no_tiket', 'ticketNo'], '-');
-        if (ticketNo == '-' || ticketNo.isEmpty) continue;
-
-        final statusRaw = _statusNameFromId(
-          raw['status_id'],
-          _readRaw(raw, const ['status', 'status_name', 'nama_status'], ''),
-        );
-        final unitRaw = _readRaw(
-          raw,
-          const [
-            'unit_kerja_internal',
-            'lokasi_external',
-            'unit_kerja',
-            'ruangan',
-          ],
-          'Unit Layanan RSAB',
-        );
-        final pelaporRaw = _readRaw(
-          raw,
-          const ['pic_internal', 'pic_eksternal', 'pic', 'nama_pengusul'],
-          'Pelapor RSAB',
-        );
-        final phoneRaw = _readRaw(
-          raw,
-          const ['no_telepon', 'no_telpon', 'telepon'],
-          '-',
-        );
-        final judulRaw = _readRaw(
-          raw,
-          const ['kerusakan', 'judul_kerusakan', 'permintaan'],
-          'Tiket Komplain IT',
-        );
-        final ketRaw = _readRaw(
-          raw,
-          const ['keterangan', 'deskripsi'],
-          'Tidak ada keterangan tambahan.',
-        );
-        final tglRaw = _readRaw(
-          raw,
-          const ['created_at', 'tanggal', 'tanggal_dibuat'],
-          'Hari ini',
-        );
-        final teknisiRaw = _readRaw(
-          raw,
-          const ['teknisi', 'nama_teknisi'],
-          '',
-        );
-
-        liveTickets.add(
-          AdminTicket(
-            ticketNo: ticketNo,
-            jenis: 'Komplain',
-            unitKerja: unitRaw,
-            pelapor: pelaporRaw,
-            noTelepon: phoneRaw,
-            judul: judulRaw,
-            keterangan: ketRaw,
-            tanggal: tglRaw,
-            status: statusRaw,
-            teknisi: teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
-            prioritas: 'Normal',
-            periodMonth: _parseTicketMonth(tglRaw),
-            logs: [
-              AdminLogEntry(
-                status: statusRaw,
-                teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
-                    ? 'Belum Ditugaskan'
-                    : teknisiRaw,
-                catatan: 'Data disinkronkan real-time dari database server.',
-                waktu: tglRaw,
-              ),
-            ],
-          ),
-        );
-      }
-
-      // Gabungkan tiket dari tabel `permintaans` (latest_permintaans) agar
-      // submit Form Permintaan IT juga langsung tampil di Dashboard & List Permintaan.
-      final rawPermintaans = overallDash.raw['latest_permintaans'];
-      if (rawPermintaans is List) {
-        for (final entry in rawPermintaans) {
-          if (entry is! Map) continue;
-          final raw = Map<String, dynamic>.from(entry);
-          final ticketNo = _readRaw(raw, const ['ticket_no', 'no_tiket'], '-');
-          if (ticketNo == '-' || ticketNo.isEmpty) continue;
-
-          final statusRaw = _statusNameFromId(raw['status_id'], raw['status']);
-          final unitRaw = _readRaw(raw, const ['unit_kerja'], 'Unit Layanan RSAB');
-          final pelaporRaw = _readRaw(raw, const ['pic'], 'Pelapor RSAB');
-          final judulRaw = _readRaw(raw, const ['permintaan'], 'Permintaan Layanan IT');
-          final ketRaw = _readRaw(
-            raw,
-            const ['keterangan'],
-            'Tidak ada keterangan tambahan.',
-          );
-          final tglRaw = _readRaw(raw, const ['created_at'], 'Hari ini');
-
-          liveTickets.add(
-            AdminTicket(
-              ticketNo: ticketNo,
-              jenis: 'Permintaan',
-              unitKerja: unitRaw,
-              pelapor: pelaporRaw,
-              noTelepon: _readRaw(raw, const ['no_telpon', 'no_telepon'], '-'),
-              judul: judulRaw,
-              keterangan: ketRaw,
-              tanggal: tglRaw,
-              status: statusRaw,
-              teknisi: null,
-              prioritas: 'Normal',
-              periodMonth: _parseTicketMonth(tglRaw),
-              logs: [
-                AdminLogEntry(
-                  status: statusRaw,
-                  teknisi: 'Belum Ditugaskan',
-                  catatan: 'Permintaan IT disinkronkan real-time dari database.',
-                  waktu: tglRaw,
-                ),
-              ],
-            ),
-          );
-        }
-      }
-
-      setState(() {
-        // Saat Live API aktif, tampilkan 100% data real-time (Komplain + Permintaan)
-        // tanpa mencampur tiket dummy seed agar sinkron dengan Dashboard.
-        _tickets = liveTickets;
-
-        final combinedUnits = <String>{
-          ..._tickets.map((t) => t.unitKerja),
-          ...options.units,
-          ...options.ruangans,
-        }..removeWhere((u) => u.trim().isEmpty || u == 'Semua Ruangan');
-        final sortedUnits = combinedUnits.toList()..sort();
-        _unitFilterOptions = ['Semua Unit', ...sortedUnits];
-        _remoteDashboard = remoteDash;
-        _liveTeknisiList = remoteDash.teknisiList
-            .map((t) {
-              final name = t['name']?.toString().trim() ?? '';
-              final email = t['email']?.toString().trim() ?? '';
-              return email.isNotEmpty ? '$name — $email' : name;
-            })
-            .where((e) => e.isNotEmpty)
-            .toList();
-        _syncedFromApi = true;
-        _lastAdminSyncAt = DateTime.now();
-        _isRefreshing = false;
-      });
-
-      if (showFeedback && mounted) {
-        LiquidHaptics.confirm();
-        showGlassSnackBar(
-          context,
-          message: 'Data tiket Admin berhasil disegarkan.',
-          backgroundColor: LiquidGlassTokens.accentGreenAccessible,
-          icon: Icons.check_circle_rounded,
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        // Fallback data lokal HANYA jika server tidak terjangkau / offline
-        if (_tickets.isEmpty && !_syncedFromApi) {
-          _tickets = _buildSeedTickets();
-          _rebuildUnitOptions();
-        }
-        _isRefreshing = false;
-        _syncedFromApi = false;
-      });
-      if (showFeedback) {
-        showGlassSnackBar(
-          context,
-          message: 'Server belum terjangkau, menampilkan data lokal Admin.',
-          icon: Icons.cloud_off_rounded,
-        );
-      }
-    } finally {
-      _isLoadingAdminData = false;
+  Future<void> _refreshAdminData({bool showFeedback = true}) async {
+    final synced = await _controller.loadAdminData(showFeedback: showFeedback);
+    if (!showFeedback || !mounted) return;
+    if (synced) {
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: 'Data tiket Admin berhasil disegarkan.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    } else {
+      showGlassSnackBar(
+        context,
+        message: 'Server belum terjangkau, menampilkan data lokal Admin.',
+        icon: Icons.cloud_off_rounded,
+      );
     }
   }
-
-  String _readRaw(
-    Map<String, dynamic> raw,
-    List<String> keys,
-    String fallback,
-  ) {
-    for (final key in keys) {
-      final val = raw[key];
-      if (val is Map) {
-        final nested = val['name'] ?? val['nama'] ?? val['label'];
-        if (nested != null && nested.toString().trim().isNotEmpty) {
-          return nested.toString().trim();
-        }
-      } else if (val != null && val.toString().trim().isNotEmpty) {
-        return val.toString().trim();
-      }
-    }
-    return fallback;
-  }
-
-  int get _openFollowUpCount => _tickets.where((t) {
-        final s = t.status.toLowerCase();
-        return s != 'selesai' && s != 'batal';
-      }).length;
 
   String _formatMonthYear(DateTime dt) =>
       '${_monthNames[dt.month - 1]} ${dt.year}';
-
-  String _formatApiMonth(DateTime dt) =>
-      '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
-
-  List<AdminTicket> get _komplainInAppliedMonth => _tickets.where((t) {
-        return t.jenis == 'Komplain' &&
-            t.periodMonth.year == _appliedMonth.year &&
-            t.periodMonth.month == _appliedMonth.month;
-      }).toList();
-
-  List<AdminTicket> get _permintaanInAppliedMonth => _tickets.where((t) {
-        return t.jenis == 'Permintaan' &&
-            t.periodMonth.year == _appliedMonth.year &&
-            t.periodMonth.month == _appliedMonth.month;
-      }).toList();
-
-  int _countKomplainStatus(bool Function(String s) predicate) {
-    return _komplainInAppliedMonth
-        .where((t) => predicate(t.status.toLowerCase()))
-        .length;
-  }
-
-  int _countPermintaanStatus(bool Function(String s) predicate) {
-    return _permintaanInAppliedMonth
-        .where((t) => predicate(t.status.toLowerCase()))
-        .length;
-  }
-
-  int get _komplainDibuatCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.dibuat +
-              _countPermintaanStatus((s) => s == 'dibuat' || s == 'baru')
-          : _countKomplainStatus((s) => s == 'dibuat' || s == 'baru');
-
-  int get _komplainProsesCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.proses +
-              _countPermintaanStatus((s) => s == 'proses' || s == 'diproses')
-          : _countKomplainStatus((s) => s == 'proses' || s == 'diproses');
-
-  int get _komplainPendingCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.pending +
-              _countPermintaanStatus((s) => s == 'pending' || s == 'menunggu')
-          : _countKomplainStatus((s) => s == 'pending' || s == 'menunggu');
-
-  int get _komplainMenungguUlasanCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.menungguUlasan +
-              _countPermintaanStatus(
-                (s) => s == 'selesai tl' || s == 'menunggu ulasan',
-              )
-          : _countKomplainStatus(
-              (s) => s == 'selesai tl' || s == 'menunggu ulasan',
-            );
-
-  int get _komplainSelesaiCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.selesai +
-              _countPermintaanStatus((s) => s == 'selesai')
-          : _countKomplainStatus((s) => s == 'selesai');
-
-  int get _komplainTotalPeriodeCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-          ? _remoteDashboard!.total + _permintaanInAppliedMonth.length
-          : _komplainInAppliedMonth.length;
-
-  List<TechnicianPerfRow> get _technicianPerformanceRows {
-    if (_syncedFromApi && _remoteDashboard != null) {
-      return _remoteDashboard!.teknisiPerforma.map((row) {
-        final ratingRaw = row['rating_rata_rata'];
-        final rating = ratingRaw == null
-            ? null
-            : double.tryParse(ratingRaw.toString());
-        return TechnicianPerfRow(
-          namaTeknisi: row['name']?.toString() ?? 'Teknisi IT',
-          totalSelesai:
-              int.tryParse(row['total_komplain']?.toString() ?? '0') ?? 0,
-          ratingRataRata: rating,
-          jumlahUlasan:
-              int.tryParse(row['jumlah_ulasan']?.toString() ?? '0') ?? 0,
-          prosesUnder15:
-              int.tryParse(row['kurang_15_menit']?.toString() ?? '0') ?? 0,
-          prosesOverEq15:
-              int.tryParse(row['lebih_15_menit']?.toString() ?? '0') ?? 0,
-          selesaiUnder30:
-              int.tryParse(row['proses_kurang_30_menit']?.toString() ?? '0') ??
-                  0,
-          selesaiOverEq30:
-              int.tryParse(row['proses_lebih_30_menit']?.toString() ?? '0') ??
-                  0,
-        );
-      }).toList();
-    }
-
-    final completed = _komplainInAppliedMonth
-        .where((t) => t.status.toLowerCase() == 'selesai')
-        .toList();
-    if (completed.isEmpty) return const [];
-
-    final grouped = <String, List<AdminTicket>>{};
-    for (final ticket in completed) {
-      final tech = (ticket.teknisi ?? 'Belum Ditugaskan').split(' — ').first;
-      grouped.putIfAbsent(tech, () => []).add(ticket);
-    }
-
-    final rows = grouped.entries.map((entry) {
-      final list = entry.value;
-      final rated = list.where((t) => t.rating != null).toList();
-      final avgRating = rated.isEmpty
-          ? null
-          : rated.map((t) => t.rating!).reduce((a, b) => a + b) / rated.length;
-      return TechnicianPerfRow(
-        namaTeknisi: entry.key,
-        totalSelesai: list.length,
-        ratingRataRata: avgRating,
-        jumlahUlasan: rated.length,
-        prosesUnder15: list.where((t) => t.processMinutes < 15).length,
-        prosesOverEq15: list.where((t) => t.processMinutes >= 15).length,
-        selesaiUnder30: list.where((t) => t.resolveMinutes < 30).length,
-        selesaiOverEq30: list.where((t) => t.resolveMinutes >= 30).length,
-      );
-    }).toList();
-
-    rows.sort((a, b) => b.totalSelesai.compareTo(a.totalSelesai));
-    return rows;
-  }
-
-  List<AdminTicket> get _filteredTickets {
-    final query = _searchController.text.trim().toLowerCase();
-
-    return _tickets.where((ticket) {
-      if (_selectedStatusFilter != 'Semua Status' &&
-          ticket.status.toLowerCase() != _selectedStatusFilter.toLowerCase()) {
-        return false;
-      }
-
-      if (_selectedUnitFilter != 'Semua Unit' &&
-          ticket.unitKerja.toLowerCase() != _selectedUnitFilter.toLowerCase()) {
-        return false;
-      }
-
-      if (query.isNotEmpty) {
-        final haystack = [
-          ticket.ticketNo,
-          ticket.judul,
-          ticket.pelapor,
-          ticket.unitKerja,
-          ticket.teknisi ?? '',
-          ticket.status,
-          ticket.jenis,
-        ].join(' ').toLowerCase();
-        if (!haystack.contains(query)) return false;
-      }
-
-      return true;
-    }).toList();
-  }
 
   Color _statusBgColor(String status) {
     switch (status.toLowerCase()) {
@@ -773,14 +237,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   void _resetFilters() {
     LiquidHaptics.selection();
-    setState(() {
-      _searchController.clear();
-      _selectedStatusFilter = 'Semua Status';
-      _selectedUnitFilter = 'Semua Unit';
-    });
+    _searchController.clear();
+    _controller.resetFilters();
   }
 
-  Future<void> _showUnitFilterSheet() async {
+  Future<void> _showUnitFilterSheet(AdminDashboardState adminState) async {
     final picked = await showGlassBottomSheet<String>(
       context: context,
       builder: (ctx) {
@@ -817,15 +278,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                itemCount: _unitFilterOptions.length,
+                itemCount: adminState.unitFilterOptions.length,
                 separatorBuilder: (context, index) => Divider(
                   height: 1,
                   color: (isDark ? Colors.white : DashboardV2Tokens.textPrimary)
                       .withValues(alpha: 0.08),
                 ),
                 itemBuilder: (context, index) {
-                  final unit = _unitFilterOptions[index];
-                  final isSelected = _selectedUnitFilter == unit;
+                  final unit = adminState.unitFilterOptions[index];
+                  final isSelected = adminState.selectedUnitFilter == unit;
                   return ListTile(
                     minTileHeight: 52,
                     shape: RoundedRectangleBorder(
@@ -863,126 +324,52 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
     if (picked != null && mounted) {
       LiquidHaptics.selection();
-      setState(() => _selectedUnitFilter = picked);
+      _controller.setUnitFilter(picked);
     }
-  }
-
-  int _resolveStatusId(String statusName) {
-    final normalized = statusName.trim().toLowerCase();
-    for (final st in _remoteDashboard?.statuses ?? const []) {
-      final name = st['name']?.toString().trim().toLowerCase() ?? '';
-      final id = (st['id'] as num?)?.toInt();
-      if (id != null && name == normalized) return id;
-    }
-    return switch (normalized) {
-      'dibuat' => 1,
-      'proses' || 'menunggu ulasan' => 2,
-      'pending' => 3,
-      'selesai' => 4,
-      'batal' => 5,
-      'selesai tl' => 7,
-      _ => 2,
-    };
-  }
-
-  List<int>? _resolveTeknisiIds(String? teknisiLabel) {
-    if (teknisiLabel == null || teknisiLabel.trim().isEmpty) return null;
-    final cleanName = teknisiLabel.split(' — ').first.trim().toLowerCase();
-    for (final tech in _remoteDashboard?.teknisiList ?? const []) {
-      final name = tech['name']?.toString().trim().toLowerCase() ?? '';
-      final id = (tech['id'] as num?)?.toInt();
-      if (id != null && name == cleanName) {
-        return [id];
-      }
-    }
-    return null;
   }
 
   Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
+    final adminState = ref.read(adminDashboardControllerProvider);
     final result = await showGlassBottomSheet<TindakLanjutResult>(
       context: context,
       builder: (_) => AdminTindakLanjutSheet(
         ticket: ticket,
         statusOptions: _statusOptions,
-        daftarTeknisi: _daftarTeknisi,
+        daftarTeknisi: adminState.daftarTeknisi,
         prioritasOptions: _prioritasOptions,
       ),
     );
 
     if (result == null || !mounted) return;
 
-    if (_syncedFromApi) {
-      try {
-        await ApiService.instance.submitAdminTindakLanjut(
-          ticketNo: ticket.ticketNo,
-          statusId: _resolveStatusId(result.status),
-          teknisiIds: _resolveTeknisiIds(result.teknisi),
-          catatan: result.catatan.isEmpty
-              ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
-              : result.catatan,
-        );
-      } on ApiException catch (e) {
-        if (!mounted) return;
-        showGlassSnackBar(
-          context,
-          message: 'Gagal menyimpan ke server: ${e.message}',
-          backgroundColor: LiquidGlassTokens.accentRed,
-          icon: Icons.error_outline_rounded,
-        );
-        return;
-      } catch (_) {
-        if (!mounted) return;
-        showGlassSnackBar(
-          context,
-          message: 'Gagal menyimpan tindak lanjut ke server. Periksa koneksi.',
-          backgroundColor: LiquidGlassTokens.accentRed,
-          icon: Icons.cloud_off_rounded,
-        );
-        return;
-      }
-    }
+    final errorMessage = await _controller.submitTindakLanjut(
+      ticket: ticket,
+      result: result,
+      formattedNowTime: _formatNowTime(),
+    );
 
     if (!mounted) return;
-    LiquidHaptics.confirm();
-    setState(() {
-      ticket.status = result.status;
-      ticket.teknisi = result.teknisi;
-      ticket.prioritas = result.prioritas;
-      ticket.logs.insert(
-        0,
-        AdminLogEntry(
-          status: result.status,
-          teknisi: result.teknisi ?? 'Belum Ditugaskan',
-          catatan: result.catatan.isEmpty
-              ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
-              : result.catatan,
-          waktu: _formatNowTime(),
-        ),
+    if (errorMessage != null) {
+      showGlassSnackBar(
+        context,
+        message: errorMessage,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
       );
-    });
+      return;
+    }
+
+    LiquidHaptics.confirm();
     showGlassSnackBar(
       context,
       message: 'Tindak lanjut tiket #${ticket.ticketNo} berhasil disimpan.',
       backgroundColor: LiquidGlassTokens.accentGreenAccessible,
       icon: Icons.check_circle_rounded,
     );
-
-    if (_syncedFromApi) {
-      _loadAdminData(showFeedback: false, force: true);
-    }
   }
 
   Future<void> _showDetailHistoriDialog(AdminTicket ticket) async {
-    final Future<TicketDetail?> remoteDetailFuture = () async {
-      try {
-        if (ticket.jenis == 'Permintaan') {
-          return await ApiService.instance.getPermintaanStatus(ticket.ticketNo);
-        }
-        return await ApiService.instance.getKomplainStatus(ticket.ticketNo);
-      } catch (_) {
-        return null;
-      }
-    }();
+    final remoteDetailFuture = _controller.fetchTicketDetail(ticket);
 
     await showGlassDialog<void>(
       context: context,
@@ -1170,7 +557,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     );
   }
 
-  Future<void> _showMonthPickerSheet() async {
+  Future<void> _showMonthPickerSheet(DateTime draftMonth) async {
     final months = List<DateTime>.generate(
       12,
       (i) => DateTime(2026, i + 1),
@@ -1213,8 +600,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 itemCount: months.length,
                 itemBuilder: (context, index) {
                   final m = months[index];
-                  final isSelected = m.year == _draftMonth.year &&
-                      m.month == _draftMonth.month;
+                  final isSelected =
+                      m.year == draftMonth.year && m.month == draftMonth.month;
                   return ListTile(
                     minTileHeight: 50,
                     shape: RoundedRectangleBorder(
@@ -1252,14 +639,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
     if (picked != null && mounted) {
       LiquidHaptics.selection();
-      setState(() => _draftMonth = picked);
+      _controller.setDraftMonth(picked);
     }
   }
 
   void _openFilteredTicketsFromStat(String statusFilter) {
     LiquidHaptics.selection();
+    _controller.setStatusFilter(statusFilter);
     setState(() {
-      _selectedStatusFilter = statusFilter;
       _activeSection = AdminSection.listPermintaan;
       _currentTabIndex = 1;
       _isNavVisible = true;
@@ -1278,49 +665,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       };
       _isNavVisible = true;
     });
-    _loadSectionData(section);
-  }
-
-  Future<void> _loadSectionData(AdminSection section) async {
-    if (section == AdminSection.dashboardKomplain ||
-        section == AdminSection.listPermintaan) {
-      await _loadAdminData(showFeedback: false);
-    } else if (section == AdminSection.monitoringSmart) {
-      if (mounted) setState(() => _isLoadingSectionData = true);
-      try {
-        final data = await ApiService.instance.getAdminMonitoringSmart();
-        if (!mounted) return;
-        setState(() {
-          _remoteMonitoringSmart = data;
-          _isLoadingSectionData = false;
-        });
-      } catch (_) {
-        if (mounted) setState(() => _isLoadingSectionData = false);
-      }
-    } else if (section == AdminSection.monitoringSerenic) {
-      try {
-        final list = await ApiService.instance.getAdminSerenicUnsentEncounters();
-        if (mounted) setState(() => _remoteSerenicEncounters = list);
-      } catch (_) {}
-    } else if (section == AdminSection.masterUser) {
-      try {
-        final users = await ApiService.instance.getAdminUsers();
-        if (mounted) setState(() => _remoteUsers = users);
-      } catch (_) {}
-    } else if (section == AdminSection.masterAplikasi) {
-      try {
-        final apps = await ApiService.instance.getAdminAplikasi();
-        if (mounted) setState(() => _remoteAplikasi = apps);
-      } catch (_) {}
-    }
+    _controller.loadSectionData(section);
   }
 
   Future<void> _handleCancelSmartQuery(String mode, String label) async {
     LiquidHaptics.tap();
     try {
-      final res = await ApiService.instance.cancelAdminMonitoringSmartQuery(
-        mode: mode,
-      );
+      final res = await _controller.cancelSmartQuery(mode);
       if (!mounted) return;
       final count = res['canceled_count'] ?? 0;
       showGlassSnackBar(
@@ -1329,7 +680,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.check_circle_rounded,
       );
-      _loadSectionData(AdminSection.monitoringSmart);
     } on ApiException catch (e) {
       if (!mounted) return;
       showGlassSnackBar(
@@ -1351,7 +701,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   Future<void> _handleSerenicSend(String action, String label) async {
     LiquidHaptics.tap();
     try {
-      await ApiService.instance.sendAdminSerenicAction(action);
+      await _controller.sendSerenicAction(action);
       if (!mounted) return;
       showGlassSnackBar(
         context,
@@ -1359,7 +709,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.check_circle_rounded,
       );
-      _loadSectionData(AdminSection.monitoringSerenic);
     } on ApiException catch (e) {
       if (!mounted) return;
       showGlassSnackBar(
@@ -1380,9 +729,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
   @override
   Widget build(BuildContext context) {
+    final adminState = ref.watch(adminDashboardControllerProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
-    final filtered = _filteredTickets;
+    final filtered = adminState.filteredTickets;
+    final openFollowUpCount = adminState.openFollowUpCount;
 
     final navItems = [
       const GlassNavItem(
@@ -1394,7 +745,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
         icon: Icons.assignment_outlined,
         selectedIcon: Icons.assignment_rounded,
         label: 'Permintaan',
-        badge: _openFollowUpCount > 0 ? '$_openFollowUpCount' : null,
+        badge: openFollowUpCount > 0 ? '$openFollowUpCount' : null,
       ),
       const GlassNavItem(
         icon: Icons.monitor_heart_outlined,
@@ -1467,7 +818,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             return false;
           },
           child: RefreshIndicator.adaptive(
-            onRefresh: () => _loadAdminData(showFeedback: true),
+            onRefresh: () => _refreshAdminData(showFeedback: true),
             color: DashboardV2Tokens.primaryIcon(context),
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -1480,7 +831,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Header Admin: Kapsul Logo + Menu Dropdown + Muat Ulang + Keluar Admin
+                  // 1. Header Admin: Kapsul Logo + Muat Ulang + Keluar Admin
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1534,7 +885,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                             semanticLabel: 'Muat Ulang Data',
                             onTap: () {
                               LiquidHaptics.tap();
-                              _loadAdminData(showFeedback: true);
+                              _refreshAdminData(showFeedback: true);
                             },
                             child: Center(
                               child: Icon(
@@ -1565,10 +916,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
 
                               final router = GoRouter.maybeOf(context);
                               if (router != null) {
-                                ProviderScope.containerOf(
-                                  context,
-                                  listen: false,
-                                ).read(authSessionProvider.notifier).signOut();
+                                ref.read(authSessionProvider.notifier).signOut();
                                 router.go(AppRoutes.login);
                                 return;
                               }
@@ -1622,17 +970,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: _syncedFromApi
+                                color: adminState.syncedFromApi
                                     ? const Color(0xFFDCFCE7)
                                     : Colors.white.withValues(alpha: 0.72),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                _syncedFromApi ? 'Live API' : 'Mode Lokal',
+                                adminState.syncedFromApi
+                                    ? 'Live API'
+                                    : 'Mode Lokal',
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
-                                  color: _syncedFromApi
+                                  color: adminState.syncedFromApi
                                       ? const Color(0xFF15803D)
                                       : DashboardV2Tokens.eyebrowBlue,
                                 ),
@@ -1710,34 +1060,44 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                       children: [
                         if (_activeSection == AdminSection.dashboardKomplain ||
                             _activeSection == AdminSection.laporanKomplain)
-                          ..._buildDashboardKomplainTab(context, isDark)
+                          ..._buildDashboardKomplainTab(
+                            context,
+                            isDark,
+                            adminState,
+                          )
                         else if (_activeSection == AdminSection.listPermintaan)
-                          ..._buildTicketsTab(context, isDark, filtered)
+                          ..._buildTicketsTab(
+                            context,
+                            isDark,
+                            adminState,
+                            filtered,
+                          )
                         else if (_activeSection == AdminSection.monitoringSmart)
                           AdminMonitoringSmartSection(
                             isDark: isDark,
-                            isLoading: _isLoadingSectionData,
+                            isLoading: adminState.isLoadingSectionData,
                             nowLabel: _formatNowTime(),
-                            remoteData: _remoteMonitoringSmart,
+                            remoteData: adminState.remoteMonitoringSmart,
                             onCancelQuery: _handleCancelSmartQuery,
                           )
                         else if (_activeSection ==
                             AdminSection.monitoringSerenic)
                           AdminMonitoringSerenicSection(
-                            unsentEncounters: _remoteSerenicEncounters,
+                            unsentEncounters:
+                                adminState.remoteSerenicEncounters,
                             onSendAction: _handleSerenicSend,
                           )
                         else if (_activeSection == AdminSection.masterUser)
                           AdminMasterUserSection(
-                            teknisiList: _resolvedMasterUsers,
-                            units: _unitFilterOptions
+                            teknisiList: adminState.resolvedMasterUsers,
+                            units: adminState.unitFilterOptions
                                 .where((u) => u != 'Semua Unit')
                                 .toList(),
                           )
                         else
                           AdminMasterAplikasiSection(
                             isDark: isDark,
-                            remoteAplikasi: _remoteAplikasi,
+                            remoteAplikasi: adminState.remoteAplikasi,
                           ),
                       ],
                     ),
@@ -1751,9 +1111,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     );
   }
 
-  List<Widget> _buildDashboardKomplainTab(BuildContext context, bool isDark) {
-    final bulanLabel = _formatMonthYear(_appliedMonth);
-    final perfRows = _technicianPerformanceRows;
+  List<Widget> _buildDashboardKomplainTab(
+    BuildContext context,
+    bool isDark,
+    AdminDashboardState adminState,
+  ) {
+    final bulanLabel = _formatMonthYear(adminState.appliedMonth);
+    final perfRows = adminState.technicianPerfRows;
 
     return [
       // Banner Dashboard Monitoring Komplain IT (BackdropFilter aktif #1/3)
@@ -1819,7 +1183,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       // Filter Periode Bulan + Tombol Tampilkan (BackdropFilter aktif #2/3)
       LiquidStaggeredEntrance(
         index: 2,
-        child: _buildPeriodFilterCard(context, isDark),
+        child: _buildPeriodFilterCard(context, isDark, adminState),
       ),
 
       const SizedBox(height: 16),
@@ -1836,35 +1200,35 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             final cards = [
               (
                 label: 'Dibuat',
-                value: '$_komplainDibuatCount',
+                value: '${adminState.dibuatCount}',
                 color: const Color(0xFF0284C7),
                 icon: Icons.note_add_outlined,
                 filter: 'Dibuat',
               ),
               (
                 label: 'Proses',
-                value: '$_komplainProsesCount',
+                value: '${adminState.prosesCount}',
                 color: const Color(0xFF7C3AED),
                 icon: Icons.settings_rounded,
                 filter: 'Proses',
               ),
               (
                 label: 'Pending',
-                value: '$_komplainPendingCount',
+                value: '${adminState.pendingCount}',
                 color: const Color(0xFFD97706),
                 icon: Icons.schedule_rounded,
                 filter: 'Pending',
               ),
               (
                 label: 'Menunggu Ulasan',
-                value: '$_komplainMenungguUlasanCount',
+                value: '${adminState.menungguUlasanCount}',
                 color: const Color(0xFF16A34A),
                 icon: Icons.check_circle_rounded,
                 filter: 'Selesai TL',
               ),
               (
                 label: 'Selesai',
-                value: '$_komplainSelesaiCount',
+                value: '${adminState.selesaiCount}',
                 color: isDark
                     ? const Color(0xFFE2E8F0)
                     : const Color(0xFF0F172A),
@@ -1873,7 +1237,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               ),
               (
                 label: 'Total Periode',
-                value: '$_komplainTotalPeriodeCount',
+                value: '${adminState.totalPeriodeCount}',
                 color: DashboardV2Tokens.primaryIcon(context),
                 icon: Icons.calculate_rounded,
                 filter: 'Semua Status',
@@ -1907,8 +1271,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       // Performa Teknisi - [Bulan Tahun]
       LiquidStaggeredEntrance(
         index: 4,
-        child: _buildTechnicianPerformanceCard(
-          context,
+        child: AdminTechnicianPerformanceCard(
           isDark: isDark,
           bulanLabel: bulanLabel,
           rows: perfRows,
@@ -1917,7 +1280,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     ];
   }
 
-  Widget _buildPeriodFilterCard(BuildContext context, bool isDark) {
+  Widget _buildPeriodFilterCard(
+    BuildContext context,
+    bool isDark,
+    AdminDashboardState adminState,
+  ) {
     final accent = DashboardV2Tokens.primaryIcon(context);
     return GlassSurface(
       variant: GlassSurfaceVariant.frosted,
@@ -1941,7 +1308,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
               final compact = constraints.maxWidth < 300;
               final picker = InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: _showMonthPickerSheet,
+                onTap: () => _showMonthPickerSheet(adminState.draftMonth),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(
@@ -1964,7 +1331,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     children: [
                       Flexible(
                         child: Text(
-                          _formatMonthYear(_draftMonth),
+                          _formatMonthYear(adminState.draftMonth),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14,
@@ -1990,8 +1357,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                 label: 'Tampilkan',
                 onPressed: () {
                   LiquidHaptics.selection();
-                  setState(() => _appliedMonth = _draftMonth);
-                  _loadAdminData(showFeedback: false);
+                  _controller.applyDraftMonth();
                 },
               );
 
@@ -2074,22 +1440,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     );
   }
 
-  Widget _buildTechnicianPerformanceCard(
-    BuildContext context, {
-    required bool isDark,
-    required String bulanLabel,
-    required List<TechnicianPerfRow> rows,
-  }) {
-    return AdminTechnicianPerformanceCard(
-      isDark: isDark,
-      bulanLabel: bulanLabel,
-      rows: rows,
-    );
-  }
-
   List<Widget> _buildTicketsTab(
     BuildContext context,
     bool isDark,
+    AdminDashboardState adminState,
     List<AdminTicket> filtered,
   ) {
     return [
@@ -2106,7 +1460,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             children: [
               GlassTextFormField(
                 controller: _searchController,
-                onChanged: (_) => setState(() {}),
+                onChanged: _controller.setSearchQuery,
                 decoration: InputDecoration(
                   hintText: 'Cari tiket, pelapor, unit, atau teknisi...',
                   prefixIcon: Icon(
@@ -2114,12 +1468,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     size: 20,
                     color: DashboardV2Tokens.primaryIcon(context),
                   ),
-                  suffixIcon: _searchController.text.isNotEmpty
+                  suffixIcon: adminState.searchQuery.isNotEmpty
                       ? IconButton(
                           tooltip: 'Hapus pencarian',
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () {
-                            setState(() => _searchController.clear());
+                            _searchController.clear();
+                            _controller.setSearchQuery('');
                           },
                         )
                       : null,
@@ -2132,9 +1487,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     'Semua Status',
                     ..._statusOptions,
                   }.toList();
-                  final safeStatus = statusItems.contains(_selectedStatusFilter)
-                      ? _selectedStatusFilter
-                      : 'Semua Status';
+                  final safeStatus =
+                      statusItems.contains(adminState.selectedStatusFilter)
+                          ? adminState.selectedStatusFilter
+                          : 'Semua Status';
 
                   final statusDropdown = GlassDropdownField<String>(
                     fieldKey: const ValueKey('admin-filter-status-dropdown'),
@@ -2144,17 +1500,18 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     isActive: safeStatus != 'Semua Status',
                     onChanged: (val) {
                       if (val == null) return;
-                      setState(() => _selectedStatusFilter = val);
+                      _controller.setStatusFilter(val);
                     },
                   );
 
                   final unitDropdown = GlassDropdownTrigger(
                     key: const ValueKey('admin-filter-unit-dropdown'),
-                    label: _selectedUnitFilter,
+                    label: adminState.selectedUnitFilter,
                     prefixIcon: Icons.apartment_rounded,
-                    isActive: _selectedUnitFilter != 'Semua Unit',
-                    semanticLabel: 'Filter Unit Kerja: $_selectedUnitFilter',
-                    onTap: _showUnitFilterSheet,
+                    isActive: adminState.selectedUnitFilter != 'Semua Unit',
+                    semanticLabel:
+                        'Filter Unit Kerja: ${adminState.selectedUnitFilter}',
+                    onTap: () => _showUnitFilterSheet(adminState),
                   );
 
                   if (constraints.maxWidth < 280) {
@@ -2177,9 +1534,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                   );
                 },
               ),
-              if (_selectedStatusFilter != 'Semua Status' ||
-                  _selectedUnitFilter != 'Semua Unit' ||
-                  _searchController.text.isNotEmpty) ...[
+              if (adminState.selectedStatusFilter != 'Semua Status' ||
+                  adminState.selectedUnitFilter != 'Semua Unit' ||
+                  adminState.searchQuery.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,
@@ -2236,7 +1593,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       const SizedBox(height: 12),
 
       LiquidContentTransition(
-        child: _isRefreshing
+        child: adminState.isRefreshing
             ? Skeletonizer(
                 key: const ValueKey('admin-skeleton'),
                 enabled: true,
@@ -2245,7 +1602,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
                     2,
                     (i) => Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildTicketCard(_tickets.first),
+                      child: _buildTicketCard(
+                        adminState.tickets.isNotEmpty
+                            ? adminState.tickets.first
+                            : _skeletonPlaceholderTicket,
+                      ),
                     ),
                   ),
                 ),
@@ -2301,15 +1662,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
       ),
     ];
   }
-
-  List<String> get _resolvedMasterUsers => _remoteUsers.isNotEmpty
-      ? _remoteUsers.map((u) {
-          final name = u['name']?.toString() ?? '-';
-          final email = u['email']?.toString() ?? '';
-          final active = (u['is_active'] as num?)?.toInt() == 1 ? 'Aktif' : 'Nonaktif';
-          return email.isNotEmpty ? '$name — $email ($active)' : '$name ($active)';
-        }).toList()
-      : (_liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi);
 
   Widget _buildTicketCard(AdminTicket ticket) {
     return AdminTicketCard(

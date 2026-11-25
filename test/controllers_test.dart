@@ -66,6 +66,9 @@ void main() {
       final todayDmy = '15-$mm-${now.year} 09:30';
       Map<String, dynamic>? postedTindakLanjut;
 
+      var komplainStatusId = 2;
+      var komplainStatusName = 'Proses';
+
       final adapter = _StubAdapter((options) async {
         final path = options.uri.path.replaceFirst('/api/v1/', '');
         if (path == 'komplain') {
@@ -77,8 +80,8 @@ void main() {
                 'unit_kerja_internal': 'IGD',
                 'kerusakan': 'Printer Macet',
                 'keterangan': 'Kertas tersangkut',
-                'status_id': 2,
-                'status': 'Proses',
+                'status_id': komplainStatusId,
+                'status': komplainStatusName,
                 'teknisi': [
                   {'name': 'Andi Pratama'},
                 ],
@@ -158,6 +161,8 @@ void main() {
         if (path == 'admin/komplain/KMP-2026-001/tindak-lanjut' &&
             options.method == 'POST') {
           postedTindakLanjut = Map<String, dynamic>.from(options.data as Map);
+          komplainStatusId = postedTindakLanjut!['status_id'] as int;
+          komplainStatusName = komplainStatusId == 4 ? 'Selesai' : 'Proses';
           return _jsonResponse({'success': true, 'message': 'Tersimpan'});
         }
         return _jsonResponse({'data': {}}, statusCode: 404);
@@ -212,6 +217,15 @@ void main() {
       expect(postedTindakLanjut, isNotNull);
       expect(postedTindakLanjut!['status_id'], 4);
       expect(postedTindakLanjut!['teknisi_ids'], [7]);
+
+      // Pastikan status, prioritas, log, dan badge openFollowUpCount langsung terupdate
+      final afterState = container.read(adminDashboardControllerProvider);
+      final updated =
+          afterState.tickets.firstWhere((t) => t.ticketNo == 'KMP-2026-001');
+      expect(updated.status, 'Selesai');
+      expect(updated.prioritas, 'Tinggi');
+      expect(updated.logs.first.catatan, 'Sudah diganti roller');
+      expect(afterState.openFollowUpCount, 1); // hanya REQ-2026-009 yang masih open
     });
 
     test('falls back to local seed tickets when API fails', () async {

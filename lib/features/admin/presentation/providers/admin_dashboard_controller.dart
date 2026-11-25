@@ -251,6 +251,8 @@ class AdminDashboardState {
 class AdminDashboardController extends Notifier<AdminDashboardState> {
   bool _isLoadingAdminData = false;
   DateTime? _lastSyncAt;
+  final Map<String, String> _localPrioritasByTicket = {};
+  final Map<String, List<AdminLogEntry>> _localLogsByTicket = {};
 
   @override
   AdminDashboardState build() {
@@ -309,7 +311,9 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     bool showFeedback = true,
     bool force = false,
   }) async {
-    if (_isLoadingAdminData && !showFeedback) return state.syncedFromApi;
+    if (_isLoadingAdminData && !showFeedback && !force) {
+      return state.syncedFromApi;
+    }
     if (!showFeedback &&
         !force &&
         state.syncedFromApi &&
@@ -393,6 +397,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
           '',
         );
 
+        final savedLogs = _localLogsByTicket[ticketNo];
         liveTickets.add(
           AdminTicket(
             ticketNo: ticketNo,
@@ -406,9 +411,10 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
             status: statusRaw,
             teknisi:
                 teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
-            prioritas: 'Normal',
+            prioritas: _localPrioritasByTicket[ticketNo] ?? 'Normal',
             periodMonth: _parseTicketMonth(tglRaw),
             logs: [
+              ...?savedLogs,
               AdminLogEntry(
                 status: statusRaw,
                 teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
@@ -583,24 +589,35 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     }
 
     if (!ref.mounted) return null;
-    ticket.status = result.status;
-    ticket.teknisi = result.teknisi;
-    ticket.prioritas = result.prioritas;
-    ticket.logs.insert(
-      0,
-      AdminLogEntry(
-        status: result.status,
-        teknisi: result.teknisi ?? 'Belum Ditugaskan',
-        catatan: result.catatan.isEmpty
-            ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
-            : result.catatan,
-        waktu: formattedNowTime,
-      ),
+    final newLog = AdminLogEntry(
+      status: result.status,
+      teknisi: result.teknisi ?? 'Belum Ditugaskan',
+      catatan: result.catatan.isEmpty
+          ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
+          : result.catatan,
+      waktu: formattedNowTime,
     );
-    state = state.copyWith(tickets: List<AdminTicket>.from(state.tickets));
+
+    _localPrioritasByTicket[ticket.ticketNo] = result.prioritas;
+    _localLogsByTicket
+        .putIfAbsent(ticket.ticketNo, () => [])
+        .insert(0, newLog);
+
+    // Update tiket berdasarkan ticketNo agar tetap akurat meski state.tickets
+    // sempat diperbarui oleh background sync saat bottom sheet terbuka.
+    final updatedTickets = state.tickets.map((item) {
+      if (item.ticketNo != ticket.ticketNo) return item;
+      item.status = result.status;
+      item.teknisi = result.teknisi;
+      item.prioritas = result.prioritas;
+      item.logs.insert(0, newLog);
+      return item;
+    }).toList();
+
+    state = state.copyWith(tickets: updatedTickets);
 
     if (state.syncedFromApi) {
-      loadAdminData(showFeedback: false, force: true);
+      await loadAdminData(showFeedback: false, force: true);
     }
     return null;
   }

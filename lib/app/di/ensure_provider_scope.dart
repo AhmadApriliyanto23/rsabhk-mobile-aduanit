@@ -13,8 +13,9 @@ class EnsureProviderScope extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasScope =
-        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
-            null;
+        context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+            context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+                null;
     if (hasScope) return child;
     return ProviderScope(child: child);
   }

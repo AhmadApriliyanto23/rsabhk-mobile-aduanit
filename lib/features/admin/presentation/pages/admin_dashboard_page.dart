@@ -84,6 +84,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
   bool _logoPrecached = false;
   bool _isRefreshing = false;
   bool _isLoadingAdminData = false;
+  DateTime? _lastAdminSyncAt;
   bool _syncedFromApi = false;
   String _selectedStatusFilter = 'Semua Status';
   String _selectedUnitFilter = 'Semua Unit';
@@ -293,8 +294,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     return DateTime(DateTime.now().year, DateTime.now().month);
   }
 
-  Future<void> _loadAdminData({bool showFeedback = true}) async {
+  Future<void> _loadAdminData({
+    bool showFeedback = true,
+    bool force = false,
+  }) async {
     if (_isLoadingAdminData && !showFeedback) return;
+    if (!showFeedback &&
+        !force &&
+        _syncedFromApi &&
+        _lastAdminSyncAt != null &&
+        DateTime.now().difference(_lastAdminSyncAt!) <
+            const Duration(seconds: 10)) {
+      return;
+    }
     _isLoadingAdminData = true;
     if (showFeedback && mounted) {
       setState(() => _isRefreshing = true);
@@ -303,7 +315,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     try {
       final results = await Future.wait([
         ApiService.instance.getKomplainList(page: 1, perPage: 50),
-        ApiService.instance.getOptions(),
+        ApiService.instance.getOptions(forceRefresh: showFeedback),
         ApiService.instance.getAdminDashboardKomplain(
           bulan: _formatApiMonth(_appliedMonth),
         ),
@@ -469,6 +481,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
             .where((e) => e.isNotEmpty)
             .toList();
         _syncedFromApi = true;
+        _lastAdminSyncAt = DateTime.now();
         _isRefreshing = false;
       });
 
@@ -955,7 +968,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage>
     );
 
     if (_syncedFromApi) {
-      _loadAdminData(showFeedback: false);
+      _loadAdminData(showFeedback: false, force: true);
     }
   }
 

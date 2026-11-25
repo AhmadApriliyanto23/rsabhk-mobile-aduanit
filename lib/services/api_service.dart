@@ -120,6 +120,10 @@ class ApiService {
 
   String? _authToken;
   VoidCallback? onUnauthorized;
+  FormOptions? _cachedOptions;
+  DateTime? _optionsCachedAt;
+
+  static const Duration _optionsCacheTtl = Duration(minutes: 15);
 
   String? get authToken => _authToken;
 
@@ -149,9 +153,23 @@ class ApiService {
   // ----------------------------------------------------------------
 
   /// Ambil pilihan form: unit kerja, tipe permintaan, ruangan, status.
-  Future<FormOptions> getOptions() async {
+  /// Menggunakan in-memory cache 15 menit agar tidak mengunduh ulang 16.7 KB
+  /// setiap perpindahan halaman/tab.
+  Future<FormOptions> getOptions({bool forceRefresh = false}) async {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _cachedOptions != null &&
+        _optionsCachedAt != null &&
+        now.difference(_optionsCachedAt!) < _optionsCacheTtl) {
+      return _cachedOptions!;
+    }
     final res = await _api.get('options');
-    return FormOptions(raw: res['data'] as Map<String, dynamic>? ?? {});
+    final parsed = FormOptions(
+      raw: res['data'] as Map<String, dynamic>? ?? {},
+    );
+    _cachedOptions = parsed;
+    _optionsCachedAt = now;
+    return parsed;
   }
 
   // ----------------------------------------------------------------

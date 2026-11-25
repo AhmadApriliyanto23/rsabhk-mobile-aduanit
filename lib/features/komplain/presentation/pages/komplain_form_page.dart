@@ -121,6 +121,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           picInternal: namaPelaporController.text.trim(),
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
+          extension: extensionController.text.trim(),
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
@@ -130,6 +131,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           picEksternal: namaPelaporController.text.trim(),
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
+          extension: extensionController.text.trim(),
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );

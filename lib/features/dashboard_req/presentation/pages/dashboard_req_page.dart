@@ -820,7 +820,11 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                         MaterialPageRoute(
                           builder: (context) => const KomplainFormPage(),
                         ),
-                      );
+                      ).then((_) {
+                        if (mounted) {
+                          _applyFilter(showError: false);
+                        }
+                      });
                     },
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: const Text(

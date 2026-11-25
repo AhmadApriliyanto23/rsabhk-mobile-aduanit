@@ -343,6 +343,7 @@ class ApiService {
     required String picInternal,
     required String permintaan,
     required String noTelepon,
+    String? extension,
     required String kerusakan,
     required String keterangan,
   }) async {
@@ -352,6 +353,7 @@ class ApiService {
       'pic_internal': picInternal,
       'permintaan': permintaan,
       'no_telepon': noTelepon,
+      if (extension != null && extension.isNotEmpty) 'extension': extension,
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });
@@ -375,6 +377,7 @@ class ApiService {
     required String picEksternal,
     required String permintaan,
     required String noTelepon,
+    String? extension,
     required String kerusakan,
     required String keterangan,
   }) async {
@@ -384,6 +387,7 @@ class ApiService {
       'pic_eksternal': picEksternal,
       'permintaan': permintaan,
       'no_telepon': noTelepon,
+      if (extension != null && extension.isNotEmpty) 'extension': extension,
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });

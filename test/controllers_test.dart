@@ -250,6 +250,39 @@ void main() {
       expect(state.tickets, isNotEmpty);
       expect(state.unitFilterOptions.first, 'Semua Unit');
     });
+
+    test('silent smart monitoring polling updates data without loading flash', () async {
+      final adapter = _StubAdapter((options) async {
+        final path = options.uri.path.replaceFirst('/api/v1/', '');
+        if (path == 'admin/monitoring-smart') {
+          return _jsonResponse({
+            'data': {
+              'apps': {
+                'smartV1': {'is_ok': true, 'status_code': 200, 'latency_ms': 42},
+              },
+              'database': {'ok': true, 'active_total': 3, 'active_over_2min': 0},
+            },
+          });
+        }
+        return _jsonResponse({'data': {}}, statusCode: 404);
+      });
+
+      final container = _createTestContainer(adapter);
+      addTearDown(container.dispose);
+      final loadingStates = <bool>[];
+      final sub = container.listen(adminDashboardControllerProvider, (_, next) {
+        loadingStates.add(next.isLoadingSectionData);
+      });
+      addTearDown(sub.close);
+
+      final ctrl = container.read(adminDashboardControllerProvider.notifier);
+      await ctrl.loadSectionData(AdminSection.monitoringSmart, silent: true);
+
+      final state = container.read(adminDashboardControllerProvider);
+      expect(loadingStates, everyElement(isFalse));
+      expect(state.remoteMonitoringSmart?['database']?['active_total'], 3);
+      expect(state.lastSyncedAt, isNotNull);
+    });
   });
 
   group('DashboardReqController', () {

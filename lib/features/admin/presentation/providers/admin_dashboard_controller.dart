@@ -23,6 +23,7 @@ class AdminDashboardState {
     this.remoteUsers = const [],
     this.remoteAplikasi = const [],
     this.remoteSerenicEncounters = const [],
+    this.lastSyncedAt,
   });
 
   final DateTime draftMonth;
@@ -41,6 +42,7 @@ class AdminDashboardState {
   final List<Map<String, dynamic>> remoteUsers;
   final List<Map<String, dynamic>> remoteAplikasi;
   final List<Map<String, dynamic>> remoteSerenicEncounters;
+  final DateTime? lastSyncedAt;
 
   static const List<String> fallbackTeknisi = [
     'Andi Pratama — Hardware & Jaringan',
@@ -224,6 +226,7 @@ class AdminDashboardState {
     List<Map<String, dynamic>>? remoteUsers,
     List<Map<String, dynamic>>? remoteAplikasi,
     List<Map<String, dynamic>>? remoteSerenicEncounters,
+    DateTime? lastSyncedAt,
   }) {
     return AdminDashboardState(
       draftMonth: draftMonth ?? this.draftMonth,
@@ -244,6 +247,7 @@ class AdminDashboardState {
       remoteAplikasi: remoteAplikasi ?? this.remoteAplikasi,
       remoteSerenicEncounters:
           remoteSerenicEncounters ?? this.remoteSerenicEncounters,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
     );
   }
 }
@@ -500,6 +504,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
         liveTeknisiList: liveTechs,
         syncedFromApi: true,
         isRefreshing: false,
+        lastSyncedAt: _lastSyncAt,
       );
       return true;
     } catch (_) {
@@ -528,22 +533,30 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     }
   }
 
-  Future<void> loadSectionData(AdminSection section) async {
+  Future<void> loadSectionData(
+    AdminSection section, {
+    bool silent = false,
+  }) async {
     if (section == AdminSection.dashboardKomplain ||
         section == AdminSection.listPermintaan) {
-      await loadAdminData(showFeedback: false);
+      await loadAdminData(showFeedback: false, force: silent);
     } else if (section == AdminSection.monitoringSmart) {
-      state = state.copyWith(isLoadingSectionData: true);
+      if (!silent) {
+        state = state.copyWith(isLoadingSectionData: true);
+      }
       try {
         final data = await _api.getAdminMonitoringSmart();
         if (!ref.mounted) return;
         state = state.copyWith(
           remoteMonitoringSmart: data,
           isLoadingSectionData: false,
+          lastSyncedAt: DateTime.now(),
         );
       } catch (_) {
         if (!ref.mounted) return;
-        state = state.copyWith(isLoadingSectionData: false);
+        if (!silent) {
+          state = state.copyWith(isLoadingSectionData: false);
+        }
       }
     } else if (section == AdminSection.monitoringSerenic) {
       try {

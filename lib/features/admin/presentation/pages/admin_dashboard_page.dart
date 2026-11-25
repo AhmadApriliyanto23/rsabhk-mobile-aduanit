@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,25 +107,73 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   AdminSection _activeSection = AdminSection.dashboardKomplain;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
+  bool _isAppForeground = true;
+  bool _isLivePollingEnabled = true;
+  Timer? _livePollingTimer;
 
   AdminDashboardController get _controller =>
       ref.read(adminDashboardControllerProvider.notifier);
+
+  Duration? get _activePollingInterval => switch (_activeSection) {
+        AdminSection.monitoringSmart => const Duration(seconds: 10),
+        AdminSection.dashboardKomplain ||
+        AdminSection.listPermintaan =>
+          const Duration(seconds: 25),
+        _ => null,
+      };
+
+  void _syncPollingTimer() {
+    _livePollingTimer?.cancel();
+    _livePollingTimer = null;
+
+    if (!mounted || !_isAppForeground || !_isLivePollingEnabled) return;
+    final synced = ref.read(adminDashboardControllerProvider).syncedFromApi;
+    if (!synced) return;
+
+    final interval = _activePollingInterval;
+    if (interval == null) return;
+
+    _livePollingTimer = Timer.periodic(interval, (_) {
+      if (!mounted || !_isAppForeground || !_isLivePollingEnabled) {
+        _livePollingTimer?.cancel();
+        _livePollingTimer = null;
+        return;
+      }
+      if (_activeSection == AdminSection.monitoringSmart) {
+        _controller.loadSectionData(AdminSection.monitoringSmart, silent: true);
+      } else if (_activeSection == AdminSection.dashboardKomplain ||
+          _activeSection == AdminSection.listPermintaan) {
+        _controller.loadAdminData(showFeedback: false, force: true);
+      }
+    });
+  }
+
+  void _toggleLivePolling() {
+    LiquidHaptics.selection();
+    setState(() => _isLivePollingEnabled = !_isLivePollingEnabled);
+    _syncPollingTimer();
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    Future.microtask(() {
-      if (mounted) {
-        _controller.loadAdminData(showFeedback: false);
-      }
+    Future.microtask(() async {
+      if (!mounted) return;
+      await _controller.loadAdminData(showFeedback: false);
+      if (mounted) _syncPollingTimer();
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) {
-      _controller.loadAdminData(showFeedback: false);
+    _isAppForeground = state == AppLifecycleState.resumed;
+    if (_isAppForeground && mounted) {
+      _controller.loadSectionData(_activeSection, silent: true);
+      _syncPollingTimer();
+    } else {
+      _livePollingTimer?.cancel();
+      _livePollingTimer = null;
     }
   }
 
@@ -138,6 +188,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
   @override
   void dispose() {
+    _livePollingTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
@@ -666,6 +717,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       _isNavVisible = true;
     });
     _controller.loadSectionData(section);
+    _syncPollingTimer();
   }
 
   Future<void> _handleCancelSmartQuery(String mode, String label) async {
@@ -988,6 +1040,55 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                                 ),
                               ),
                             ),
+                            if (adminState.syncedFromApi &&
+                                _activePollingInterval != null)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: _toggleLivePolling,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _isLivePollingEnabled
+                                        ? const Color(0xFFE0F2FE)
+                                        : Colors.white.withValues(alpha: 0.72),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _isLivePollingEnabled
+                                            ? Icons.sensors_rounded
+                                            : Icons.pause_circle_outline_rounded,
+                                        size: 12,
+                                        color: _isLivePollingEnabled
+                                            ? const Color(0xFF0369A1)
+                                            : DashboardV2Tokens.subtitleText(
+                                                context,
+                                              ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _isLivePollingEnabled
+                                            ? 'Auto ${_activePollingInterval!.inSeconds}d'
+                                            : 'Jeda',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _isLivePollingEnabled
+                                              ? const Color(0xFF0369A1)
+                                              : DashboardV2Tokens.subtitleText(
+                                                  context,
+                                                ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,

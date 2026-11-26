@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
@@ -36,6 +38,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   List<PlatformFile> selectedFiles = [];
   bool _isLoading = false;
+  bool _didInitProfile = false;
   double _captchaTurns = 0;
   List<String>? _apiUnits;
   List<String>? _apiPermintaan;
@@ -128,6 +131,50 @@ class _RequestFormPageState extends State<RequestFormPage> {
     super.initState();
     generateCaptcha();
     _loadOptions();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didInitProfile) {
+      _didInitProfile = true;
+      _applyProfileFromSession();
+    }
+  }
+
+  void _applyProfileFromSession() {
+    try {
+      final hasScope =
+          context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+              context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+                  null;
+      if (!hasScope) return;
+      final session = ProviderScope.containerOf(context, listen: false)
+          .read(authSessionProvider);
+      final profile = session.profile;
+      if (profile == null || !profile.profileCompleted) return;
+
+      if (namaController.text.isEmpty && profile.name.isNotEmpty) {
+        namaController.text = profile.name;
+      }
+      if (emailController.text.isEmpty && profile.email.isNotEmpty) {
+        emailController.text = profile.email;
+      }
+      if (teleponController.text.isEmpty && profile.noTelepon.isNotEmpty) {
+        teleponController.text = profile.noTelepon;
+      }
+      if (selectedUnit == null && profile.unitKerja.isNotEmpty) {
+        final units = _apiUnits ?? daftarUnit;
+        if (units.contains(profile.unitKerja)) {
+          selectedUnit = profile.unitKerja;
+          unitDisplayController.text = profile.unitKerja;
+        } else {
+          selectedUnit = 'Lainnya';
+          unitDisplayController.text = 'Lainnya';
+          unitLainnyaController.text = profile.unitKerja;
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadOptions() async {

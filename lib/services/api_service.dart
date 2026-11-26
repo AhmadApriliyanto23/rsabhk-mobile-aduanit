@@ -490,6 +490,29 @@ class ApiService {
     required String password,
   }) => auth.login(username: username, password: password);
 
+  Future<LoginUserResult> register({
+    required String name,
+    required String username,
+    required String email,
+    required String password,
+    required String jenisPelapor,
+    required String unitKerja,
+    required String ruangan,
+    required String noTelepon,
+    String? extension,
+  }) =>
+      auth.register(
+        name: name,
+        username: username,
+        email: email,
+        password: password,
+        jenisPelapor: jenisPelapor,
+        unitKerja: unitKerja,
+        ruangan: ruangan,
+        noTelepon: noTelepon,
+        extension: extension,
+      );
+
   Future<void> logout() async {
     await auth.logout();
     setAuthToken(null);

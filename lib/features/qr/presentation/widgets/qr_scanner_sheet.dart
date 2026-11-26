@@ -11,13 +11,25 @@ class ScannedDutyOfficer {
   const ScannedDutyOfficer({
     required this.id,
     required this.name,
+    this.pelaporName,
+    this.unitKerja,
+    this.ruangan,
+    this.noTelepon,
+    this.extension,
+    this.jenisPelapor,
   });
 
   final int id;
   final String name;
+  final String? pelaporName;
+  final String? unitKerja;
+  final String? ruangan;
+  final String? noTelepon;
+  final String? extension;
+  final String? jenisPelapor;
 }
 
-/// Parse payload QR `rsab_it_duty` menjadi [ScannedDutyOfficer].
+/// Parse payload QR `rsab_it_duty` menjadi [ScannedDutyOfficer] (petugas + opsional data unit/pelapor).
 ScannedDutyOfficer? parseDutyOfficerQr(String raw) {
   try {
     final decoded = jsonDecode(raw.trim());
@@ -26,7 +38,19 @@ ScannedDutyOfficer? parseDutyOfficerQr(String raw) {
     final id = (decoded['teknisi_id'] as num?)?.toInt();
     final name = decoded['teknisi_name']?.toString().trim() ?? '';
     if (id == null || id <= 0 || name.isEmpty) return null;
-    return ScannedDutyOfficer(id: id, name: name);
+    final pelapor = decoded['pelapor'] is Map
+        ? Map<String, dynamic>.from(decoded['pelapor'] as Map)
+        : null;
+    return ScannedDutyOfficer(
+      id: id,
+      name: name,
+      pelaporName: pelapor?['name']?.toString(),
+      unitKerja: pelapor?['unit_kerja']?.toString(),
+      ruangan: pelapor?['ruangan']?.toString(),
+      noTelepon: pelapor?['no_telepon']?.toString(),
+      extension: pelapor?['extension']?.toString(),
+      jenisPelapor: pelapor?['jenis_pelapor']?.toString(),
+    );
   } catch (_) {
     return null;
   }

@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/auth/presentation/pages/register_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
@@ -508,6 +510,34 @@ class _LoginPageState extends State<LoginPage> {
                                 label: 'Masuk ke Akun',
                                 icon: Icons.login_rounded,
                                 height: 50,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+
+                              const SizedBox(height: 10),
+
+                              // 5. Tombol Buat Akun Unit / Pengguna Baru
+                              GlassButton(
+                                variant: GlassButtonVariant.glass,
+                                onPressed: _isLoading
+                                    ? null
+                                    : () {
+                                        LiquidHaptics.tap();
+                                        final router = GoRouter.maybeOf(context);
+                                        if (router != null) {
+                                          router.push(AppRoutes.register);
+                                          return;
+                                        }
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                const RegisterPage(),
+                                          ),
+                                        );
+                                      },
+                                label: 'Buat Akun Unit / Pengguna',
+                                icon: Icons.person_add_alt_1_rounded,
+                                height: 48,
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ],

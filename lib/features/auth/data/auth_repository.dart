@@ -121,6 +121,48 @@ class AuthRepository {
     );
   }
 
+  Future<LoginUserResult> register({
+    required String name,
+    required String username,
+    required String email,
+    required String password,
+    required String jenisPelapor,
+    required String unitKerja,
+    required String ruangan,
+    required String noTelepon,
+    String? extension,
+  }) async {
+    final res = await _api.postJson('register', {
+      'name': name,
+      'username': username,
+      'email': email,
+      'password': password,
+      'jenis_pelapor': jenisPelapor,
+      'unit_kerja': unitKerja,
+      'ruangan': ruangan,
+      'no_telepon': noTelepon,
+      if (extension != null && extension.isNotEmpty) 'extension': extension,
+    });
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    final expiresRaw = data['expires_at']?.toString();
+    final rawProfile = data['profile'];
+    return LoginUserResult(
+      id: (data['id'] as num?)?.toInt() ?? 0,
+      name: data['name']?.toString() ?? name,
+      username: data['username']?.toString() ?? username,
+      email: data['email']?.toString() ?? email,
+      roleId: (data['role_id'] as num?)?.toInt() ?? 0,
+      isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
+      isAdmin: data['is_admin'] == true,
+      isOnDuty: data['is_on_duty'] == true,
+      profile: rawProfile is Map
+          ? UserProfile.fromJson(Map<String, dynamic>.from(rawProfile))
+          : null,
+      token: data['token']?.toString() ?? '',
+      expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
+    );
+  }
+
   Future<UserProfile> getProfile() async {
     final res = await _api.get('profile');
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});

@@ -111,10 +111,31 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
       builder: (_) => const QrOfficerScannerSheet(),
     );
     if (picked != null && mounted) {
-      setState(() => _scannedOfficer = picked);
+      setState(() {
+        _scannedOfficer = picked;
+        if (picked.pelaporName != null && picked.pelaporName!.isNotEmpty) {
+          namaPelaporController.text = picked.pelaporName!;
+        }
+        if (picked.unitKerja != null && picked.unitKerja!.isNotEmpty) {
+          unitKerjaController.text = picked.unitKerja!;
+        }
+        if (picked.ruangan != null && picked.ruangan!.isNotEmpty) {
+          ruanganController.text = picked.ruangan!;
+        }
+        if (picked.noTelepon != null && picked.noTelepon!.isNotEmpty) {
+          noTeleponController.text = picked.noTelepon!;
+        }
+        if (picked.extension != null && picked.extension!.isNotEmpty) {
+          extensionController.text = picked.extension!;
+        }
+        if (picked.jenisPelapor == 'Internal' ||
+            picked.jenisPelapor == 'External') {
+          selectedJenisPelapor = picked.jenisPelapor!;
+        }
+      });
       showGlassSnackBar(
         context,
-        message: 'Petugas bertugas terdeteksi: ${picked.name}',
+        message: 'QR terbaca • Petugas: ${picked.name}',
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.qr_code_scanner_rounded,
       );

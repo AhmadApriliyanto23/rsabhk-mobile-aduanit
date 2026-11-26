@@ -13,6 +13,7 @@ import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
+import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
@@ -234,6 +235,34 @@ class _HomePageState extends State<HomePage> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          GlassSurface(
+                            variant: GlassSurfaceVariant.frosted,
+                            tier: GlassSurfaceTier.simulated,
+                            width: 48,
+                            height: 48,
+                            borderRadius: BorderRadius.circular(24),
+                            tooltip: 'QR Code Saya & Petugas',
+                            semanticLabel: 'QR Code Saya & Petugas',
+                            onTap: () {
+                              LiquidHaptics.tap();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const QrPetugasPage(),
+                                ),
+                              );
+                            },
+                            child: Center(
+                              child: Icon(
+                                Icons.qr_code_2_rounded,
+                                size: 22,
+                                color: isDark
+                                    ? Colors.white
+                                    : DashboardV2Tokens.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,

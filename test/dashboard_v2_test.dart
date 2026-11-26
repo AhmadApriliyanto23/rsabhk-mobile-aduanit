@@ -26,8 +26,8 @@ double _contrastRatio(Color foreground, Color background) {
 
 void main() {
   test('Dashboard v2 color pairs satisfy WCAG AA (>= 4.5:1)', () {
-    // Tipografi dan ikon di atas latar aurora (#DCEBF8) & kapsul kaca (>= .85 putih)
-    for (final bg in const [Color(0xFFDCEBF8), Color(0xFFFFFFFF)]) {
+    // Tipografi dan ikon di atas latar aurora Kemenkes (#DDF2EE) & kapsul kaca (>= .85 putih)
+    for (final bg in const [Color(0xFFDDF2EE), Color(0xFFFFFFFF)]) {
       expect(
         _contrastRatio(DashboardV2Tokens.eyebrowBlue, bg),
         greaterThanOrEqualTo(4.5),
@@ -54,8 +54,8 @@ void main() {
       );
     }
 
-    // Kartu aksi utama varian tinted
-    const tintedSolid = Color(0xFF093A80);
+    // Kartu aksi utama varian tinted Kemenkes Tosca
+    const tintedSolid = Color(0xFF00524D);
     expect(
       _contrastRatio(Colors.white, tintedSolid),
       greaterThanOrEqualTo(4.5),

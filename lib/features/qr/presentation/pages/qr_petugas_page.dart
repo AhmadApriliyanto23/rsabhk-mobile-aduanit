@@ -253,11 +253,11 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                           size: 220,
                           eyeStyle: const QrEyeStyle(
                             eyeShape: QrEyeShape.square,
-                            color: Color(0xFF093A80),
+                            color: Color(0xFF00615C),
                           ),
                           dataModuleStyle: const QrDataModuleStyle(
                             dataModuleShape: QrDataModuleShape.square,
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF0A253B),
                           ),
                         ),
                       ),

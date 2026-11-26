@@ -777,7 +777,7 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: isDark
                               ? LiquidGlassTokens.primaryButtonDark
-                              : const Color(0xFF093A80),
+                              : LiquidGlassTokens.primaryBlue,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           minimumSize: const Size(48, 48),

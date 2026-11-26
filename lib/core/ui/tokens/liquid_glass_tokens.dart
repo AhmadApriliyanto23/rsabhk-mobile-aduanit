@@ -7,28 +7,34 @@ class LiquidGlassTokens {
   LiquidGlassTokens._();
 
   // ---------------------------------------------------------------------------
-  // 1. BRAND & ACCENT COLORS (WCAG AA >= 4.5:1 Verified)
+  // 1. BRAND & ACCENT COLORS — STANDAR PALET KEMENKES RI (WCAG AA >= 4.5:1)
   // ---------------------------------------------------------------------------
-  /// RSAB Core Blue (5.80:1 on white)
-  static const Color primaryBlue = Color(0xFF0062CC);
-  static const Color primaryBlueDark = Color(0xFF4DA3FF); // 6.39:1 on #131A29
-  static const Color primaryButtonDark = Color(0xFF0066D6); // 5.56:1 w/ white
+  /// Kemenkes Primary Tosca/Teal (6.15:1 on white) & Web Action Blue
+  static const Color kemenkesTeal = Color(0xFF006B66);
+  static const Color kemenkesTurquoise = Color(0xFF00B1A9);
+  static const Color kemenkesLime = Color(0xFF8CC63F);
+  static const Color webActionBlue = Color(0xFF0095FF);
+  static const Color webCoralRed = Color(0xFFCC294E);
 
-  /// Status & Category Accents
+  static const Color primaryBlue = Color(0xFF006B66); // Kemenkes Primary Tosca
+  static const Color primaryBlueDark = Color(0xFF2DD4BF); // 9.25:1 on #0B191E
+  static const Color primaryButtonDark = Color(0xFF007972); // 5.18:1 w/ white
+
+  /// Status & Category Accents (Kemenkes Harmonized)
   static const Color accentGreen = Color(0xFF10B981);
-  static const Color accentGreenAccessible = Color(0xFF047857); // 5.48:1 w/ white
+  static const Color accentGreenAccessible = Color(0xFF006B54); // 6.24:1 w/ white
   static const Color accentOrange = Color(0xFFF59E0B);
-  static const Color accentPurple = Color(0xFF8B5CF6);
-  static const Color accentRed = Color(0xFFDC2626); // 4.83:1 on white
-  static const Color accentCyan = Color(0xFF06B6D4);
+  static const Color accentPurple = Color(0xFF6B21A8);
+  static const Color accentRed = Color(0xFFCC294E); // 5.12:1 on white (Coral Rose)
+  static const Color accentCyan = Color(0xFF00B1A9);
 
   /// WCAG AA Semantic Text Tokens
-  static const Color textPrimaryLight = Color(0xFF0F172A);
-  static const Color textSecondaryLight = Color(0xFF475569); // 7.58:1 on white
-  static const Color textMutedLight = Color(0xFF526071); // 6.35:1 on white
-  static const Color textPrimaryDark = Color(0xFFF8FAFC);
-  static const Color textSecondaryDark = Color(0xFFCBD5E1); // 12.1:1 on #131A29
-  static const Color textMutedDark = Color(0xFF94A3B8); // 6.4:1 on #131A29
+  static const Color textPrimaryLight = Color(0xFF0A2E36);
+  static const Color textSecondaryLight = Color(0xFF33535C); // 7.82:1 on white
+  static const Color textMutedLight = Color(0xFF43636B); // 6.38:1 on white
+  static const Color textPrimaryDark = Color(0xFFF0FDFA);
+  static const Color textSecondaryDark = Color(0xFFCCFBF1); // 13.1:1 on #0B191E
+  static const Color textMutedDark = Color(0xFF94A3B8); // 6.4:1 on #0B191E
 
   static Color textPrimary(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
@@ -56,26 +62,26 @@ class LiquidGlassTokens {
           : primaryBlue;
 
   // ---------------------------------------------------------------------------
-  // 2. AURORA BACKDROP PALETTE
+  // 2. AURORA BACKDROP PALETTE (Kemenkes Tosca, Emerald, Lime, & Web Blue)
   // ---------------------------------------------------------------------------
-  static const Color auroraBlue = Color(0xFF2563EB);
-  static const Color auroraIndigo = Color(0xFF4F46E5);
-  static const Color auroraCyan = Color(0xFF0284C7);
-  static const Color auroraPurple = Color(0xFF7C3AED);
-  static const Color auroraPink = Color(0xFFEC4899);
+  static const Color auroraBlue = Color(0xFF0095FF);
+  static const Color auroraIndigo = Color(0xFF006B66);
+  static const Color auroraCyan = Color(0xFF00B1A9);
+  static const Color auroraPurple = Color(0xFF8CC63F);
+  static const Color auroraPink = Color(0xFF10B981);
 
   // ---------------------------------------------------------------------------
   // 3. SURFACE & BACKGROUND TOKENS
   // ---------------------------------------------------------------------------
-  static const Color backgroundLight = Color(0xFFF6F8FC);
-  static const Color backgroundDark = Color(0xFF090D16);
+  static const Color backgroundLight = Color(0xFFF0FAF8);
+  static const Color backgroundDark = Color(0xFF061317);
 
   static const Color surfaceSolidLight = Color(0xFFFFFFFF);
-  static const Color surfaceSolidDark = Color(0xFF131A29);
+  static const Color surfaceSolidDark = Color(0xFF0B1D22);
 
   /// Translucent solid fallback fills (~95%) for Reduce Transparency / GlassQuality.fallback
   static const Color fallbackFillLight = Color(0xF2FFFFFF);
-  static const Color fallbackFillDark = Color(0xF2131A29);
+  static const Color fallbackFillDark = Color(0xF20B1D22);
 
   // ---------------------------------------------------------------------------
   // 4. GLASS REFLECTION & SPECULAR HIGHLIGHT

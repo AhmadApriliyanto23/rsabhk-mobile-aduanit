@@ -22,61 +22,61 @@ class DashboardV2Tokens {
   DashboardV2Tokens._();
 
   // ---------------------------------------------------------------------------
-  // 1. AURORA BACKGROUND (390x844 reference)
+  // 1. AURORA BACKGROUND — PALET STANDAR KEMENKES RI (390x844 reference)
   // ---------------------------------------------------------------------------
   static const Size referenceCanvas = Size(390, 844);
 
   static const List<Color> auroraBaseLight = [
-    Color(0xFFE3EEFB),
-    Color(0xFFDCEBF8),
-    Color(0xFFE4EEF9),
+    Color(0xFFE4F5F2),
+    Color(0xFFDDF2EE),
+    Color(0xFFE8F6F2),
   ];
 
   static const List<Color> auroraBaseDark = [
-    Color(0xFF0A1120),
-    Color(0xFF0D1629),
-    Color(0xFF090F1D),
+    Color(0xFF06161A),
+    Color(0xFF091E24),
+    Color(0xFF051216),
   ];
 
   static const List<AuroraOrbSpec> auroraOrbs = [
-    // Ungu kanan atas
+    // Kemenkes Lime Hijau Muda kanan atas
     AuroraOrbSpec(
-      color: Color.fromRGBO(139, 92, 246, 0.60),
+      color: Color.fromRGBO(140, 198, 63, 0.48),
       diameter: 280,
       left: 230,
       top: -50,
     ),
-    // Cyan kiri atas
+    // Kemenkes Turquoise kiri atas
     AuroraOrbSpec(
-      color: Color.fromRGBO(34, 211, 238, 0.65),
+      color: Color.fromRGBO(0, 177, 169, 0.58),
       diameter: 310,
       left: -100,
       top: 120,
     ),
-    // Biru tengah kanan
+    // Kemenkes Tosca tengah kanan
     AuroraOrbSpec(
-      color: Color.fromRGBO(37, 99, 235, 0.55),
+      color: Color.fromRGBO(16, 185, 129, 0.50),
       diameter: 320,
       left: 190,
       top: 330,
     ),
-    // Teal kiri tengah-bawah
+    // Kemenkes Deep Teal kiri tengah-bawah
     AuroraOrbSpec(
-      color: Color.fromRGBO(20, 184, 166, 0.60),
+      color: Color.fromRGBO(0, 135, 124, 0.55),
       diameter: 320,
       left: -110,
       top: 460,
     ),
-    // Ungu kanan bawah
+    // Web Action Sky Blue kanan bawah
     AuroraOrbSpec(
-      color: Color.fromRGBO(124, 58, 237, 0.45),
+      color: Color.fromRGBO(0, 149, 255, 0.42),
       diameter: 260,
       left: 220,
       top: 630,
     ),
-    // Biru bawah tengah
+    // Kemenkes Mint bawah tengah
     AuroraOrbSpec(
-      color: Color.fromRGBO(59, 130, 246, 0.55),
+      color: Color.fromRGBO(20, 184, 166, 0.52),
       diameter: 300,
       left: 50,
       top: 680,
@@ -84,28 +84,28 @@ class DashboardV2Tokens {
   ];
 
   // ---------------------------------------------------------------------------
-  // 2. TIPOGRAFI & IKON (WCAG AA >= 4.5:1 Verified)
+  // 2. TIPOGRAFI & IKON — STANDAR KEMENKES (WCAG AA >= 4.5:1 Verified)
   // ---------------------------------------------------------------------------
-  static const Color eyebrowBlue = Color(0xFF0B3B73);
-  static const Color eyebrowBlueDark = Color(0xFF93C5FD);
+  static const Color eyebrowBlue = Color(0xFF004D47);
+  static const Color eyebrowBlueDark = Color(0xFF5EEAD4);
 
-  static const Color textPrimary = Color(0xFF0A2540);
-  static const Color textPrimaryDark = Color(0xFFF8FAFC);
+  static const Color textPrimary = Color(0xFF0A253B);
+  static const Color textPrimaryDark = Color(0xFFF0FDFA);
 
-  static const Color textSubheading = Color(0xFF1E3A5F);
-  static const Color textSubheadingDark = Color(0xFFCBD5E1);
+  static const Color textSubheading = Color(0xFF134047);
+  static const Color textSubheadingDark = Color(0xFFCCFBF1);
 
-  static const Color textSubtitle = Color(0xFF2A3E5C);
+  static const Color textSubtitle = Color(0xFF21484E);
   static const Color textSubtitleDark = Color(0xFFCBD5E1);
 
-  static const Color iconPrimary = Color(0xFF0B5CAD);
-  static const Color iconPrimaryDark = Color(0xFF60A5FA);
+  static const Color iconPrimary = Color(0xFF00615C);
+  static const Color iconPrimaryDark = Color(0xFF2DD4BF);
 
-  static const Color chevron = Color(0xFF3E5675);
+  static const Color chevron = Color(0xFF33575E);
   static const Color chevronDark = Color(0xFF94A3B8);
 
-  static const Color tintedSubtitle = Color(0xFFEAF2FC);
-  static const Color tintedArrowIcon = Color(0xFF0A3A6B);
+  static const Color tintedSubtitle = Color(0xFFE6FAF7);
+  static const Color tintedArrowIcon = Color(0xFF004D47);
 
   static Color eyebrow(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
@@ -146,27 +146,27 @@ class DashboardV2Tokens {
 
   static const double blurStandard = 16.0;
 
-  static const Color tintedGradientStart = Color.fromRGBO(9, 58, 128, 0.88);
-  static const Color tintedGradientEnd = Color.fromRGBO(8, 44, 104, 0.90);
+  static const Color tintedGradientStart = Color.fromRGBO(0, 118, 110, 0.92);
+  static const Color tintedGradientEnd = Color.fromRGBO(0, 82, 77, 0.95);
 
   static const Color fallbackWhite = Color.fromRGBO(255, 255, 255, 0.85);
-  static const Color fallbackDark = Color.fromRGBO(19, 26, 41, 0.90);
+  static const Color fallbackDark = Color.fromRGBO(11, 29, 34, 0.90);
 
   static const BoxShadow glassShadow = BoxShadow(
     offset: Offset(0, 18),
     blurRadius: 40,
-    color: Color.fromRGBO(30, 70, 150, 0.20),
+    color: Color.fromRGBO(0, 107, 102, 0.18),
   );
 
   static const BoxShadow logoCapsuleShadow = BoxShadow(
     offset: Offset(0, 10),
     blurRadius: 24,
-    color: Color.fromRGBO(30, 70, 150, 0.14),
+    color: Color.fromRGBO(0, 107, 102, 0.14),
   );
 
   static const BoxShadow navActiveShadow = BoxShadow(
     offset: Offset(0, 8),
     blurRadius: 18,
-    color: Color.fromRGBO(30, 70, 150, 0.28),
+    color: Color.fromRGBO(0, 107, 102, 0.26),
   );
 }

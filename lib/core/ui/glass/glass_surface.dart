@@ -292,9 +292,9 @@ class _NativeGlassSurfaceAdapter extends GlassSurfaceAdapter {
         return BoxDecoration(
           borderRadius: config.borderRadius,
           color: Color.fromRGBO(
-            9,
-            58,
-            128,
+            0,
+            97,
+            92,
             config.highContrast ? 1.0 : 0.95,
           ),
         );

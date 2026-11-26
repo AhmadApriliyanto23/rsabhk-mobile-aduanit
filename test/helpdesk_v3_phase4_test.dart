@@ -83,6 +83,17 @@ void main() {
       })),
       isNull,
     );
+
+    // Sedangkan parseDutyOfficerQr mengenali QR petugas on-duty (rsab_it_duty).
+    final dutyParsed = parseDutyOfficerQr(jsonEncode({
+      'type': 'rsab_it_duty',
+      'v': 2,
+      'teknisi_id': 7,
+      'teknisi_name': 'Andi Pratama',
+    }));
+    expect(dutyParsed, isNotNull);
+    expect(dutyParsed!.teknisiId, 7);
+    expect(dutyParsed.teknisiName, 'Andi Pratama');
   });
 
   test('ApiService uses room QR endpoints and never sends technician id', () async {

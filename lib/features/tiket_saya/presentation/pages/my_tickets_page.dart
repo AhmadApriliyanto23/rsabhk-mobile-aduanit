@@ -414,6 +414,95 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               color: DashboardV2Tokens.subtitleText(context),
             ),
           ),
+          if (ticket['is_expired'] == true) ...[
+            const SizedBox(height: 6),
+            const Row(
+              children: [
+                Icon(
+                  Icons.timer_off_outlined,
+                  size: 15,
+                  color: Color(0xFFDC2626),
+                ),
+                SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Sesi 24 Jam Habis (Hangus / Expired)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (((ticket['remaining_seconds'] as num?)?.toInt() ?? 0) >
+              0) ...[
+            const SizedBox(height: 6),
+            Builder(
+              builder: (_) {
+                final sec = (ticket['remaining_seconds'] as num).toInt();
+                final h = sec ~/ 3600;
+                final m = (sec % 3600) ~/ 60;
+                final paused = ticket['is_timer_paused'] == true;
+                return Row(
+                  children: [
+                    Icon(
+                      Icons.hourglass_bottom_rounded,
+                      size: 15,
+                      color: DashboardV2Tokens.primaryIcon(context),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        'Sisa Sesi 24 Jam: ${h > 0 ? "$h jam $m mnt" : "$m mnt"}${paused ? " (dijeda saat Pending)" : ""}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: DashboardV2Tokens.primaryIcon(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+          if ((ticket['pending_note']?.toString().trim() ?? '').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7)
+                    .withValues(alpha: isDark ? 0.16 : 0.85),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Catatan Kendala (${ticket['pending_note_by'] ?? 'Teknisi'}): ${ticket['pending_note']}',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFFFDE68A)
+                      : const Color(0xFF92400E),
+                ),
+              ),
+            ),
+          ],
+          if ((ticket['completed_by']?.toString().trim() ?? '').isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Diselesaikan oleh: ${ticket['completed_by']}',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: isDark
+                    ? const Color(0xFF86EFAC)
+                    : const Color(0xFF15803D),
+              ),
+            ),
+          ],
           if (ticket['rating'] != null) ...[
             const SizedBox(height: 6),
             Row(

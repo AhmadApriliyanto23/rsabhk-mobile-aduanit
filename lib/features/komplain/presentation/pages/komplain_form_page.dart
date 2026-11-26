@@ -390,7 +390,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Scan QR stiker ruangan — petugas diputuskan server (v3)
+                        // Scan QR Petugas On-Duty / Stiker Ruangan (Fitur 1)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(12),
@@ -411,8 +411,8 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                   children: [
                                     Text(
                                       _scannedRoom == null
-                                          ? 'QR Stiker (Opsional)'
-                                          : 'Lokasi: ${_scannedRoom!.ruangan.isEmpty ? "manual" : _scannedRoom!.ruangan}',
+                                          ? 'Scan QR Petugas Bertugas'
+                                          : 'Petugas Bertugas: ${_scannedRoom!.officerName ?? "Menunggu Sistem"}',
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
@@ -421,8 +421,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                     ),
                                     Text(
                                       _scannedRoom == null
-                                          ? 'Scan stiker ruangan; petugas ditentukan sistem'
-                                          : 'Petugas on-duty: ${_scannedRoom!.officerName ?? "menunggu sistem"}',
+                                          ? 'Pindai QR petugas yang sedang jalan atau QR ruangan'
+                                          : (_scannedRoom!.ruangan.isEmpty
+                                              ? 'Data petugas otomatis terisi dari QR sistem'
+                                              : 'Lokasi QR: ${_scannedRoom!.ruangan}'),
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         color: DashboardV2Tokens.subtitleText(context),

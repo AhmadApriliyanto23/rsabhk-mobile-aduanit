@@ -263,7 +263,7 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                       ),
                     const SizedBox(height: 14),
                     Text(
-                      'QR teknisi tidak memuat data pelapor. Untuk form komplain, pindai QR stiker ruangan; petugas on-duty ditentukan sistem.',
+                      'QR code ini otomatis memuat nama petugas IT yang sedang bertugas dari data sistem dan ikut berubah dinamis saat petugas berganti shift.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12.5,

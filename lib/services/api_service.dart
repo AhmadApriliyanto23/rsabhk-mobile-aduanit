@@ -190,8 +190,15 @@ class FormOptions {
   List<String> get tipes =>
       (raw['tipes'] as List? ?? []).map((e) => e.toString()).toList();
 
-  List<String> get ruangans =>
-      (raw['ruangans'] as List? ?? []).map((e) => e.toString()).toList();
+  /// Backend v1 mengirim `rooms` (list of {name}); klien lama mengenal `ruangans`.
+  List<String> get ruangans {
+    final source = raw['ruangans'] ?? raw['rooms'] ?? const [];
+    if (source is! List) return const [];
+    return source
+        .map((e) => e is Map ? (e['name']?.toString() ?? '') : e.toString())
+        .where((name) => name.isNotEmpty)
+        .toList();
+  }
 
   List<Map<String, dynamic>> get statuses => (raw['statuses'] as List? ?? [])
       .map((e) => Map<String, dynamic>.from(e as Map))

@@ -7,29 +7,6 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/services/api_service.dart';
 
-/// Legacy: QR "Saya" teknisi tetap dapat dipindai, tetapi tidak lagi
-/// membawa data pelapor. Identitas pelapor tidak pernah diambil dari QR.
-class ScannedDutyOfficer {
-  const ScannedDutyOfficer({required this.id, required this.name});
-
-  final int id;
-  final String name;
-}
-
-ScannedDutyOfficer? parseDutyOfficerQr(String raw) {
-  try {
-    final decoded = jsonDecode(raw.trim());
-    if (decoded is! Map) return null;
-    if (decoded['type'] != 'rsab_it_duty') return null;
-    final id = (decoded['teknisi_id'] as num?)?.toInt();
-    final name = decoded['teknisi_name']?.toString().trim() ?? '';
-    if (id == null || id <= 0 || name.isEmpty) return null;
-    return ScannedDutyOfficer(id: id, name: name);
-  } catch (_) {
-    return null;
-  }
-}
-
 /// Hasil baca lokal terhadap QR stiker ruangan statis.
 /// Belum dipercaya sebagai sumber petugas — server yang memutuskan on-duty.
 class ScannedRoomSticker {

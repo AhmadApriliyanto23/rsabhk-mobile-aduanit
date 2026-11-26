@@ -72,18 +72,17 @@ void main() {
     expect(parsed.qrPayload, stickerJson);
     expect(parseRoomStickerQr('invalid-qr'), isNull);
 
-    // QR teknisi lama masih dikenali, tetapi data pelapor tidak dipakai lagi.
-    final legacy = parseDutyOfficerQr(jsonEncode({
-      'type': 'rsab_it_duty',
-      'v': 2,
-      'teknisi_id': 7,
-      'teknisi_name': 'Andi',
-      'pelapor': {'name': 'Pelapor Palsu'},
-    }));
-    expect(legacy, isNotNull);
-    expect(legacy!.id, 7);
-    expect(legacy.name, 'Andi');
-    expect(parseDutyOfficerQr('invalid-qr'), isNull);
+    // Form QR teknisi lama dan payload dengan data pelapor bukan stiker ruangan.
+    expect(
+      parseRoomStickerQr(jsonEncode({
+        'type': 'rsab_it_duty',
+        'v': 2,
+        'teknisi_id': 7,
+        'teknisi_name': 'Andi',
+        'pelapor': {'name': 'Pelapor Palsu'},
+      })),
+      isNull,
+    );
   });
 
   test('ApiService uses room QR endpoints and never sends technician id', () async {

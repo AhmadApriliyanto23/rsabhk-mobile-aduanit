@@ -286,18 +286,18 @@ void main() {
     });
 
     test('QR parser, expired ticket block, 403 non-assigned complete & pending note validation', () async {
-      // 1. QR payload parser
-      final parsed = parseDutyOfficerQr(
+      // 1. QR stiker ruangan parser (format lama dengan pelapor ditolak)
+      final parsed = parseRoomStickerQr(
         jsonEncode({
-          'type': 'rsab_it_duty',
+          'type': 'rsab_ruangan',
           'v': 1,
-          'teknisi_id': 7,
-          'teknisi_name': 'Andi Pratama',
+          'ruangan': 'Ruang Tanjung',
+          'unit_kerja': 'IGD',
         }),
       );
-      expect(parsed?.id, 7);
-      expect(parsed?.name, 'Andi Pratama');
-      expect(parseDutyOfficerQr('invalid-qr'), isNull);
+      expect(parsed?.ruangan, 'Ruang Tanjung');
+      expect(parsed?.unitKerja, 'IGD');
+      expect(parseRoomStickerQr('invalid-qr'), isNull);
 
       // 2. Non-assigned teknisi -> 403 error message propagated
       final adapter = _StubAdapter((options) async {

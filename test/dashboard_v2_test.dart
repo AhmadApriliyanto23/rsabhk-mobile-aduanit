@@ -26,8 +26,8 @@ double _contrastRatio(Color foreground, Color background) {
 
 void main() {
   test('Dashboard v2 color pairs satisfy WCAG AA (>= 4.5:1)', () {
-    // Tipografi dan ikon di atas latar aurora Kemenkes (#DDF2EE) & kapsul kaca (>= .85 putih)
-    for (final bg in const [Color(0xFFDDF2EE), Color(0xFFFFFFFF)]) {
+    // Tipografi dan ikon di atas latar aurora Kemenkes (#EEF9F7) & kapsul kaca (#FFFFFF)
+    for (final bg in const [Color(0xFFEEF9F7), Color(0xFFFFFFFF)]) {
       expect(
         _contrastRatio(DashboardV2Tokens.eyebrowBlue, bg),
         greaterThanOrEqualTo(4.5),

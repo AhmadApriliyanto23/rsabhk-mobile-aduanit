@@ -218,14 +218,14 @@ class LiquidGlassTheme {
         border: OutlineInputBorder(
           borderRadius: inputRadius,
           borderSide: BorderSide(
-            color: DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
+            color: LiquidGlassTokens.webBlueGrey.withValues(alpha: 0.45),
             width: 1,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: inputRadius,
           borderSide: BorderSide(
-            color: DashboardV2Tokens.textPrimary.withValues(alpha: 0.14),
+            color: LiquidGlassTokens.webBlueGrey.withValues(alpha: 0.45),
             width: 1,
           ),
         ),

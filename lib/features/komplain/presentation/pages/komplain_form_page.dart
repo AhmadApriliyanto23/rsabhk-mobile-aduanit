@@ -48,22 +48,22 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     {
       'name': 'Hardware',
       'icon': Icons.desktop_windows_rounded,
-      'color': const Color(0xFF0284C7),
+      'color': const Color(0xFF00B9AD), // Kemenkes Turqoise Gelap
     },
     {
       'name': 'Jaringan',
       'icon': Icons.wifi_tethering_rounded,
-      'color': const Color(0xFF0D9488),
+      'color': const Color(0xFF60C0D0), // Kemenkes Turqoise Medium
     },
     {
       'name': 'Software',
       'icon': Icons.laptop_chromebook_rounded,
-      'color': const Color(0xFF6366F1),
+      'color': const Color(0xFF6A32AA), // Web Ungu Tua
     },
     {
       'name': 'Sistem Aplikasi',
       'icon': Icons.apps_rounded,
-      'color': const Color(0xFFD97706),
+      'color': const Color(0xFF22D48A), // Web Hijau Mint/Emerald
     },
   ];
 

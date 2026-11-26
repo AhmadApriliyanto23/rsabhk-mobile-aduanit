@@ -22,61 +22,61 @@ class DashboardV2Tokens {
   DashboardV2Tokens._();
 
   // ---------------------------------------------------------------------------
-  // 1. AURORA BACKGROUND — PALET STANDAR KEMENKES RI (390x844 reference)
+  // 1. AURORA BACKGROUND — STANDAR KEMENKES RI & PALET WEB RSAB (390x844)
   // ---------------------------------------------------------------------------
   static const Size referenceCanvas = Size(390, 844);
 
   static const List<Color> auroraBaseLight = [
-    Color(0xFFE4F5F2),
-    Color(0xFFDDF2EE),
-    Color(0xFFE8F6F2),
+    Color(0xFFF5FBFA),
+    Color(0xFFEEF9F7),
+    Color(0xFFFFFFFF), // Putih (#FFFFFF)
   ];
 
   static const List<Color> auroraBaseDark = [
-    Color(0xFF06161A),
-    Color(0xFF091E24),
-    Color(0xFF051216),
+    Color(0xFF041434), // Web Navy Gelap (#041434)
+    Color(0xFF071B2E),
+    Color(0xFF041026),
   ];
 
   static const List<AuroraOrbSpec> auroraOrbs = [
-    // Kemenkes Lime Hijau Muda kanan atas
+    // 1. Kemenkes Hijau Kuning (#CDDC29 — R:205 G:220 B:41) kanan atas
     AuroraOrbSpec(
-      color: Color.fromRGBO(140, 198, 63, 0.48),
+      color: Color.fromRGBO(205, 220, 41, 0.45),
       diameter: 280,
       left: 230,
       top: -50,
     ),
-    // Kemenkes Turquoise kiri atas
+    // 2. Kemenkes Turqoise Gelap (#00B9AD — R:0 G:185 B:173) kiri atas
     AuroraOrbSpec(
-      color: Color.fromRGBO(0, 177, 169, 0.58),
+      color: Color.fromRGBO(0, 185, 173, 0.52),
       diameter: 310,
       left: -100,
       top: 120,
     ),
-    // Kemenkes Tosca tengah kanan
+    // 3. Web Hijau Mint/Emerald (#22D48A — R:34 G:212 B:138) tengah kanan
     AuroraOrbSpec(
-      color: Color.fromRGBO(16, 185, 129, 0.50),
+      color: Color.fromRGBO(34, 212, 138, 0.44),
       diameter: 320,
       left: 190,
       top: 330,
     ),
-    // Kemenkes Deep Teal kiri tengah-bawah
+    // 4. Kemenkes Turqoise Medium (#60C0D0 — R:96 G:192 B:208) kiri tengah-bawah
     AuroraOrbSpec(
-      color: Color.fromRGBO(0, 135, 124, 0.55),
+      color: Color.fromRGBO(96, 192, 208, 0.54),
       diameter: 320,
       left: -110,
       top: 460,
     ),
-    // Web Action Sky Blue kanan bawah
+    // 5. Web Ungu Lavender (#DCCCFC) & Ungu Tua (#6A32AA) kanan bawah
     AuroraOrbSpec(
-      color: Color.fromRGBO(0, 149, 255, 0.42),
+      color: Color.fromRGBO(220, 204, 252, 0.65),
       diameter: 260,
       left: 220,
       top: 630,
     ),
-    // Kemenkes Mint bawah tengah
+    // 6. Web Peach (#FCCCB4 — R:252 G:204 B:180) bawah tengah
     AuroraOrbSpec(
-      color: Color.fromRGBO(20, 184, 166, 0.52),
+      color: Color.fromRGBO(252, 204, 180, 0.50),
       diameter: 300,
       left: 50,
       top: 680,
@@ -84,28 +84,28 @@ class DashboardV2Tokens {
   ];
 
   // ---------------------------------------------------------------------------
-  // 2. TIPOGRAFI & IKON — STANDAR KEMENKES (WCAG AA >= 4.5:1 Verified)
+  // 2. TIPOGRAFI & IKON — KEMENKES (#00B9AD, #686969) & WEB (#041434, #6A32AA)
   // ---------------------------------------------------------------------------
-  static const Color eyebrowBlue = Color(0xFF004D47);
-  static const Color eyebrowBlueDark = Color(0xFF5EEAD4);
+  static const Color eyebrowBlue = Color(0xFF6A32AA); // Web Ungu Tua (#6A32AA — 7.05:1 on white)
+  static const Color eyebrowBlueDark = Color(0xFFDCCCFC); // Web Ungu Lavender (#DCCCFC)
 
-  static const Color textPrimary = Color(0xFF0A253B);
-  static const Color textPrimaryDark = Color(0xFFF0FDFA);
+  static const Color textPrimary = Color(0xFF041434); // Web Navy Gelap (#041434 — 18.1:1 on white)
+  static const Color textPrimaryDark = Color(0xFFFFFFFF); // Putih (#FFFFFF)
 
-  static const Color textSubheading = Color(0xFF134047);
-  static const Color textSubheadingDark = Color(0xFFCCFBF1);
+  static const Color textSubheading = Color(0xFF00615A); // Turunan Kemenkes #00B9AD (7.28:1 on white)
+  static const Color textSubheadingDark = Color(0xFF60C0D0); // Kemenkes Turqoise Medium (#60C0D0)
 
-  static const Color textSubtitle = Color(0xFF21484E);
+  static const Color textSubtitle = Color(0xFF4F5252); // Turunan Kemenkes Abu-Abu #686969 (7.85:1)
   static const Color textSubtitleDark = Color(0xFFCBD5E1);
 
-  static const Color iconPrimary = Color(0xFF00615C);
-  static const Color iconPrimaryDark = Color(0xFF2DD4BF);
+  static const Color iconPrimary = Color(0xFF006B64); // Kemenkes Turqoise Accessible (6.18:1)
+  static const Color iconPrimaryDark = Color(0xFF00B9AD); // Kemenkes Turqoise Resmi (#00B9AD)
 
-  static const Color chevron = Color(0xFF33575E);
-  static const Color chevronDark = Color(0xFF94A3B8);
+  static const Color chevron = Color(0xFF5A5B5B); // Kemenkes Abu-Abu (#686969 darkened for 6.5:1 on #EEF9F7)
+  static const Color chevronDark = Color(0xFF9CA4B4); // Web Abu Kebiruan (#9CA4B4)
 
-  static const Color tintedSubtitle = Color(0xFFE6FAF7);
-  static const Color tintedArrowIcon = Color(0xFF004D47);
+  static const Color tintedSubtitle = Color(0xFFEAFBFA);
+  static const Color tintedArrowIcon = Color(0xFF041434); // Web Navy Gelap (#041434)
 
   static Color eyebrow(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark

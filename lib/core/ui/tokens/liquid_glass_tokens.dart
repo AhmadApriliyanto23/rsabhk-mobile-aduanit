@@ -7,34 +7,54 @@ class LiquidGlassTokens {
   LiquidGlassTokens._();
 
   // ---------------------------------------------------------------------------
-  // 1. BRAND & ACCENT COLORS — STANDAR PALET KEMENKES RI (WCAG AA >= 4.5:1)
+  // 1. BRAND & ACCENT COLORS — STANDAR RESMI KEMENKES RI & PALET WEB RSAB
   // ---------------------------------------------------------------------------
-  /// Kemenkes Primary Tosca/Teal (6.15:1 on white) & Web Action Blue
-  static const Color kemenkesTeal = Color(0xFF006B66);
-  static const Color kemenkesTurquoise = Color(0xFF00B1A9);
-  static const Color kemenkesLime = Color(0xFF8CC63F);
-  static const Color webActionBlue = Color(0xFF0095FF);
-  static const Color webCoralRed = Color(0xFFCC294E);
+  /// 4 Warna Resmi Pedoman Logo Kemenkes RI:
+  /// - Turqoise Gelap (#00B9AD — R:0 G:185 B:173)
+  /// - Hijau Kuning   (#CDDC29 — R:205 G:220 B:41)
+  /// - Turqoise Medium(#60C0D0 — R:96 G:192 B:208)
+  /// - Abu-Abu        (#686969 — R:104 G:105 B:105)
+  static const Color kemenkesTurquoise = Color(0xFF00B9AD);
+  static const Color kemenkesYellowGreen = Color(0xFFCDDC29);
+  static const Color kemenkesTurquoiseMedium = Color(0xFF60C0D0);
+  static const Color kemenkesGrey = Color(0xFF686969);
 
-  static const Color primaryBlue = Color(0xFF006B66); // Kemenkes Primary Tosca
-  static const Color primaryBlueDark = Color(0xFF2DD4BF); // 9.25:1 on #0B191E
-  static const Color primaryButtonDark = Color(0xFF007972); // 5.18:1 w/ white
+  /// 7 Warna Palet Web RSAB:
+  /// - Hijau Mint/Emerald (#22D48A)
+  /// - Ungu Tua           (#6A32AA)
+  /// - Ungu Lavender      (#DCCCFC)
+  /// - Peach              (#FCCCB4)
+  /// - Navy Gelap         (#041434)
+  /// - Abu Kebiruan       (#9CA4B4)
+  /// - Putih              (#FFFFFF)
+  static const Color webMintEmerald = Color(0xFF22D48A);
+  static const Color webDeepPurple = Color(0xFF6A32AA);
+  static const Color webLavender = Color(0xFFDCCCFC);
+  static const Color webPeach = Color(0xFFFCCCB4);
+  static const Color webDarkNavy = Color(0xFF041434);
+  static const Color webBlueGrey = Color(0xFF9CA4B4);
 
-  /// Status & Category Accents (Kemenkes Harmonized)
-  static const Color accentGreen = Color(0xFF10B981);
-  static const Color accentGreenAccessible = Color(0xFF006B54); // 6.24:1 w/ white
+  /// Varian accessible (WCAG AA >= 4.5:1 di atas putih / dengan teks putih)
+  static const Color kemenkesTeal = Color(0xFF006B64); // Turunan gelap #00B9AD (6.18:1 w/ white)
+  static const Color primaryBlue = Color(0xFF006B64);
+  static const Color primaryBlueDark = Color(0xFF00B9AD); // 8.70:1 on #061317
+  static const Color primaryButtonDark = Color(0xFF007A72); // 5.15:1 w/ white
+
+  /// Status & Category Accents (Kemenkes + Web RSAB Harmonized)
+  static const Color accentGreen = Color(0xFF22D48A); // Web Mint/Emerald
+  static const Color accentGreenAccessible = Color(0xFF006B64); // Kemenkes Turqoise Accessible
   static const Color accentOrange = Color(0xFFF59E0B);
-  static const Color accentPurple = Color(0xFF6B21A8);
-  static const Color accentRed = Color(0xFFCC294E); // 5.12:1 on white (Coral Rose)
-  static const Color accentCyan = Color(0xFF00B1A9);
+  static const Color accentPurple = Color(0xFF6A32AA); // Web Ungu Tua
+  static const Color accentRed = Color(0xFFCC294E); // Web Tombol Kembali Coral Rose (5.12:1)
+  static const Color accentCyan = Color(0xFF60C0D0); // Kemenkes Turqoise Medium
 
-  /// WCAG AA Semantic Text Tokens
-  static const Color textPrimaryLight = Color(0xFF0A2E36);
-  static const Color textSecondaryLight = Color(0xFF33535C); // 7.82:1 on white
-  static const Color textMutedLight = Color(0xFF43636B); // 6.38:1 on white
+  /// WCAG AA Semantic Text Tokens (Berbasis Web Navy #041434 & Kemenkes Abu-Abu #686969)
+  static const Color textPrimaryLight = Color(0xFF041434); // Web Navy Gelap (18.1:1 on white)
+  static const Color textSecondaryLight = Color(0xFF4F5252); // Turunan #686969 (7.85:1 on white)
+  static const Color textMutedLight = Color(0xFF686969); // Kemenkes Abu-Abu Resmi (5.51:1 on white)
   static const Color textPrimaryDark = Color(0xFFF0FDFA);
-  static const Color textSecondaryDark = Color(0xFFCCFBF1); // 13.1:1 on #0B191E
-  static const Color textMutedDark = Color(0xFF94A3B8); // 6.4:1 on #0B191E
+  static const Color textSecondaryDark = Color(0xFFCCFBF1); // 13.1:1 on #0B1D22
+  static const Color textMutedDark = Color(0xFF9CA4B4); // Web Abu Kebiruan (6.85:1 on #0B1D22)
 
   static Color textPrimary(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
@@ -62,18 +82,18 @@ class LiquidGlassTokens {
           : primaryBlue;
 
   // ---------------------------------------------------------------------------
-  // 2. AURORA BACKDROP PALETTE (Kemenkes Tosca, Emerald, Lime, & Web Blue)
+  // 2. AURORA BACKDROP PALETTE (Kemenkes Resmi + Ilustrasi Web RSAB)
   // ---------------------------------------------------------------------------
-  static const Color auroraBlue = Color(0xFF0095FF);
-  static const Color auroraIndigo = Color(0xFF006B66);
-  static const Color auroraCyan = Color(0xFF00B1A9);
-  static const Color auroraPurple = Color(0xFF8CC63F);
-  static const Color auroraPink = Color(0xFF10B981);
+  static const Color auroraBlue = Color(0xFF60C0D0); // Kemenkes Turqoise Medium
+  static const Color auroraIndigo = Color(0xFF00B9AD); // Kemenkes Turqoise Gelap
+  static const Color auroraCyan = Color(0xFF22D48A); // Web Hijau Mint/Emerald
+  static const Color auroraPurple = Color(0xFF6A32AA); // Web Ungu Tua
+  static const Color auroraPink = Color(0xFFCDDC29); // Kemenkes Hijau Kuning
 
   // ---------------------------------------------------------------------------
   // 3. SURFACE & BACKGROUND TOKENS
   // ---------------------------------------------------------------------------
-  static const Color backgroundLight = Color(0xFFF0FAF8);
+  static const Color backgroundLight = Color(0xFFFFFFFF); // Web Putih
   static const Color backgroundDark = Color(0xFF061317);
 
   static const Color surfaceSolidLight = Color(0xFFFFFFFF);
@@ -94,11 +114,11 @@ class LiquidGlassTokens {
   static const Color glassFillDark = Color(0x99121B2B); // ~60% dark navy
   static const Color glassFillSubtleDark = Color(0x66121B2B);
 
-  /// 1px Specular Border Gradient Colors
+  /// 1px Specular Border Gradient Colors (menggunakan #9CA4B4 Abu Kebiruan Web)
   static const List<Color> borderGradientLight = [
     Color(0xCCFFFFFF), // Top specular highlight (80%)
     Color(0x40FFFFFF), // Mid fade (25%)
-    Color(0x2094A3B8), // Bottom rim (12%)
+    Color(0x4D9CA4B4), // Bottom rim Abu Kebiruan Web (#9CA4B4)
   ];
 
   static const List<Color> borderGradientDark = [

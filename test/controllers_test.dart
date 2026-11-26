@@ -8,6 +8,7 @@ import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
 import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/providers/dashboard_req_controller.dart';
+import 'package:req_rsab/features/qr/presentation/widgets/qr_scanner_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class _StubAdapter implements HttpClientAdapter {
@@ -282,6 +283,74 @@ void main() {
       expect(loadingStates, everyElement(isFalse));
       expect(state.remoteMonitoringSmart?['database']?['active_total'], 3);
       expect(state.lastSyncedAt, isNotNull);
+    });
+
+    test('QR parser, expired ticket block, 403 non-assigned complete & pending note validation', () async {
+      // 1. QR payload parser
+      final parsed = parseDutyOfficerQr(
+        jsonEncode({
+          'type': 'rsab_it_duty',
+          'v': 1,
+          'teknisi_id': 7,
+          'teknisi_name': 'Andi Pratama',
+        }),
+      );
+      expect(parsed?.id, 7);
+      expect(parsed?.name, 'Andi Pratama');
+      expect(parseDutyOfficerQr('invalid-qr'), isNull);
+
+      // 2. Non-assigned teknisi -> 403 error message propagated
+      final adapter = _StubAdapter((options) async {
+        final path = options.uri.path.replaceFirst('/api/v1/', '');
+        if (path == 'admin/komplain/KMP-403/complete') {
+          return _jsonResponse(
+            {'message': 'Akses ditolak. Hanya teknisi yang ter-assign.'},
+            statusCode: 403,
+          );
+        }
+        return _jsonResponse({'data': {}});
+      });
+      final container = _createTestContainer(adapter);
+      addTearDown(container.dispose);
+      final sub = container.listen(adminDashboardControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      final ctrl = container.read(adminDashboardControllerProvider.notifier);
+      final activeTicket = AdminTicket(
+        ticketNo: 'KMP-403',
+        jenis: 'Komplain',
+        unitKerja: 'IGD',
+        pelapor: 'Ns. Uji',
+        noTelepon: '0812',
+        judul: 'Printer',
+        keterangan: 'Macet',
+        tanggal: 'Hari ini',
+        status: 'Proses',
+      );
+      final forbiddenErr = await ctrl.completeTicket(ticket: activeTicket);
+      expect(forbiddenErr, contains('Akses ditolak'));
+
+      // 3. Expired ticket blocks complete & pending note locally before hitting server
+      final expiredTicket = AdminTicket(
+        ticketNo: 'KMP-EXP',
+        jenis: 'Komplain',
+        unitKerja: 'IGD',
+        pelapor: 'Ns. Uji',
+        noTelepon: '0812',
+        judul: 'Printer',
+        keterangan: 'Macet',
+        tanggal: 'Kemarin',
+        status: 'Hangus/Expired',
+        isExpired: true,
+      );
+      expect(
+        await ctrl.completeTicket(ticket: expiredTicket),
+        contains('hangus'),
+      );
+      expect(
+        await ctrl.submitPendingNote(ticket: activeTicket, catatan: 'abc'),
+        contains('minimal 5 karakter'),
+      );
     });
   });
 

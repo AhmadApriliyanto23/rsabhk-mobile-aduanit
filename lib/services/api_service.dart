@@ -344,6 +344,7 @@ class ApiService {
     required String permintaan,
     required String noTelepon,
     String? extension,
+    int? assignedTeknisiId,
     required String kerusakan,
     required String keterangan,
   }) async {
@@ -354,6 +355,7 @@ class ApiService {
       'permintaan': permintaan,
       'no_telepon': noTelepon,
       if (extension != null && extension.isNotEmpty) 'extension': extension,
+      if (assignedTeknisiId != null) 'assigned_teknisi_id': assignedTeknisiId,
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });
@@ -378,6 +380,7 @@ class ApiService {
     required String permintaan,
     required String noTelepon,
     String? extension,
+    int? assignedTeknisiId,
     required String kerusakan,
     required String keterangan,
   }) async {
@@ -388,6 +391,7 @@ class ApiService {
       'permintaan': permintaan,
       'no_telepon': noTelepon,
       if (extension != null && extension.isNotEmpty) 'extension': extension,
+      if (assignedTeknisiId != null) 'assigned_teknisi_id': assignedTeknisiId,
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });
@@ -532,4 +536,68 @@ class ApiService {
 
   Future<List<Map<String, dynamic>>> getAdminAplikasi() =>
       monitoring.getAplikasi();
+
+  // ----------------------------------------------------------------
+  // FITUR HELPDESK V2 — QR On-Duty, Selesai Teknisi, Pending Note, Profil
+  // ----------------------------------------------------------------
+
+  Future<Map<String, dynamic>> getQrOnDuty() async {
+    final res = await _api.get('qr/on-duty');
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> toggleAdminOnDuty({
+    required bool isOnDuty,
+    int? userId,
+  }) async {
+    final res = await _api.postJson('admin/on-duty', {
+      'is_on_duty': isOnDuty,
+      if (userId != null) 'user_id': userId,
+    });
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> completeAdminKomplain({
+    required String ticketNo,
+    String? catatan,
+  }) async {
+    final res = await _api.postJson(
+      'admin/komplain/${Uri.encodeComponent(ticketNo)}/complete',
+      {
+        if (catatan != null && catatan.trim().isNotEmpty)
+          'catatan': catatan.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> submitAdminPendingNote({
+    required String ticketNo,
+    required String catatan,
+  }) async {
+    final res = await _api.postJson(
+      'admin/komplain/${Uri.encodeComponent(ticketNo)}/pending-note',
+      {'catatan': catatan.trim()},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<UserProfile> getProfile() => auth.getProfile();
+
+  Future<UserProfile> updateProfile({
+    required String name,
+    required String jenisPelapor,
+    required String unitKerja,
+    required String ruangan,
+    required String noTelepon,
+    String? extension,
+  }) =>
+      auth.updateProfile(
+        name: name,
+        jenisPelapor: jenisPelapor,
+        unitKerja: unitKerja,
+        ruangan: ruangan,
+        noTelepon: noTelepon,
+        extension: extension,
+      );
 }

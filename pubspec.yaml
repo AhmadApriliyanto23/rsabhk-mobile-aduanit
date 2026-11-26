@@ -40,6 +40,8 @@ dependencies:
   animations: ^2.0.11
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^6.0.7
 dev_dependencies:
   flutter_test:
     sdk: flutter

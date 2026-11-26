@@ -36,6 +36,16 @@ class AdminTicket {
     required this.status,
     DateTime? periodMonth,
     this.teknisi,
+    this.assignedTeknisiIds = const [],
+    this.completedBy,
+    this.selesaiAt,
+    this.pendingNote,
+    this.pendingNoteBy,
+    this.pendingAt,
+    this.expiresAt,
+    this.remainingSeconds = 0,
+    this.isExpired = false,
+    this.ratingTeknisi = const [],
     this.prioritas = 'Normal',
     this.rating,
     this.processMinutes = 10,
@@ -55,11 +65,32 @@ class AdminTicket {
   final DateTime periodMonth;
   String status;
   String? teknisi;
+  List<int> assignedTeknisiIds;
+  String? completedBy;
+  String? selesaiAt;
+  String? pendingNote;
+  String? pendingNoteBy;
+  String? pendingAt;
+  DateTime? expiresAt;
+  int remainingSeconds;
+  bool isExpired;
+  List<Map<String, dynamic>> ratingTeknisi;
   String prioritas;
   double? rating;
   int processMinutes;
   int resolveMinutes;
   final List<AdminLogEntry> logs;
+
+  bool get isClosedOrExpired {
+    final st = status.toLowerCase();
+    return isExpired ||
+        st == 'selesai' ||
+        st == 'selesai tl' ||
+        st == 'batal' ||
+        st == 'ditolak' ||
+        st.contains('hangus') ||
+        st.contains('expired');
+  }
 }
 
 class TechnicianPerfRow {

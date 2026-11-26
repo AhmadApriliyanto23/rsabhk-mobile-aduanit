@@ -14,6 +14,8 @@ class AdminTicketCard extends StatelessWidget {
     required this.priorityTextColor,
     required this.onTindakLanjut,
     required this.onDetailHistori,
+    this.onMarkComplete,
+    this.onPendingNote,
   });
 
   final AdminTicket ticket;
@@ -23,6 +25,16 @@ class AdminTicketCard extends StatelessWidget {
   final Color priorityTextColor;
   final VoidCallback onTindakLanjut;
   final VoidCallback onDetailHistori;
+  final VoidCallback? onMarkComplete;
+  final VoidCallback? onPendingNote;
+
+  String _formatRemaining(int totalSeconds) {
+    if (totalSeconds <= 0) return '0m';
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    if (hours > 0) return '${hours}j ${minutes}m';
+    return '${minutes}m';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,22 +151,95 @@ class AdminTicketCard extends StatelessWidget {
                 text: 'Teknisi: ${ticket.teknisi ?? 'Belum Ditugaskan'}',
                 highlighted: ticket.teknisi != null,
               ),
+              if (ticket.isExpired)
+                const _MetaChip(
+                  icon: Icons.timer_off_outlined,
+                  text: 'Sesi 24 Jam Habis (Hangus)',
+                  highlighted: true,
+                )
+              else if (!ticket.isClosedOrExpired && ticket.remainingSeconds > 0)
+                _MetaChip(
+                  icon: Icons.hourglass_bottom_rounded,
+                  text: 'Sisa ${_formatRemaining(ticket.remainingSeconds)}',
+                  highlighted: ticket.remainingSeconds < 7200,
+                ),
             ],
           ),
+          if (ticket.pendingNote != null &&
+              ticket.pendingNote!.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7)
+                    .withValues(alpha: isDark ? 0.16 : 0.80),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Kendala (${ticket.pendingNoteBy ?? 'Teknisi'}): ${ticket.pendingNote}',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFFFDE68A)
+                      : const Color(0xFF92400E),
+                ),
+              ),
+            ),
+          ],
+          if (ticket.completedBy != null &&
+              ticket.completedBy!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Diselesaikan oleh: ${ticket.completedBy} ${ticket.selesaiAt != null ? "• ${ticket.selesaiAt}" : ""}',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: isDark
+                    ? const Color(0xFF86EFAC)
+                    : const Color(0xFF15803D),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (context, constraints) {
               final largeText =
                   MediaQuery.textScalerOf(context).scale(14) > 17.5;
+              final actionButtons = [
+                if (onMarkComplete != null && !ticket.isClosedOrExpired)
+                  GlassButton(
+                    variant: GlassButtonVariant.primary,
+                    icon: Icons.check_circle_outline_rounded,
+                    label: 'Selesai',
+                    onPressed: onMarkComplete,
+                  ),
+                if (onPendingNote != null && !ticket.isClosedOrExpired)
+                  GlassButton(
+                    variant: GlassButtonVariant.glass,
+                    icon: Icons.pause_circle_outline_rounded,
+                    label: 'Belum Selesai',
+                    onPressed: onPendingNote,
+                  ),
+              ];
               if (constraints.maxWidth < 300 || largeText) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (actionButtons.isNotEmpty) ...[
+                      ...actionButtons.map(
+                        (b) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: b,
+                        ),
+                      ),
+                    ],
                     GlassButton(
                       variant: GlassButtonVariant.primary,
                       icon: Icons.edit_note_rounded,
-                      label: 'Tindak Lanjut',
-                      onPressed: onTindakLanjut,
+                      label: ticket.isExpired ? 'Hangus (24j)' : 'Tindak Lanjut',
+                      onPressed: ticket.isExpired ? null : onTindakLanjut,
                     ),
                     const SizedBox(height: 8),
                     GlassButton(
@@ -166,24 +251,42 @@ class AdminTicketCard extends StatelessWidget {
                   ],
                 );
               }
-              return Row(
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: GlassButton(
-                      variant: GlassButtonVariant.primary,
-                      icon: Icons.edit_note_rounded,
-                      label: 'Tindak Lanjut',
-                      onPressed: onTindakLanjut,
+                  if (actionButtons.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        for (var i = 0; i < actionButtons.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 10),
+                          Expanded(child: actionButtons[i]),
+                        ],
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: GlassButton(
-                      variant: GlassButtonVariant.glass,
-                      icon: Icons.history_rounded,
-                      label: 'Detail & Histori',
-                      onPressed: onDetailHistori,
-                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GlassButton(
+                          variant: GlassButtonVariant.primary,
+                          icon: Icons.edit_note_rounded,
+                          label: ticket.isExpired
+                              ? 'Hangus (24j)'
+                              : 'Tindak Lanjut',
+                          onPressed: ticket.isExpired ? null : onTindakLanjut,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GlassButton(
+                          variant: GlassButtonVariant.glass,
+                          icon: Icons.history_rounded,
+                          label: 'Detail & Histori',
+                          onPressed: onDetailHistori,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               );

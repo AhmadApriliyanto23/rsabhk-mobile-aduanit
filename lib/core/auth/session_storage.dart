@@ -6,19 +6,25 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Data sesi terenkripsi yang disimpan aman di Android Keystore / iOS Keychain.
 class StoredSession {
   const StoredSession({
+    this.userId = 0,
     required this.token,
     required this.username,
     required this.displayName,
     required this.isAdmin,
+    this.isOnDuty = false,
     this.email = '',
+    this.profileJson,
     this.expiresAt,
   });
 
+  final int userId;
   final String token;
   final String username;
   final String displayName;
   final bool isAdmin;
+  final bool isOnDuty;
   final String email;
+  final Map<String, dynamic>? profileJson;
   final DateTime? expiresAt;
 
   bool get isExpired {
@@ -27,11 +33,14 @@ class StoredSession {
   }
 
   Map<String, dynamic> toJson() => {
+        'userId': userId,
         'token': token,
         'username': username,
         'displayName': displayName,
         'isAdmin': isAdmin,
+        'isOnDuty': isOnDuty,
         'email': email,
+        if (profileJson != null) 'profile': profileJson,
         'expiresAt': expiresAt?.toIso8601String(),
       };
 
@@ -40,12 +49,18 @@ class StoredSession {
     final username = map['username']?.toString().trim() ?? '';
     if (username.isEmpty) return null;
     final expRaw = map['expiresAt']?.toString();
+    final rawProfile = map['profile'];
     return StoredSession(
+      userId: (map['userId'] as num?)?.toInt() ?? 0,
       token: token,
       username: username,
       displayName: map['displayName']?.toString() ?? username,
       isAdmin: map['isAdmin'] == true,
+      isOnDuty: map['isOnDuty'] == true,
       email: map['email']?.toString() ?? '',
+      profileJson: rawProfile is Map
+          ? Map<String, dynamic>.from(rawProfile)
+          : null,
       expiresAt: expRaw != null ? DateTime.tryParse(expRaw) : null,
     );
   }

@@ -12,6 +12,7 @@ import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
+import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
@@ -229,46 +230,79 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      GlassSurface(
-                        variant: GlassSurfaceVariant.frosted,
-                        tier: GlassSurfaceTier.premium,
-                        width: 48,
-                        height: 48,
-                        borderRadius: BorderRadius.circular(24),
-                        tooltip: 'Keluar',
-                        semanticLabel: 'Keluar',
-                        onTap: () async {
-                          LiquidHaptics.tap();
-                          final confirmed = await showLogoutConfirmDialog(
-                            context,
-                          );
-                          if (!confirmed || !context.mounted) return;
-
-                          final router = GoRouter.maybeOf(context);
-                          if (router != null) {
-                            ProviderScope.containerOf(context, listen: false)
-                                .read(authSessionProvider.notifier)
-                                .signOut();
-                            router.go(AppRoutes.login);
-                            return;
-                          }
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginPage(),
+                      const SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GlassSurface(
+                            variant: GlassSurfaceVariant.frosted,
+                            tier: GlassSurfaceTier.simulated,
+                            width: 48,
+                            height: 48,
+                            borderRadius: BorderRadius.circular(24),
+                            tooltip: 'Profil Saya',
+                            semanticLabel: 'Profil Saya',
+                            onTap: () {
+                              LiquidHaptics.tap();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ProfilePage(),
+                                ),
+                              );
+                            },
+                            child: Center(
+                              child: Icon(
+                                Icons.person_outline_rounded,
+                                size: 22,
+                                color: isDark
+                                    ? Colors.white
+                                    : DashboardV2Tokens.textPrimary,
+                              ),
                             ),
-                          );
-                        },
-                        child: Center(
-                          child: Icon(
-                            Icons.logout_rounded,
-                            size: 21,
-                            color: isDark
-                                ? Colors.white
-                                : DashboardV2Tokens.textPrimary,
                           ),
-                        ),
+                          const SizedBox(width: 6),
+                          GlassSurface(
+                            variant: GlassSurfaceVariant.frosted,
+                            tier: GlassSurfaceTier.premium,
+                            width: 48,
+                            height: 48,
+                            borderRadius: BorderRadius.circular(24),
+                            tooltip: 'Keluar',
+                            semanticLabel: 'Keluar',
+                            onTap: () async {
+                              LiquidHaptics.tap();
+                              final confirmed = await showLogoutConfirmDialog(
+                                context,
+                              );
+                              if (!confirmed || !context.mounted) return;
+
+                              final router = GoRouter.maybeOf(context);
+                              if (router != null) {
+                                ProviderScope.containerOf(context, listen: false)
+                                    .read(authSessionProvider.notifier)
+                                    .signOut();
+                                router.go(AppRoutes.login);
+                                return;
+                              }
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const LoginPage(),
+                                ),
+                              );
+                            },
+                            child: Center(
+                              child: Icon(
+                                Icons.logout_rounded,
+                                size: 21,
+                                color: isDark
+                                    ? Colors.white
+                                    : DashboardV2Tokens.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

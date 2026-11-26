@@ -69,7 +69,13 @@ class AdminDashboardState {
 
   int get openFollowUpCount => tickets.where((t) {
         final st = t.status.toLowerCase();
-        return st != 'selesai' && st != 'batal' && st != 'ditolak';
+        return !t.isExpired &&
+            st != 'selesai' &&
+            st != 'selesai tl' &&
+            st != 'batal' &&
+            st != 'ditolak' &&
+            !st.contains('hangus') &&
+            !st.contains('expired');
       }).length;
 
   List<AdminTicket> get _komplainInAppliedMonth => tickets.where((t) {
@@ -401,6 +407,15 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
           '',
         );
 
+        final assignedIds = (raw['assigned_teknisi_ids'] as List? ?? [])
+            .map((e) => int.tryParse(e.toString()))
+            .whereType<int>()
+            .toList();
+        final ratingTeknisi = (raw['rating_teknisi'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        final expiresAtRaw = raw['expires_at']?.toString();
         final savedLogs = _localLogsByTicket[ticketNo];
         liveTickets.add(
           AdminTicket(
@@ -415,6 +430,19 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
             status: statusRaw,
             teknisi:
                 teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
+            assignedTeknisiIds: assignedIds,
+            completedBy: raw['completed_by']?.toString(),
+            selesaiAt: raw['selesai_at']?.toString(),
+            pendingNote: raw['pending_note']?.toString(),
+            pendingNoteBy: raw['pending_note_by']?.toString(),
+            pendingAt: raw['pending_at']?.toString(),
+            expiresAt:
+                expiresAtRaw != null ? DateTime.tryParse(expiresAtRaw) : null,
+            remainingSeconds:
+                (raw['remaining_seconds'] as num?)?.toInt() ?? 0,
+            isExpired: raw['is_expired'] == true ||
+                statusRaw.toLowerCase().contains('hangus'),
+            ratingTeknisi: ratingTeknisi,
             prioritas: _localPrioritasByTicket[ticketNo] ?? 'Normal',
             periodMonth: _parseTicketMonth(tglRaw),
             logs: [
@@ -452,6 +480,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
             'Tidak ada keterangan tambahan.',
           );
           final tglRaw = _readRaw(raw, const ['created_at'], 'Hari ini');
+          final permExpiresRaw = raw['expires_at']?.toString();
 
           liveTickets.add(
             AdminTicket(
@@ -465,6 +494,13 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
               tanggal: tglRaw,
               status: statusRaw,
               teknisi: null,
+              expiresAt: permExpiresRaw != null
+                  ? DateTime.tryParse(permExpiresRaw)
+                  : null,
+              remainingSeconds:
+                  (raw['remaining_seconds'] as num?)?.toInt() ?? 0,
+              isExpired: raw['is_expired'] == true ||
+                  statusRaw.toLowerCase().contains('hangus'),
               prioritas: 'Normal',
               periodMonth: _parseTicketMonth(tglRaw),
               logs: [
@@ -635,6 +671,55 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     return null;
   }
 
+  /// Fitur 2: Teknisi ter-assign mengklaim tiket selesai (-> Selesai TL / Menunggu Ulasan).
+  Future<String?> completeTicket({
+    required AdminTicket ticket,
+    String? catatan,
+  }) async {
+    if (ticket.isExpired) {
+      return 'Tiket sudah hangus (melewati 24 jam) dan tidak dapat diselesaikan.';
+    }
+    try {
+      await _api.completeAdminKomplain(
+        ticketNo: ticket.ticketNo,
+        catatan: catatan,
+      );
+      if (!ref.mounted) return null;
+      await loadAdminData(showFeedback: false, force: true);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Gagal menandai selesai. Periksa koneksi jaringan.';
+    }
+  }
+
+  /// Fitur 3: Catatan teks wajib jika tiket belum terselesaikan (-> Pending).
+  Future<String?> submitPendingNote({
+    required AdminTicket ticket,
+    required String catatan,
+  }) async {
+    if (ticket.isExpired) {
+      return 'Tiket sudah hangus (melewati 24 jam) dan tidak dapat diubah.';
+    }
+    if (catatan.trim().length < 5) {
+      return 'Catatan alasan/kendala minimal 5 karakter.';
+    }
+    try {
+      await _api.submitAdminPendingNote(
+        ticketNo: ticket.ticketNo,
+        catatan: catatan.trim(),
+      );
+      if (!ref.mounted) return null;
+      await loadAdminData(showFeedback: false, force: true);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Gagal menyimpan catatan kendala. Periksa koneksi jaringan.';
+    }
+  }
+
   Future<Map<String, dynamic>> cancelSmartQuery(String mode) async {
     final res = await _api.cancelAdminMonitoringSmartQuery(mode: mode);
     await loadSectionData(AdminSection.monitoringSmart);
@@ -698,6 +783,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       3 => 'Pending',
       4 => 'Selesai',
       5 => 'Batal',
+      6 => 'Hangus/Expired',
       7 => 'Selesai TL',
       _ => 'Dibuat',
     };

@@ -9,6 +9,8 @@ import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
+import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
+import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
 import '../di/providers.dart';
 
 /// Konstanta path route terpusat aplikasi.
@@ -22,6 +24,9 @@ class AppRoutes {
   static const String komplain = '/komplain';
   static const String cekStatus = '/cek-status';
   static const String dashboardReq = '/dashboard-req';
+  static const String profileSetup = '/profile-setup';
+  static const String profile = '/profile';
+  static const String qrPetugas = '/qr-petugas';
 }
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -52,7 +57,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (location == AppRoutes.login) {
+        if (session.needsProfileSetup) return AppRoutes.profileSetup;
         return session.isAdmin ? AppRoutes.admin : AppRoutes.home;
+      }
+
+      if (session.needsProfileSetup && location != AppRoutes.profileSetup) {
+        return AppRoutes.profileSetup;
       }
 
       if (location == AppRoutes.admin && !session.isAdmin) {
@@ -95,6 +105,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.dashboardReq,
         builder: (context, state) => const DashboardReqPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.profileSetup,
+        builder: (context, state) => const ProfilePage(isInitialSetup: true),
+      ),
+      GoRoute(
+        path: AppRoutes.profile,
+        builder: (context, state) => const ProfilePage(),
+      ),
+      GoRoute(
+        path: AppRoutes.qrPetugas,
+        builder: (context, state) => const QrPetugasPage(),
       ),
     ],
   );

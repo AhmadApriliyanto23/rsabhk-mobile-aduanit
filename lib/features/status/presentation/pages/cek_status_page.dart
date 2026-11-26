@@ -405,6 +405,63 @@ class _CekStatusPageState extends State<CekStatusPage> {
                 ? 'Pemeriksaan switch dan router instalasi'
                 : _ticketValue(const ['keterangan', 'deskripsi']),
           ),
+          if (!isDummy && ticketDetail?.detail['is_expired'] == true) ...[
+            const SizedBox(height: 12),
+            buildInfoRow(
+              Icons.timer_off_outlined,
+              'Sesi Tiket 24 Jam',
+              'Hangus / Expired (melewati batas 24 jam)',
+            ),
+          ] else if (!isDummy &&
+              ((ticketDetail?.detail['remaining_seconds'] as num?)?.toInt() ??
+                      0) >
+                  0) ...[
+            const SizedBox(height: 12),
+            Builder(
+              builder: (_) {
+                final sec =
+                    (ticketDetail!.detail['remaining_seconds'] as num).toInt();
+                final h = sec ~/ 3600;
+                final m = (sec % 3600) ~/ 60;
+                return buildInfoRow(
+                  Icons.hourglass_bottom_rounded,
+                  'Sisa Waktu Sesi 24 Jam',
+                  '$h jam $m menit',
+                );
+              },
+            ),
+          ],
+          if (!isDummy &&
+              (ticketDetail?.detail['pending_note']?.toString().trim().isNotEmpty ??
+                  false)) ...[
+            const SizedBox(height: 12),
+            buildInfoRow(
+              Icons.report_problem_outlined,
+              'Catatan Kendala (${ticketDetail?.detail['pending_note_by'] ?? 'Teknisi'})',
+              '${ticketDetail!.detail['pending_note']} ${ticketDetail!.detail['pending_at'] != null ? "• ${ticketDetail!.detail['pending_at']}" : ""}',
+            ),
+          ],
+          if (!isDummy &&
+              (ticketDetail?.detail['completed_by']?.toString().trim().isNotEmpty ??
+                  false)) ...[
+            const SizedBox(height: 12),
+            buildInfoRow(
+              Icons.verified_outlined,
+              'Diselesaikan Oleh',
+              '${ticketDetail!.detail['completed_by']} ${ticketDetail!.detail['selesai_at'] != null ? "• ${ticketDetail!.detail['selesai_at']}" : ""}',
+            ),
+          ],
+          if (!isDummy &&
+              ticketType == 'Komplain' &&
+              ticketDetail?.detail['can_review'] == true) ...[
+            const SizedBox(height: 16),
+            GlassButton(
+              variant: GlassButtonVariant.primary,
+              icon: Icons.star_rate_rounded,
+              label: 'Beri Ulasan & Rating',
+              onPressed: () => _showRatingDialog(),
+            ),
+          ],
 
           if (!isDummy && (ticketDetail?.history.isNotEmpty ?? false)) ...[
             const SizedBox(height: 18),
@@ -440,6 +497,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
                   'Pembaruan';
               final note = item['keterangan'] ?? item['catatan'] ?? '';
               final date = item['created_at'] ?? item['tanggal'] ?? '';
+              final author = item['user_name']?.toString().trim() ?? '';
 
               return LiquidStaggeredEntrance(
                 index: entry.key,
@@ -476,7 +534,9 @@ class _CekStatusPageState extends State<CekStatusPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    status.toString(),
+                                    author.isNotEmpty
+                                        ? '$status • $author'
+                                        : status.toString(),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13,
@@ -520,6 +580,151 @@ class _CekStatusPageState extends State<CekStatusPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _showRatingDialog() async {
+    final code = searchedCode;
+    if (code == null || ticketDetail == null) return;
+    final ratingTechs = (ticketDetail!.detail['rating_teknisi'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => e['name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    int selectedStars = 5;
+    String selectedCategory = 'Baik Sekali';
+    final ulasanCtrl = TextEditingController();
+    bool isSubmitting = false;
+
+    const categories = ['Baik Sekali', 'Baik', 'Cukup', 'Perlu Perbaikan'];
+
+    final saved = await showGlassDialog<bool>(
+      context: context,
+      title: Text('Beri Ulasan #$code'),
+      content: StatefulBuilder(
+        builder: (ctx, setModalState) {
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Teknisi yang Dinilai:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.subtitleText(ctx),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  ratingTechs.isNotEmpty
+                      ? ratingTechs.join(', ')
+                      : 'Tim Helpdesk IT RSAB',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.primaryIcon(ctx),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (i) {
+                    final star = i + 1;
+                    return IconButton(
+                      onPressed: () => setModalState(() => selectedStars = star),
+                      icon: Icon(
+                        star <= selectedStars
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        color: const Color(0xFFF59E0B),
+                        size: 32,
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: categories.map((cat) {
+                    return GlassChip(
+                      label: cat,
+                      selected: selectedCategory == cat,
+                      onSelected: (_) =>
+                          setModalState(() => selectedCategory = cat),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                GlassTextFormField(
+                  controller: ulasanCtrl,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    hintText: 'Komentar tambahan (opsional)...',
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: StatefulBuilder(
+            builder: (ctx, setBtnState) => GlassButton(
+              variant: GlassButtonVariant.primary,
+              isLoading: isSubmitting,
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      setBtnState(() => isSubmitting = true);
+                      try {
+                        await ApiService.instance.submitUlasan(
+                          ticketNo: code,
+                          rating: selectedStars,
+                          ulasanKategori: selectedCategory,
+                          ulasan: ulasanCtrl.text.trim(),
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (e) {
+                        setBtnState(() => isSubmitting = false);
+                        if (mounted) {
+                          showGlassSnackBar(
+                            context,
+                            message: 'Gagal mengirim ulasan: $e',
+                            icon: Icons.error_outline_rounded,
+                          );
+                        }
+                      }
+                    },
+              label: 'Kirim Ulasan',
+            ),
+          ),
+        ),
+      ],
+    );
+    ulasanCtrl.dispose();
+
+    if (saved == true && mounted) {
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: 'Terima kasih! Ulasan Anda berhasil disimpan.',
+        icon: Icons.check_circle_rounded,
+      );
+      await submitTracking();
+    }
   }
 
   String _ticketValue(List<String> keys, [String fallback = 'Tidak tersedia']) {

@@ -88,6 +88,9 @@ class _LoginPageState extends State<LoginPage> {
     final password = passwordController.text;
 
     bool isAdmin = false;
+    int userId = 0;
+    bool isOnDuty = false;
+    UserProfile? userProfile;
     String displayName = username;
     String email = '';
     String token = '';
@@ -99,6 +102,9 @@ class _LoginPageState extends State<LoginPage> {
         password: password,
       );
       isAdmin = user.isAdmin;
+      userId = user.id;
+      isOnDuty = user.isOnDuty;
+      userProfile = user.profile;
       displayName = user.name.isNotEmpty ? user.name : user.username;
       email = user.email;
       token = user.token;
@@ -161,6 +167,9 @@ class _LoginPageState extends State<LoginPage> {
             username: username,
             displayName: displayName,
             isAdmin: isAdmin,
+            userId: userId,
+            isOnDuty: isOnDuty,
+            profile: userProfile,
             email: email,
             token: token,
             expiresAt: expiresAt,

@@ -177,6 +177,24 @@ class MobileApiClient {
     }
   }
 
+  Future<Map<String, dynamic>> putJson(
+    String path,
+    Map<String, dynamic> payload, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.put<dynamic>(
+        path,
+        data: payload,
+        options: Options(contentType: Headers.jsonContentType),
+        cancelToken: cancelToken,
+      );
+      return decodeResponse(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
   Future<Map<String, dynamic>> postMultipart(
     String path, {
     required Map<String, dynamic> fields,

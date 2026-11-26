@@ -22,6 +22,7 @@ import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_pe
 import 'package:req_rsab/features/admin/presentation/widgets/admin_ticket_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
+import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 /// Panel Admin IT (Liquid Glass v2) — Dashboard Monitoring Komplain IT,
@@ -231,6 +232,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         return const Color(0xFFFEF3C7);
       case 'ditolak':
       case 'batal':
+      case 'hangus/expired':
         return const Color(0xFFFEE2E2);
       default:
         return const Color(0xFFF1F5F9);
@@ -251,6 +253,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
       case 'ditolak':
       case 'batal':
+      case 'hangus/expired':
         return const Color(0xFFB91C1C); // WCAG AA >= 4.5:1 on #FEE2E2
       default:
         return const Color(0xFF334155); // WCAG AA >= 4.5:1 on #F1F5F9
@@ -927,6 +930,34 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          GlassSurface(
+                            variant: GlassSurfaceVariant.frosted,
+                            tier: GlassSurfaceTier.simulated,
+                            width: 48,
+                            height: 48,
+                            borderRadius: BorderRadius.circular(24),
+                            tooltip: 'QR Petugas On-Duty',
+                            semanticLabel: 'QR Petugas On-Duty',
+                            onTap: () {
+                              LiquidHaptics.tap();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const QrPetugasPage(),
+                                ),
+                              );
+                            },
+                            child: Center(
+                              child: Icon(
+                                Icons.qr_code_2_rounded,
+                                size: 22,
+                                color: isDark
+                                    ? Colors.white
+                                    : DashboardV2Tokens.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -1764,7 +1795,143 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     ];
   }
 
+  Future<void> _confirmCompleteTicket(AdminTicket ticket) async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: const Text('Tandai Tiket Selesai?'),
+      content: Text(
+        'Anda akan mengklaim tiket #${ticket.ticketNo} telah selesai ditangani (status menjadi Selesai TL / Menunggu Ulasan). Lanjutkan?',
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () => Navigator.pop(context, true),
+            label: 'Ya, Selesai',
+          ),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    final err = await _controller.completeTicket(ticket: ticket);
+    if (!mounted) return;
+    if (err != null) {
+      showGlassSnackBar(
+        context,
+        message: err,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: 'Tiket #${ticket.ticketNo} berhasil ditandai Selesai TL.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+    );
+  }
+
+  Future<void> _showPendingNoteDialog(AdminTicket ticket) async {
+    final noteCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final note = await showGlassDialog<String>(
+      context: context,
+      title: Text('Catatan Kendala #${ticket.ticketNo}'),
+      content: Form(
+        key: formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Tuliskan alasan/kendala mengapa tiket belum terselesaikan (status akan diubah ke Pending):',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            const SizedBox(height: 10),
+            GlassTextFormField(
+              controller: noteCtrl,
+              minLines: 3,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                hintText: 'Contoh: Menunggu sparepart PSU dari gudang IT...',
+              ),
+              validator: (v) {
+                final text = v?.trim() ?? '';
+                if (text.isEmpty) return 'Catatan kendala wajib diisi';
+                if (text.length < 5) return 'Minimal 5 karakter';
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.pop(context, noteCtrl.text.trim());
+              }
+            },
+            label: 'Simpan Pending',
+          ),
+        ),
+      ],
+    );
+    noteCtrl.dispose();
+
+    if (note == null || note.isEmpty || !mounted) return;
+    final err = await _controller.submitPendingNote(
+      ticket: ticket,
+      catatan: note,
+    );
+    if (!mounted) return;
+    if (err != null) {
+      showGlassSnackBar(
+        context,
+        message: err,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: 'Catatan kendala disimpan & status diubah ke Pending.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+    );
+  }
+
   Widget _buildTicketCard(AdminTicket ticket) {
+    final session = ref.read(authSessionProvider);
+    final isKomplain = ticket.jenis == 'Komplain';
+    final canComplete = isKomplain &&
+        !ticket.isClosedOrExpired &&
+        (session.userId == 0 ||
+            ticket.assignedTeknisiIds.contains(session.userId));
+
     return AdminTicketCard(
       ticket: ticket,
       statusBgColor: _statusBgColor(ticket.status),
@@ -1773,6 +1940,10 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       priorityTextColor: _priorityTextColor(ticket.prioritas),
       onTindakLanjut: () => _showTindakLanjutSheet(ticket),
       onDetailHistori: () => _showDetailHistoriDialog(ticket),
+      onMarkComplete: canComplete ? () => _confirmCompleteTicket(ticket) : null,
+      onPendingNote: (isKomplain && !ticket.isClosedOrExpired)
+          ? () => _showPendingNoteDialog(ticket)
+          : null,
     );
   }
 }

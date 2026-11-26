@@ -1,5 +1,65 @@
 import '../../../core/network/api_client.dart';
 
+class UserProfile {
+  const UserProfile({
+    this.id = 0,
+    this.name = '',
+    this.username = '',
+    this.email = '',
+    this.jenisPelapor = 'Internal',
+    this.unitKerja = '',
+    this.ruangan = '',
+    this.noTelepon = '',
+    this.extension = '',
+    this.isOnDuty = false,
+    this.profileCompleted = false,
+  });
+
+  final int id;
+  final String name;
+  final String username;
+  final String email;
+  final String jenisPelapor;
+  final String unitKerja;
+  final String ruangan;
+  final String noTelepon;
+  final String extension;
+  final bool isOnDuty;
+  final bool profileCompleted;
+
+  factory UserProfile.fromJson(Map<String, dynamic> map) {
+    return UserProfile(
+      id: (map['id'] as num?)?.toInt() ?? 0,
+      name: map['name']?.toString() ?? '',
+      username: map['username']?.toString() ?? '',
+      email: map['email']?.toString() ?? '',
+      jenisPelapor: map['jenis_pelapor']?.toString().isNotEmpty == true
+          ? map['jenis_pelapor'].toString()
+          : 'Internal',
+      unitKerja: map['unit_kerja']?.toString() ?? '',
+      ruangan: map['ruangan']?.toString() ?? '',
+      noTelepon: map['no_telepon']?.toString() ?? '',
+      extension: map['extension']?.toString() ?? '',
+      isOnDuty: map['is_on_duty'] == true,
+      profileCompleted: map['profile_completed'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'username': username,
+        'email': email,
+        'jenis_pelapor': jenisPelapor,
+        'unit_kerja': unitKerja,
+        'ruangan': ruangan,
+        'no_telepon': noTelepon,
+        'extension': extension,
+        'is_on_duty': isOnDuty,
+        'profile_completed': profileCompleted,
+      };
+}
+
 class LoginUserResult {
   const LoginUserResult({
     required this.id,
@@ -9,6 +69,8 @@ class LoginUserResult {
     required this.roleId,
     required this.isTeknisi,
     required this.isAdmin,
+    this.isOnDuty = false,
+    this.profile,
     this.token = '',
     this.expiresAt,
   });
@@ -20,6 +82,8 @@ class LoginUserResult {
   final int roleId;
   final int isTeknisi;
   final bool isAdmin;
+  final bool isOnDuty;
+  final UserProfile? profile;
   final String token;
   final DateTime? expiresAt;
 }
@@ -39,6 +103,7 @@ class AuthRepository {
     });
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
     final expiresRaw = data['expires_at']?.toString();
+    final rawProfile = data['profile'];
     return LoginUserResult(
       id: (data['id'] as num?)?.toInt() ?? 0,
       name: data['name']?.toString() ?? username,
@@ -47,9 +112,39 @@ class AuthRepository {
       roleId: (data['role_id'] as num?)?.toInt() ?? 0,
       isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
       isAdmin: data['is_admin'] == true,
+      isOnDuty: data['is_on_duty'] == true,
+      profile: rawProfile is Map
+          ? UserProfile.fromJson(Map<String, dynamic>.from(rawProfile))
+          : null,
       token: data['token']?.toString() ?? '',
       expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
     );
+  }
+
+  Future<UserProfile> getProfile() async {
+    final res = await _api.get('profile');
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    return UserProfile.fromJson(data);
+  }
+
+  Future<UserProfile> updateProfile({
+    required String name,
+    required String jenisPelapor,
+    required String unitKerja,
+    required String ruangan,
+    required String noTelepon,
+    String? extension,
+  }) async {
+    final res = await _api.putJson('profile', {
+      'name': name,
+      'jenis_pelapor': jenisPelapor,
+      'unit_kerja': unitKerja,
+      'ruangan': ruangan,
+      'no_telepon': noTelepon,
+      if (extension != null) 'extension': extension,
+    });
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    return UserProfile.fromJson(data);
   }
 
   Future<void> logout() async {

@@ -2,12 +2,16 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
+import 'package:req_rsab/features/qr/presentation/widgets/qr_scanner_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class KomplainFormPage extends StatefulWidget {
@@ -35,6 +39,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
   bool _isLoading = false;
   double _captchaTurns = 0;
   late String currentCaptcha;
+  bool _profileAutofilled = false;
+  bool _showIdentityFields = true;
+  bool _didInitProfile = false;
+  ScannedDutyOfficer? _scannedOfficer;
 
   final List<Map<String, dynamic>> daftarKategori = [
     {
@@ -63,6 +71,54 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
   void initState() {
     super.initState();
     generateCaptcha();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didInitProfile) {
+      _didInitProfile = true;
+      _applyProfileFromSession();
+    }
+  }
+
+  void _applyProfileFromSession() {
+    try {
+      final hasScope =
+          context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+              context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+                  null;
+      if (!hasScope) return;
+      final session = ProviderScope.containerOf(context, listen: false)
+          .read(authSessionProvider);
+      final profile = session.profile;
+      if (profile != null && profile.profileCompleted) {
+        selectedJenisPelapor = profile.jenisPelapor;
+        unitKerjaController.text = profile.unitKerja;
+        ruanganController.text = profile.ruangan;
+        namaPelaporController.text = profile.name;
+        noTeleponController.text = profile.noTelepon;
+        extensionController.text = profile.extension;
+        _profileAutofilled = true;
+        _showIdentityFields = false;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openQrScanner() async {
+    final picked = await showGlassBottomSheet<ScannedDutyOfficer>(
+      context: context,
+      builder: (_) => const QrOfficerScannerSheet(),
+    );
+    if (picked != null && mounted) {
+      setState(() => _scannedOfficer = picked);
+      showGlassSnackBar(
+        context,
+        message: 'Petugas bertugas terdeteksi: ${picked.name}',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.qr_code_scanner_rounded,
+      );
+    }
   }
 
   void generateCaptcha({bool animate = false}) {
@@ -122,6 +178,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
           extension: extensionController.text.trim(),
+          assignedTeknisiId: _scannedOfficer?.id,
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
@@ -132,6 +189,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
           extension: extensionController.text.trim(),
+          assignedTeknisiId: _scannedOfficer?.id,
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
@@ -314,6 +372,123 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Scan QR Petugas On-Duty (Fitur 1)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.qr_code_scanner_rounded, color: accent),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _scannedOfficer == null
+                                          ? 'Petugas IT Bertugas (Opsional)'
+                                          : 'Petugas: ${_scannedOfficer!.name}',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: DashboardV2Tokens.primaryText(context),
+                                      ),
+                                    ),
+                                    Text(
+                                      _scannedOfficer == null
+                                          ? 'Scan QR petugas agar otomatis terisi'
+                                          : 'Terisi otomatis dari QR petugas on-duty',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: DashboardV2Tokens.subtitleText(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _openQrScanner,
+                                child: Text(
+                                  _scannedOfficer == null ? 'Scan QR' : 'Ganti',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Ringkasan Profil Otomatis (Fitur 6) jika sudah pernah diisi
+                        if (_profileAutofilled && !_showIdentityFields) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7)
+                                  .withValues(alpha: isDark ? 0.15 : 0.85),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: LiquidGlassTokens.accentGreenAccessible
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: LiquidGlassTokens.accentGreenAccessible,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${namaPelaporController.text} • ${unitKerjaController.text}',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: DashboardV2Tokens.primaryText(context),
+                                        ),
+                                      ),
+                                      Text(
+                                        '${ruanganController.text} • ${noTeleponController.text}',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: DashboardV2Tokens.subtitleText(context),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    final updated = await Navigator.push<UserProfile>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const ProfilePage(),
+                                      ),
+                                    );
+                                    if (updated != null && mounted) {
+                                      setState(_applyProfileFromSession);
+                                    } else if (mounted) {
+                                      setState(() => _showIdentityFields = true);
+                                    }
+                                  },
+                                  child: const Text('Ubah'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
+                        if (_showIdentityFields) ...[
                         // 1. Jenis Pelapor
                         buildLabel('Jenis Pelapor'),
                         Wrap(
@@ -384,6 +559,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         ),
 
                         const SizedBox(height: 20),
+                        ],
 
                         // 2. Kategori Komplain
                         buildLabel('Kategori Komplain'),

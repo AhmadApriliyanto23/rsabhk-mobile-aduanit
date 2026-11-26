@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/session_storage.dart';
 import '../../services/api_service.dart';
 
-/// State sesi autentikasi terpusat untuk Role Guard, Bearer Token, & UI.
+/// State sesi autentikasi terpusat untuk Role Guard, Bearer Token, Profil, & UI.
 class AuthSession {
   const AuthSession({
     required this.isAuthenticated,
     required this.isAdmin,
     required this.displayName,
     required this.username,
+    this.userId = 0,
+    this.isOnDuty = false,
+    this.profile,
     this.email = '',
     this.token = '',
     this.expiresAt,
@@ -20,6 +23,9 @@ class AuthSession {
         isAdmin = false,
         displayName = '',
         username = '',
+        userId = 0,
+        isOnDuty = false,
+        profile = null,
         email = '',
         token = '',
         expiresAt = null;
@@ -28,9 +34,44 @@ class AuthSession {
   final bool isAdmin;
   final String displayName;
   final String username;
+  final int userId;
+  final bool isOnDuty;
+  final UserProfile? profile;
   final String email;
   final String token;
   final DateTime? expiresAt;
+
+  bool get needsProfileSetup =>
+      isAuthenticated &&
+      !isAdmin &&
+      token.isNotEmpty &&
+      (profile == null || !profile!.profileCompleted);
+
+  AuthSession copyWith({
+    bool? isAuthenticated,
+    bool? isAdmin,
+    String? displayName,
+    String? username,
+    int? userId,
+    bool? isOnDuty,
+    UserProfile? profile,
+    String? email,
+    String? token,
+    DateTime? expiresAt,
+  }) {
+    return AuthSession(
+      isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+      isAdmin: isAdmin ?? this.isAdmin,
+      displayName: displayName ?? this.displayName,
+      username: username ?? this.username,
+      userId: userId ?? this.userId,
+      isOnDuty: isOnDuty ?? this.isOnDuty,
+      profile: profile ?? this.profile,
+      email: email ?? this.email,
+      token: token ?? this.token,
+      expiresAt: expiresAt ?? this.expiresAt,
+    );
+  }
 }
 
 final secureSessionStorageProvider = Provider<SecureSessionStorage>((ref) {
@@ -59,6 +100,11 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       isAdmin: stored.isAdmin,
       displayName: stored.displayName,
       username: stored.username,
+      userId: stored.userId,
+      isOnDuty: stored.isOnDuty,
+      profile: stored.profileJson != null
+          ? UserProfile.fromJson(stored.profileJson!)
+          : null,
       email: stored.email,
       token: stored.token,
       expiresAt: stored.expiresAt,
@@ -70,6 +116,9 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     required String username,
     required String displayName,
     required bool isAdmin,
+    int userId = 0,
+    bool isOnDuty = false,
+    UserProfile? profile,
     String email = '',
     String token = '',
     DateTime? expiresAt,
@@ -81,6 +130,9 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       isAdmin: isAdmin,
       displayName: displayName,
       username: username,
+      userId: userId,
+      isOnDuty: isOnDuty,
+      profile: profile,
       email: email,
       token: token,
       expiresAt: expiresAt,
@@ -90,17 +142,32 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     if (rememberMe && token.isNotEmpty) {
       storage.save(
         StoredSession(
+          userId: userId,
           token: token,
           username: username,
           displayName: displayName,
           isAdmin: isAdmin,
+          isOnDuty: isOnDuty,
           email: email,
+          profileJson: profile?.toJson(),
           expiresAt: expiresAt,
         ),
       );
     } else {
       storage.clear();
     }
+  }
+
+  void updateProfile(UserProfile profile) {
+    state = state.copyWith(
+      profile: profile,
+      displayName: profile.name.isNotEmpty ? profile.name : state.displayName,
+      isOnDuty: profile.isOnDuty,
+    );
+  }
+
+  void setOnDuty(bool isOnDuty) {
+    state = state.copyWith(isOnDuty: isOnDuty);
   }
 
   void signOut({bool revokeRemote = true}) {

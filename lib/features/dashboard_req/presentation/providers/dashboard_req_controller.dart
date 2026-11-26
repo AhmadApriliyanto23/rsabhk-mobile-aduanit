@@ -39,6 +39,7 @@ class DashboardReqState {
     'Pending',
     'Beri Ulasan',
     'Batal',
+    'Hangus',
     'Selesai TL',
     'Selesai',
   ];
@@ -500,8 +501,9 @@ class DashboardReqController extends Notifier<DashboardReqState> {
       3 => 'Pending',
       4 => 'Selesai',
       5 => 'Batal',
+      6 => 'Hangus',
       7 => 'Selesai TL',
-      _ => 'Dibuat',
+      _ => '-',
     };
   }
 }

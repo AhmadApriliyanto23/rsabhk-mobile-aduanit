@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
@@ -18,17 +19,27 @@ import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_ruangan_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
+import 'package:req_rsab/features/teknisi/presentation/pages/riwayat_teknisi_page.dart';
 import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
-class HomePage extends StatefulWidget {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  Widget build(BuildContext context) {
+    return const EnsureProviderScope(child: _HomePageView());
+  }
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageView extends ConsumerStatefulWidget {
+  const _HomePageView();
+
+  @override
+  ConsumerState<_HomePageView> createState() => _HomePageState();
+}
+
+class _HomePageState extends ConsumerState<_HomePageView> {
   int _currentNavIndex = 0;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
@@ -39,6 +50,8 @@ class _HomePageState extends State<HomePage> {
   int _queuePending = 0;
   bool _summarySynced = false;
   bool _queueSynced = false;
+  bool _summaryError = false;
+  bool _queueError = false;
   List<_RecentTicketPreview> _recentTickets = const [];
 
   static const String _logoAsset = 'icons/logo-fullname.png';
@@ -59,6 +72,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadLiveSummary() async {
+    if (mounted) setState(() => _summaryError = false);
     try {
       final dash = await ApiService.instance.getDashboard();
       final summary = dash.raw['summary'] as Map<String, dynamic>? ?? {};
@@ -95,15 +109,17 @@ class _HomePageState extends State<HomePage> {
         _summarySynced = true;
       });
     } catch (_) {
-      // Tetap tampil bersih saat offline / test environment
+      if (!mounted) return;
+      setState(() => _summaryError = true);
     }
-    if (_homeRole(context) == _HomeRole.teknisi) {
+    if (_homeRole(ref.read(authSessionProvider)) == _HomeRole.teknisi) {
       _loadQueueSummary();
     }
   }
 
   /// Ringkasan antrean teknisi — teknisi tidak melihat ringkasan pengajuan user.
   Future<void> _loadQueueSummary() async {
+    if (mounted) setState(() => _queueError = false);
     try {
       final queue = await ApiService.instance.getTechnicianQueue();
       if (!mounted) return;
@@ -114,7 +130,8 @@ class _HomePageState extends State<HomePage> {
         _queueSynced = true;
       });
     } catch (_) {
-      // Ringkasan opsional; antrean tetap bisa dibuka dari tab/CTA.
+      if (!mounted) return;
+      setState(() => _queueError = true);
     }
   }
 
@@ -141,10 +158,10 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
-    final role = _homeRole(context);
+    final session = ref.watch(authSessionProvider);
+    final role = _homeRole(session);
     final isTeknisiHome = role == _HomeRole.teknisi;
     final isAdminHome = role == _HomeRole.admin;
-    final session = _sessionOf(context);
 
     // Menu mengikuti peran: teknisi menjawab tiket, bukan mengajukan tiket.
     final navItems = isTeknisiHome
@@ -160,9 +177,9 @@ class _HomePageState extends State<HomePage> {
               label: 'Antrean',
             ),
             GlassNavItem(
-              icon: Icons.confirmation_number_outlined,
-              selectedIcon: Icons.confirmation_number_rounded,
-              label: 'Tiket Saya',
+              icon: Icons.history_rounded,
+              selectedIcon: Icons.history_rounded,
+              label: 'Riwayat',
             ),
             GlassNavItem(
               icon: Icons.pending_actions_outlined,
@@ -235,7 +252,7 @@ class _HomePageState extends State<HomePage> {
               } else if (isAdminHome) {
                 _navigateTo(
                   AdminDashboardPage(
-                    adminName: session?.displayName ?? 'Admin IT',
+                    adminName: session.displayName.isEmpty ? 'Admin IT' : session.displayName,
                   ),
                   index,
                 );
@@ -245,7 +262,7 @@ class _HomePageState extends State<HomePage> {
               break;
             case 2:
               if (isTeknisiHome) {
-                _navigateTo(const MyTicketsPage(), index);
+                _navigateTo(const RiwayatTeknisiPage(), index);
               } else if (isAdminHome) {
                 _navigateTo(const QrRuanganPage(), index);
               } else {
@@ -499,7 +516,7 @@ class _HomePageState extends State<HomePage> {
                             ? const AntreanTeknisiPage()
                             : isAdminHome
                                 ? AdminDashboardPage(
-                                    adminName: session?.displayName ?? 'Admin IT',
+                                    adminName: session.displayName.isEmpty ? 'Admin IT' : session.displayName,
                                   )
                                 : const RequestFormPage(),
                         1,
@@ -605,7 +622,7 @@ class _HomePageState extends State<HomePage> {
                             ? const AntreanTeknisiPage()
                             : isAdminHome
                                 ? AdminDashboardPage(
-                                    adminName: session?.displayName ?? 'Admin IT',
+                                    adminName: session.displayName.isEmpty ? 'Admin IT' : session.displayName,
                                   )
                                 : const DashboardReqPage(),
                         0,
@@ -638,7 +655,9 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                 ),
                               ),
-                              if (isTeknisiHome ? _queueSynced : _summarySynced)
+                              if (isTeknisiHome
+                                  ? _queueSynced
+                                  : _summarySynced)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 8,
@@ -693,6 +712,20 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ],
                           ),
+                          if (isTeknisiHome ? _queueError : _summaryError)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: TextButton.icon(
+                                onPressed: isTeknisiHome
+                                    ? _loadQueueSummary
+                                    : _loadLiveSummary,
+                                icon: const Icon(Icons.refresh_rounded, size: 16),
+                                label: const Text(
+                                  'Gagal memuat ringkasan • Ulangi',
+                                  style: TextStyle(fontSize: 11),
+                                ),
+                              ),
+                            ),
                           if (!isTeknisiHome && _recentTickets.isNotEmpty) ...[
                             const SizedBox(height: 14),
                             Text(
@@ -846,8 +879,7 @@ AuthSession? _sessionOf(BuildContext context) {
   return ProviderScope.containerOf(context, listen: false).read(authSessionProvider);
 }
 
-_HomeRole _homeRole(BuildContext context) {
-  final session = _sessionOf(context);
+_HomeRole _homeRole(AuthSession? session) {
   if (session == null) return _HomeRole.pelapor;
   if (session.isAdmin) return _HomeRole.admin;
   if (session.isTechnician) return _HomeRole.teknisi;

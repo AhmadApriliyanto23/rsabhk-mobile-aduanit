@@ -56,12 +56,13 @@ class AdminMonitoringSmartSection extends StatelessWidget {
           checkedAt: checked,
         );
       }
+      // Jangan menampilkan kondisi "SEHAT" palsu saat data API tidak tersedia.
       return (
         title: title,
         tag: tag,
-        isOk: true,
-        statusCode: '200',
-        latency: fallbackLatency,
+        isOk: false,
+        statusCode: '-',
+        latency: '-',
         checkedAt: nowLabel,
       );
     }

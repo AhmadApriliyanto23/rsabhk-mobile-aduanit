@@ -320,6 +320,14 @@ void main() {
   testWidgets(
     'LoginPage routes Admin account automatically to AdminDashboardPage without manual role switcher',
     (WidgetTester tester) async {
+      // Mock test menyuntik peran secara eksplisit (bukan dari username).
+      LoginPage.enableMockFallback = true;
+      LoginPage.mockFallbackIsAdmin = true;
+      addTearDown(() {
+        LoginPage.enableMockFallback = false;
+        LoginPage.mockFallbackIsAdmin = false;
+      });
+
       await tester.pumpWidget(
         MaterialApp(
           theme: LiquidGlassTheme.light(),

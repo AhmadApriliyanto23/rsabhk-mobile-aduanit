@@ -15,6 +15,7 @@ import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_ruangan_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
+import 'package:req_rsab/features/teknisi/presentation/pages/riwayat_teknisi_page.dart';
 import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
 import '../di/providers.dart';
 
@@ -37,6 +38,19 @@ class AppRoutes {
   static const String myTickets = '/my-tickets';
   static const String ratingReport = '/rating-report';
   static const String technicianQueue = '/teknisi/antrean';
+  static const String technicianHistory = '/teknisi/riwayat';
+}
+
+/// Tujuan utama setiap peran setelah login / saat route publik diakses.
+String _roleHome(AuthSession session) {
+  if (session.isAdmin) return AppRoutes.admin;
+  if (session.isTechnician) return AppRoutes.technicianQueue;
+  return AppRoutes.home;
+}
+
+String _entryDestination(AuthSession session) {
+  if (session.needsProfileSetup) return AppRoutes.profileSetup;
+  return _roleHome(session);
 }
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -59,30 +73,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final session = ref.read(authSessionProvider);
       final location = state.matchedLocation;
 
-      const protectedRoutes = {
-        AppRoutes.admin,
-        AppRoutes.qrRuangan,
-        AppRoutes.myTickets,
-        AppRoutes.ratingReport,
-        AppRoutes.technicianQueue,
-      };
-      if (!session.isAuthenticated) {
-        if (protectedRoutes.contains(location)) {
-          return AppRoutes.login;
-        }
-        return null;
+      // Seluruh halaman wajib login kecuali login/register.
+      const publicRoutes = {AppRoutes.login, AppRoutes.register};
+      final tokenExpired = session.expiresAt != null &&
+          !session.expiresAt!.isAfter(DateTime.now());
+      if (!session.isAuthenticated || tokenExpired) {
+        return publicRoutes.contains(location) ? null : AppRoutes.login;
       }
 
-      if (location == AppRoutes.login) {
-        if (session.needsProfileSetup) return AppRoutes.profileSetup;
-        if (session.isTechnician && !session.isAdmin) {
-          return AppRoutes.technicianQueue;
-        }
-        return session.isAdmin ? AppRoutes.admin : AppRoutes.home;
+      if (publicRoutes.contains(location)) {
+        return _entryDestination(session);
       }
 
       if (session.needsProfileSetup && location != AppRoutes.profileSetup) {
         return AppRoutes.profileSetup;
+      }
+
+      // QR petugas hanya untuk Admin IT / Teknisi IT.
+      if (location == AppRoutes.qrPetugas &&
+          !session.isAdmin &&
+          !session.isTechnician) {
+        return _roleHome(session);
       }
 
       // Teknisi menjawab tiket, bukan mengajukan permintaan/komplain.
@@ -105,7 +116,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return session.isTechnician ? AppRoutes.technicianQueue : AppRoutes.home;
       }
 
-      if (location == AppRoutes.technicianQueue && !session.isTechnician) {
+      if ((location == AppRoutes.technicianQueue ||
+              location == AppRoutes.technicianHistory) &&
+          !session.isTechnician) {
         return session.isAdmin ? AppRoutes.admin : AppRoutes.home;
       }
 
@@ -177,6 +190,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.technicianQueue,
         builder: (context, state) => const AntreanTeknisiPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.technicianHistory,
+        builder: (context, state) => const RiwayatTeknisiPage(),
       ),
     ],
   );

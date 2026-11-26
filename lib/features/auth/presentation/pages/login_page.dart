@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +16,12 @@ import 'package:req_rsab/services/api_service.dart';
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
+  /// Fallback mock HANYA untuk widget test yang menyuntik flag ini secara
+  /// eksplisit. Produksi selalu memakai `is_admin`/`is_teknisi` dari server;
+  /// role tidak pernah ditebak dari string username.
+  static bool enableMockFallback = false;
+  static bool mockFallbackIsAdmin = false;
+
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
@@ -33,33 +38,6 @@ class _LoginPageState extends State<LoginPage> {
   bool _logoPrecached = false;
 
   static const String _logoAsset = 'icons/logo-fullname.png';
-
-  /// Fallback HANYA untuk mock test (HTTP 400 tanpa body). Peran produksi
-  /// selalu berasal dari `is_admin` server (role_id > 0), bukan dari username.
-  /// Nama "teknisi" sengaja tidak dianggap admin.
-  static bool _isAdminAccount(String username) {
-    final normalized = username.trim().toLowerCase();
-    return normalized == 'admin' ||
-        normalized == 'admin.it' ||
-        normalized == 'admin_it' ||
-        normalized.startsWith('admin.') ||
-        normalized.startsWith('admin_') ||
-        normalized.startsWith('admin ') ||
-        normalized.contains('admin it');
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (GoRouter.maybeOf(context) != null) {
-        ProviderScope.containerOf(context, listen: false)
-            .read(authSessionProvider.notifier)
-            .restoreSession();
-      }
-    });
-  }
 
   @override
   void didChangeDependencies() {
@@ -118,11 +96,10 @@ class _LoginPageState extends State<LoginPage> {
       expiresAt = user.expiresAt;
     } on ApiException catch (e) {
       if (!mounted) return;
-      // Di flutter_test, mock HTTP bawaan mengembalikan statusCode 400 tanpa body.
-      // Di luar lingkungan test, SEMUA error (401/422/429/timeout/offline) wajib
-      // ditolak dengan pesan jelas tanpa silent fallback.
-      if (kDebugMode && e.statusCode == 400) {
-        isAdmin = _isAdminAccount(username);
+      // Fallback hanya jika test menyuntik flag eksplisit; di produksi SEMUA
+      // error (401/422/429/timeout/offline) ditolak tanpa silent fallback.
+      if (LoginPage.enableMockFallback && e.statusCode == 400) {
+        isAdmin = LoginPage.mockFallbackIsAdmin;
       } else {
         setState(() => _isLoading = false);
         showGlassSnackBar(

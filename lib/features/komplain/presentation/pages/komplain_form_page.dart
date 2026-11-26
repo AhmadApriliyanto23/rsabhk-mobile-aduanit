@@ -113,11 +113,12 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     if (picked != null && mounted) {
       setState(() {
         _scannedRoom = picked;
-        // QR hanya membawa lokasi. Data identitas tetap berasal dari profil/form.
-        if (picked.unitKerja.isNotEmpty) {
+        // QR hanya membawa lokasi. Jika profil sudah otomatis terisi, jangan
+        // timpa data profil yang sedang disembunyikan dari form.
+        if (!_profileAutofilled && picked.unitKerja.isNotEmpty) {
           unitKerjaController.text = picked.unitKerja;
         }
-        if (picked.ruangan.isNotEmpty) {
+        if (!_profileAutofilled && picked.ruangan.isNotEmpty) {
           ruanganController.text = picked.ruangan;
         }
       });
@@ -125,8 +126,11 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
         context,
         message: picked.ruangan.isEmpty
             ? 'Petugas on-duty: ${picked.officerName ?? "menunggu sistem"}'
-            : 'QR ${picked.ruangan} terbaca • Petugas: '
-                '${picked.officerName ?? "menunggu sistem"}',
+            : _profileAutofilled
+                ? 'QR ${picked.ruangan} terbaca • Lokasi tetap mengikuti profil. '
+                    'Petugas: ${picked.officerName ?? "menunggu sistem"}'
+                : 'QR ${picked.ruangan} terbaca • Petugas: '
+                    '${picked.officerName ?? "menunggu sistem"}',
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.qr_code_scanner_rounded,
       );
@@ -261,8 +265,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
         actions: [
           GlassButton(
             onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
+              final navigator = Navigator.of(context);
+              navigator.pop(true);
+              // Kembali ke halaman sebelumnya hanya bila memang ada.
+              if (navigator.canPop()) navigator.pop();
             },
             label: 'OK',
           ),
@@ -773,11 +779,11 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                           child: TextFormField(
                             controller: extensionController,
                             keyboardType: TextInputType.number,
-                            decoration: inputDecoration('masukan extension'),
+                            decoration:
+                                inputDecoration('Masukkan extension (opsional)'),
                             validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Extension wajib diisi';
-                              }
+                              // Backend membolehkan extension kosong; jangan
+                              // menggagalkan submit karena field tersembunyi.
                               return null;
                             },
                           ),

@@ -92,8 +92,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   Future<void> _showRatingDialog(Map<String, dynamic> ticket) async {
     final ticketNo = ticket['ticket_no']?.toString() ?? '';
     final technicians = _technicianNames(ticket);
-    int selectedStars = 5;
-    String selectedCategory = ratingCategories.first;
+    int selectedStars = 0;
+    String selectedCategory = '';
     final commentController = TextEditingController();
     bool isSubmitting = false;
 
@@ -189,6 +189,22 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               onPressed: isSubmitting
                   ? null
                   : () async {
+                      if (selectedStars == 0) {
+                        showGlassSnackBar(
+                          context,
+                          message: 'Pilih jumlah bintang terlebih dahulu.',
+                          icon: Icons.error_outline_rounded,
+                        );
+                        return;
+                      }
+                      if (selectedCategory.isEmpty) {
+                        showGlassSnackBar(
+                          context,
+                          message: 'Pilih kategori penilaian terlebih dahulu.',
+                          icon: Icons.error_outline_rounded,
+                        );
+                        return;
+                      }
                       setBtnState(() => isSubmitting = true);
                       try {
                         await ref.read(apiServiceProvider).submitUlasan(

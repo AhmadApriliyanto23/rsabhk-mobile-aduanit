@@ -163,8 +163,17 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
       case 'Menunggu':
       case 'Dibuat':
         return const Color(0xFFFEF3C7);
+      case 'Pending':
+        return const Color(0xFFFEF3C7);
+      case 'Beri Ulasan':
+      case 'Menunggu Ulasan':
+      case 'Selesai TL':
+        return const Color(0xFFE0F2FE);
       case 'Ditolak':
       case 'Batal':
+      case 'Hangus':
+      case 'Hangus/Expired':
+      case 'Belum Terselesaikan':
         return const Color(0xFFFEE2E2);
       default:
         return const Color(0xFFF1F5F9);
@@ -181,8 +190,17 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
       case 'Menunggu':
       case 'Dibuat':
         return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
+      case 'Pending':
+        return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
+      case 'Beri Ulasan':
+      case 'Menunggu Ulasan':
+      case 'Selesai TL':
+        return const Color(0xFF0369A1); // WCAG AA >= 4.5:1 on #E0F2FE
       case 'Ditolak':
       case 'Batal':
+      case 'Hangus':
+      case 'Hangus/Expired':
+      case 'Belum Terselesaikan':
         return const Color(0xFFB91C1C); // WCAG AA >= 4.5:1 on #FEE2E2
       default:
         return const Color(0xFF334155); // WCAG AA >= 4.5:1 on #F1F5F9

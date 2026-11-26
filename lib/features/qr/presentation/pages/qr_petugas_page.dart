@@ -126,7 +126,7 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
     final session = ref.watch(authSessionProvider);
     final accent = DashboardV2Tokens.primaryIcon(context);
     final officerName =
-        _primaryOfficer?['name']?.toString() ?? 'Belum Ada Petugas On-Duty';
+        _primaryOfficer?['name']?.toString() ?? 'Belum Ada Petugas Bertugas';
 
     return GlassScaffold(
       appBar: GlassAppBar(
@@ -145,7 +145,7 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (session.isAdmin) ...[
+              if (session.isAdmin || session.isTechnician) ...[
                 GlassCard(
                   quality: GlassQuality.standard,
                   borderRadius: BorderRadius.circular(24),
@@ -318,7 +318,7 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: const Text(
-                                  'On-Duty',
+                                  'Bertugas',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,

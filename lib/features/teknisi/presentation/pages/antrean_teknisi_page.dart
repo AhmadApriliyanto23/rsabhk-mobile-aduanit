@@ -82,13 +82,23 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     try {
       await action();
       if (!mounted) return;
+      // Refresh dulu: jangan tampilkan "berhasil" bila daftar gagal dimuat.
+      await _load();
+      if (!mounted) return;
+      if (_error != null) {
+        showGlassSnackBar(
+          context,
+          message: 'Aksi berhasil, tetapi daftar gagal dimuat: $_error',
+          icon: Icons.error_outline_rounded,
+        );
+        return;
+      }
       LiquidHaptics.confirm();
       showGlassSnackBar(
         context,
         message: successMessage,
         icon: Icons.check_circle_rounded,
       );
-      await _load();
     } catch (e) {
       if (!mounted) return;
       showGlassSnackBar(
@@ -99,6 +109,36 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     } finally {
       if (mounted) setState(() => _busyKey = null);
     }
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () => Navigator.pop(context, true),
+            label: confirmLabel,
+          ),
+        ),
+      ],
+    );
+    return confirmed ?? false;
   }
 
   Future<String?> _askNote({
@@ -205,6 +245,13 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
 
   Future<void> _complete(Map<String, dynamic> ticket) async {
     final no = ticket['ticket_no']?.toString() ?? '';
+    final confirmed = await _confirm(
+      title: 'Selesaikan Tiket #$no',
+      message: 'Pastikan kendala user benar-benar selesai ditangani. '
+          'Tiket akan menunggu ulasan pelapor.',
+      confirmLabel: 'Selesai',
+    );
+    if (!confirmed || !mounted) return;
     await _runAction(
       key: _ticketKey(ticket),
       successMessage: 'Tiket #$no selesai ditindaklanjuti.',

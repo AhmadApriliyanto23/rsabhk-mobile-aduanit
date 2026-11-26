@@ -358,8 +358,10 @@ class _RequestFormPageState extends State<RequestFormPage> {
         actions: [
           GlassButton(
             onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
+              final navigator = Navigator.of(context);
+              navigator.pop(true);
+              // Kembali ke halaman sebelumnya hanya bila memang ada.
+              if (navigator.canPop()) navigator.pop();
             },
             label: 'OK',
           ),

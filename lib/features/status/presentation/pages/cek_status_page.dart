@@ -591,8 +591,9 @@ class _CekStatusPageState extends State<CekStatusPage> {
         .where((name) => name.isNotEmpty)
         .toList();
 
-    int selectedStars = 5;
-    String selectedCategory = 'Cepat & Tuntas';
+    // Tidak ada nilai default agar user tidak memberikan rating tanpa sadar.
+    int selectedStars = 0;
+    String selectedCategory = '';
     final ulasanCtrl = TextEditingController();
     bool isSubmitting = false;
 
@@ -694,6 +695,22 @@ class _CekStatusPageState extends State<CekStatusPage> {
               onPressed: isSubmitting
                   ? null
                   : () async {
+                      if (selectedStars == 0) {
+                        showGlassSnackBar(
+                          context,
+                          message: 'Pilih jumlah bintang terlebih dahulu.',
+                          icon: Icons.error_outline_rounded,
+                        );
+                        return;
+                      }
+                      if (selectedCategory.isEmpty) {
+                        showGlassSnackBar(
+                          context,
+                          message: 'Pilih kategori penilaian terlebih dahulu.',
+                          icon: Icons.error_outline_rounded,
+                        );
+                        return;
+                      }
                       setBtnState(() => isSubmitting = true);
                       try {
                         await ApiService.instance.submitUlasan(

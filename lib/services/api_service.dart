@@ -115,6 +115,25 @@ class TechnicianQueueResult {
 }
 
 // ------------------------------------------------------------------
+// MODEL — Riwayat tiket & rating teknisi
+// ------------------------------------------------------------------
+class TechnicianHistoryResult {
+  const TechnicianHistoryResult({
+    required this.tickets,
+    required this.summary,
+    required this.meta,
+  });
+
+  final List<Map<String, dynamic>> tickets;
+  final Map<String, dynamic> summary;
+  final Map<String, dynamic> meta;
+
+  int get total => (summary['total'] as num?)?.toInt() ?? 0;
+  int get rated => (summary['rated'] as num?)?.toInt() ?? 0;
+  double? get averageRating => (summary['average_rating'] as num?)?.toDouble();
+}
+
+// ------------------------------------------------------------------
 // MODEL — Helpdesk v3 QR ruangan statis (Tahap 4)
 // ------------------------------------------------------------------
 class RoomSticker {
@@ -642,6 +661,24 @@ class ApiService {
     return TechnicianQueueResult(
       available: normalize('available'),
       mine: normalize('mine'),
+      summary: Map<String, dynamic>.from(data['summary'] as Map? ?? {}),
+      meta: Map<String, dynamic>.from(res['meta'] as Map? ?? {}),
+    );
+  }
+
+  /// Riwayat tiket yang pernah ditangani teknisi + rating yang diterima.
+  Future<TechnicianHistoryResult> getTechnicianHistory({int? limit}) async {
+    final query = <String, dynamic>{};
+    if (limit != null) query['per_page'] = limit;
+
+    final res = await _api.get('teknisi/riwayat', query: query);
+    final data = res['data'] as Map<String, dynamic>? ?? {};
+
+    return TechnicianHistoryResult(
+      tickets: (data['tickets'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
       summary: Map<String, dynamic>.from(data['summary'] as Map? ?? {}),
       meta: Map<String, dynamic>.from(res['meta'] as Map? ?? {}),
     );

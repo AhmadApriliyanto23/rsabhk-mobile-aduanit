@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
@@ -12,6 +13,15 @@ void main() {
   testWidgets(
     'MyApp login validates empty inputs and navigates to HomePage',
     (WidgetTester tester) async {
+      // Mock HTTP di widget test tidak mengembalikan body login; peran disuntik
+      // eksplisit (bukan ditebak dari username).
+      LoginPage.enableMockFallback = true;
+      LoginPage.mockFallbackIsAdmin = false;
+      addTearDown(() {
+        LoginPage.enableMockFallback = false;
+        LoginPage.mockFallbackIsAdmin = false;
+      });
+
       await tester.pumpWidget(const MyApp());
       await tester.pump(const Duration(milliseconds: 350));
 
@@ -208,7 +218,8 @@ void main() {
       expect(find.text('Ruangan wajib diisi'), findsOneWidget);
       expect(find.text('Nama pelapor wajib diisi'), findsOneWidget);
       expect(find.text('Nomor telepon wajib diisi'), findsOneWidget);
-      expect(find.text('Extension wajib diisi'), findsOneWidget);
+      expect(find.text('Extension wajib diisi'), findsNothing);
+      expect(find.text('Masukkan extension (opsional)'), findsOneWidget);
       expect(find.text('Judul kerusakan wajib diisi'), findsOneWidget);
       expect(find.text('Keterangan wajib diisi'), findsOneWidget);
       expect(find.text('Wajib diisi'), findsOneWidget);

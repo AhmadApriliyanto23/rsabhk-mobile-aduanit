@@ -18,6 +18,7 @@ class AuthSession {
     this.email = '',
     this.token = '',
     this.expiresAt,
+    this.rememberMe = false,
   });
 
   const AuthSession.unauthenticated()
@@ -32,7 +33,8 @@ class AuthSession {
         profile = null,
         email = '',
         token = '',
-        expiresAt = null;
+        expiresAt = null,
+        rememberMe = false;
 
   final bool isAuthenticated;
   final bool isAdmin;
@@ -46,12 +48,14 @@ class AuthSession {
   final String email;
   final String token;
   final DateTime? expiresAt;
+  final bool rememberMe;
 
   bool get isTechnician => isTeknisi == 1;
 
   bool get needsProfileSetup =>
       isAuthenticated &&
       !isAdmin &&
+      !isTechnician &&
       token.isNotEmpty &&
       (profile == null || !profile!.profileCompleted);
 
@@ -68,6 +72,7 @@ class AuthSession {
     String? email,
     String? token,
     DateTime? expiresAt,
+    bool? rememberMe,
   }) {
     return AuthSession(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -82,6 +87,7 @@ class AuthSession {
       email: email ?? this.email,
       token: token ?? this.token,
       expiresAt: expiresAt ?? this.expiresAt,
+      rememberMe: rememberMe ?? this.rememberMe,
     );
   }
 }
@@ -106,6 +112,17 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     final stored = await ref.read(secureSessionStorageProvider).read();
     if (stored == null) return false;
 
+    // Token kosong/kedaluwarsa tidak boleh dipulihkan sebagai sesi valid.
+    if (stored.token.isEmpty) {
+      await ref.read(secureSessionStorageProvider).clear();
+      return false;
+    }
+    if (stored.expiresAt != null &&
+        !stored.expiresAt!.isAfter(DateTime.now())) {
+      await ref.read(secureSessionStorageProvider).clear();
+      return false;
+    }
+
     ApiService.instance.setAuthToken(stored.token);
     state = AuthSession(
       isAuthenticated: true,
@@ -122,6 +139,7 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       email: stored.email,
       token: stored.token,
       expiresAt: stored.expiresAt,
+      rememberMe: true,
     );
     return true;
   }
@@ -154,28 +172,35 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       email: email,
       token: token,
       expiresAt: expiresAt,
+      rememberMe: rememberMe,
     );
 
+    _persistSession(state);
+  }
+
+  /// Simpan ulang data sesi agar profil/status on-duty tidak hilang setelah
+  /// restart. Hanya akun dengan "Ingat Saya" yang disimpan permanen.
+  void _persistSession(AuthSession session) {
     final storage = ref.read(secureSessionStorageProvider);
-    if (rememberMe && token.isNotEmpty) {
-      storage.save(
-        StoredSession(
-          userId: userId,
-          token: token,
-          username: username,
-          displayName: displayName,
-          isAdmin: isAdmin,
-          roleId: roleId,
-          isTeknisi: isTeknisi,
-          isOnDuty: isOnDuty,
-          email: email,
-          profileJson: profile?.toJson(),
-          expiresAt: expiresAt,
-        ),
-      );
-    } else {
+    if (!session.rememberMe || session.token.isEmpty) {
       storage.clear();
+      return;
     }
+    storage.save(
+      StoredSession(
+        userId: session.userId,
+        token: session.token,
+        username: session.username,
+        displayName: session.displayName,
+        isAdmin: session.isAdmin,
+        roleId: session.roleId,
+        isTeknisi: session.isTeknisi,
+        isOnDuty: session.isOnDuty,
+        email: session.email,
+        profileJson: session.profile?.toJson(),
+        expiresAt: session.expiresAt,
+      ),
+    );
   }
 
   void updateProfile(UserProfile profile) {
@@ -184,18 +209,22 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       displayName: profile.name.isNotEmpty ? profile.name : state.displayName,
       isOnDuty: profile.isOnDuty,
     );
+    _persistSession(state);
   }
 
   void setOnDuty(bool isOnDuty) {
     state = state.copyWith(isOnDuty: isOnDuty);
+    _persistSession(state);
   }
 
   void signOut({bool revokeRemote = true}) {
     if (revokeRemote && state.token.isNotEmpty) {
-      ApiService.instance.logout();
-    } else {
-      ApiService.instance.setAuthToken(null);
+      // Fire-and-forget: logout jaringan tidak boleh memblokir navigasi.
+      ApiService.instance.logout().catchError((_) {});
     }
+    ApiService.instance.setAuthToken(null);
+    // Hapus sebelum state berubah agar ganti akun tidak memulihkan role lama.
+    // sengaja fire-and-forget: platform channel tidak bisa di-await di widget test.
     ref.read(secureSessionStorageProvider).clear();
     state = const AuthSession.unauthenticated();
   }

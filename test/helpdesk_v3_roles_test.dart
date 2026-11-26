@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
@@ -225,6 +226,13 @@ void main() {
   testWidgets('login fallback never treats technician username as admin', (
     WidgetTester tester,
   ) async {
+    LoginPage.enableMockFallback = true;
+    LoginPage.mockFallbackIsAdmin = false;
+    addTearDown(() {
+      LoginPage.enableMockFallback = false;
+      LoginPage.mockFallbackIsAdmin = false;
+    });
+
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
 

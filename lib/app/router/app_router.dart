@@ -85,11 +85,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.profileSetup;
       }
 
+      // Teknisi menjawab tiket, bukan mengajukan permintaan/komplain.
+      // Admin memakai panel admin untuk memantau, bukan form pengajuan.
+      const submissionRoutes = {
+        AppRoutes.permintaan,
+        AppRoutes.komplain,
+        AppRoutes.dashboardReq,
+      };
+      if (submissionRoutes.contains(location) &&
+          (session.isTechnician || session.isAdmin)) {
+        if (session.isAdmin) return AppRoutes.admin;
+        return AppRoutes.technicianQueue;
+      }
+
       if ((location == AppRoutes.admin ||
               location == AppRoutes.ratingReport ||
               location == AppRoutes.qrRuangan) &&
           !session.isAdmin) {
-        return AppRoutes.home;
+        return session.isTechnician ? AppRoutes.technicianQueue : AppRoutes.home;
       }
 
       if (location == AppRoutes.technicianQueue && !session.isTechnician) {

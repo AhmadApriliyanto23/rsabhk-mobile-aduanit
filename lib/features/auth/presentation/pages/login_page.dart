@@ -34,18 +34,18 @@ class _LoginPageState extends State<LoginPage> {
 
   static const String _logoAsset = 'icons/logo-fullname.png';
 
+  /// Fallback HANYA untuk mock test (HTTP 400 tanpa body). Peran produksi
+  /// selalu berasal dari `is_admin` server (role_id > 0), bukan dari username.
+  /// Nama "teknisi" sengaja tidak dianggap admin.
   static bool _isAdminAccount(String username) {
     final normalized = username.trim().toLowerCase();
     return normalized == 'admin' ||
         normalized == 'admin.it' ||
         normalized == 'admin_it' ||
-        normalized == 'it' ||
-        normalized == 'teknisi' ||
         normalized.startsWith('admin.') ||
         normalized.startsWith('admin_') ||
         normalized.startsWith('admin ') ||
-        normalized.contains('admin it') ||
-        normalized.contains('teknisi');
+        normalized.contains('admin it');
   }
 
   @override

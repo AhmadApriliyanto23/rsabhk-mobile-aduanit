@@ -8,12 +8,14 @@ import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
+import 'package:req_rsab/features/qr/presentation/pages/qr_ruangan_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
 import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
@@ -32,7 +34,11 @@ class _HomePageState extends State<HomePage> {
   bool _logoPrecached = false;
   int _permintaanTotal = 0;
   int _komplainTotal = 0;
+  int _queueAvailable = 0;
+  int _queueActive = 0;
+  int _queuePending = 0;
   bool _summarySynced = false;
+  bool _queueSynced = false;
   List<_RecentTicketPreview> _recentTickets = const [];
 
   static const String _logoAsset = 'icons/logo-fullname.png';
@@ -91,6 +97,25 @@ class _HomePageState extends State<HomePage> {
     } catch (_) {
       // Tetap tampil bersih saat offline / test environment
     }
+    if (_homeRole(context) == _HomeRole.teknisi) {
+      _loadQueueSummary();
+    }
+  }
+
+  /// Ringkasan antrean teknisi — teknisi tidak melihat ringkasan pengajuan user.
+  Future<void> _loadQueueSummary() async {
+    try {
+      final queue = await ApiService.instance.getTechnicianQueue();
+      if (!mounted) return;
+      setState(() {
+        _queueAvailable = queue.availableCount;
+        _queueActive = queue.activeCount;
+        _queuePending = queue.pendingCount;
+        _queueSynced = true;
+      });
+    } catch (_) {
+      // Ringkasan opsional; antrean tetap bisa dibuka dari tab/CTA.
+    }
   }
 
   void _navigateTo(Widget page, int navIndex) {
@@ -116,30 +141,80 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
+    final role = _homeRole(context);
+    final isTeknisiHome = role == _HomeRole.teknisi;
+    final isAdminHome = role == _HomeRole.admin;
+    final session = _sessionOf(context);
 
-    // 4 tab utama di Bottom Bar — tanpa duplikasi kartu di body Beranda
-    const navItems = [
-      GlassNavItem(
-        icon: Icons.dashboard_outlined,
-        selectedIcon: Icons.dashboard_rounded,
-        label: 'Beranda',
-      ),
-      GlassNavItem(
-        icon: Icons.add_box_outlined,
-        selectedIcon: Icons.add_box_rounded,
-        label: 'Permintaan',
-      ),
-      GlassNavItem(
-        icon: Icons.pending_actions_outlined,
-        selectedIcon: Icons.pending_actions_rounded,
-        label: 'Status',
-      ),
-      GlassNavItem(
-        icon: Icons.build_circle_outlined,
-        selectedIcon: Icons.build_circle_rounded,
-        label: 'Komplain',
-      ),
-    ];
+    // Menu mengikuti peran: teknisi menjawab tiket, bukan mengajukan tiket.
+    final navItems = isTeknisiHome
+        ? const [
+            GlassNavItem(
+              icon: Icons.dashboard_outlined,
+              selectedIcon: Icons.dashboard_rounded,
+              label: 'Beranda',
+            ),
+            GlassNavItem(
+              icon: Icons.engineering_outlined,
+              selectedIcon: Icons.engineering_rounded,
+              label: 'Antrean',
+            ),
+            GlassNavItem(
+              icon: Icons.confirmation_number_outlined,
+              selectedIcon: Icons.confirmation_number_rounded,
+              label: 'Tiket Saya',
+            ),
+            GlassNavItem(
+              icon: Icons.pending_actions_outlined,
+              selectedIcon: Icons.pending_actions_rounded,
+              label: 'Status',
+            ),
+          ]
+        : isAdminHome
+            ? const [
+                GlassNavItem(
+                  icon: Icons.dashboard_outlined,
+                  selectedIcon: Icons.dashboard_rounded,
+                  label: 'Beranda',
+                ),
+                GlassNavItem(
+                  icon: Icons.admin_panel_settings_outlined,
+                  selectedIcon: Icons.admin_panel_settings_rounded,
+                  label: 'Panel Admin',
+                ),
+                GlassNavItem(
+                  icon: Icons.qr_code_scanner_rounded,
+                  selectedIcon: Icons.qr_code_scanner_rounded,
+                  label: 'QR Ruangan',
+                ),
+                GlassNavItem(
+                  icon: Icons.pending_actions_outlined,
+                  selectedIcon: Icons.pending_actions_rounded,
+                  label: 'Status',
+                ),
+              ]
+            : const [
+                GlassNavItem(
+                  icon: Icons.dashboard_outlined,
+                  selectedIcon: Icons.dashboard_rounded,
+                  label: 'Beranda',
+                ),
+                GlassNavItem(
+                  icon: Icons.add_box_outlined,
+                  selectedIcon: Icons.add_box_rounded,
+                  label: 'Permintaan',
+                ),
+                GlassNavItem(
+                  icon: Icons.pending_actions_outlined,
+                  selectedIcon: Icons.pending_actions_rounded,
+                  label: 'Status',
+                ),
+                GlassNavItem(
+                  icon: Icons.build_circle_outlined,
+                  selectedIcon: Icons.build_circle_rounded,
+                  label: 'Komplain',
+                ),
+              ];
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -155,13 +230,35 @@ class _HomePageState extends State<HomePage> {
               _loadLiveSummary();
               break;
             case 1:
-              _navigateTo(const RequestFormPage(), index);
+              if (isTeknisiHome) {
+                _navigateTo(const AntreanTeknisiPage(), index);
+              } else if (isAdminHome) {
+                _navigateTo(
+                  AdminDashboardPage(
+                    adminName: session?.displayName ?? 'Admin IT',
+                  ),
+                  index,
+                );
+              } else {
+                _navigateTo(const RequestFormPage(), index);
+              }
               break;
             case 2:
-              _navigateTo(const CekStatusPage(), index);
+              if (isTeknisiHome) {
+                _navigateTo(const MyTicketsPage(), index);
+              } else if (isAdminHome) {
+                _navigateTo(const QrRuanganPage(), index);
+              } else {
+                _navigateTo(const CekStatusPage(), index);
+              }
               break;
             case 3:
-              _navigateTo(const KomplainFormPage(), index);
+              _navigateTo(
+                isTeknisiHome || isAdminHome
+                    ? const CekStatusPage()
+                    : const KomplainFormPage(),
+                index,
+              );
               break;
           }
         },
@@ -237,6 +334,7 @@ class _HomePageState extends State<HomePage> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          const _AdminShortcut(),
                           const _TechnicianShortcut(),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
@@ -396,7 +494,16 @@ class _HomePageState extends State<HomePage> {
                       borderRadius: BorderRadius.circular(28),
                       constraints: const BoxConstraints(minHeight: 104),
                       padding: const EdgeInsets.all(18),
-                      onTap: () => _navigateTo(const RequestFormPage(), 1),
+                      onTap: () => _navigateTo(
+                        isTeknisiHome
+                            ? const AntreanTeknisiPage()
+                            : isAdminHome
+                                ? AdminDashboardPage(
+                                    adminName: session?.displayName ?? 'Admin IT',
+                                  )
+                                : const RequestFormPage(),
+                        1,
+                      ),
                       child: Row(
                         children: [
                           Container(
@@ -410,31 +517,43 @@ class _HomePageState extends State<HomePage> {
                                 width: 1.0,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.note_add_outlined,
+                            child: Icon(
+                              isTeknisiHome
+                                  ? Icons.support_agent_rounded
+                                  : isAdminHome
+                                      ? Icons.admin_panel_settings_outlined
+                                      : Icons.note_add_outlined,
                               color: Colors.white,
                               size: 22,
                             ),
                           ),
                           const SizedBox(width: 14),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  'Request Permintaan Baru',
-                                  style: TextStyle(
+                                  isTeknisiHome
+                                      ? 'Jawab Kendala User'
+                                      : isAdminHome
+                                          ? 'Panel Monitoring Admin'
+                                          : 'Request Permintaan Baru',
+                                  style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
                                     letterSpacing: -0.2,
                                   ),
                                 ),
-                                SizedBox(height: 4),
+                                const SizedBox(height: 4),
                                 Text(
-                                  'Buat dan ajukan permintaan layanan IT baru',
-                                  style: TextStyle(
+                                  isTeknisiHome
+                                      ? 'Lihat antrean tiket dan tangani kendala yang masuk'
+                                      : isAdminHome
+                                          ? 'Monitoring, master data, dan laporan rating'
+                                          : 'Buat dan ajukan permintaan layanan IT baru',
+                                  style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w500,
                                     color: DashboardV2Tokens.tintedSubtitle,
@@ -481,7 +600,16 @@ class _HomePageState extends State<HomePage> {
                       borderRadius: BorderRadius.circular(24),
                       constraints: const BoxConstraints(minHeight: 92),
                       padding: const EdgeInsets.all(16),
-                      onTap: () => _navigateTo(const DashboardReqPage(), 0),
+                      onTap: () => _navigateTo(
+                        isTeknisiHome
+                            ? const AntreanTeknisiPage()
+                            : isAdminHome
+                                ? AdminDashboardPage(
+                                    adminName: session?.displayName ?? 'Admin IT',
+                                  )
+                                : const DashboardReqPage(),
+                        0,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -495,7 +623,11 @@ class _HomePageState extends State<HomePage> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Dashboard Permintaan',
+                                  isTeknisiHome
+                                      ? 'Antrean Teknisi'
+                                      : isAdminHome
+                                          ? 'Dashboard Admin IT'
+                                          : 'Dashboard Permintaan',
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -506,7 +638,7 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                 ),
                               ),
-                              if (_summarySynced)
+                              if (isTeknisiHome ? _queueSynced : _summarySynced)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 8,
@@ -540,22 +672,28 @@ class _HomePageState extends State<HomePage> {
                             children: [
                               Expanded(
                                 child: _LiveCounterTile(
-                                  label: 'Permintaan IT',
-                                  value: '$_permintaanTotal',
+                                  label: isTeknisiHome ? 'Tersedia' : 'Permintaan IT',
+                                  value: isTeknisiHome
+                                      ? '$_queueAvailable'
+                                      : '$_permintaanTotal',
                                   color: LiquidGlassTokens.primaryBlue,
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: _LiveCounterTile(
-                                  label: 'Komplain IT',
-                                  value: '$_komplainTotal',
+                                  label: isTeknisiHome
+                                      ? 'Aktif / Pending'
+                                      : 'Komplain IT',
+                                  value: isTeknisiHome
+                                      ? '$_queueActive / $_queuePending'
+                                      : '$_komplainTotal',
                                   color: LiquidGlassTokens.accentOrange,
                                 ),
                               ),
                             ],
                           ),
-                          if (_recentTickets.isNotEmpty) ...[
+                          if (!isTeknisiHome && _recentTickets.isNotEmpty) ...[
                             const SizedBox(height: 14),
                             Text(
                               'Tiket Terbaru',
@@ -692,6 +830,70 @@ class _LiveCounterTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Peran beranda. Widget test tanpa ProviderScope tetap memakai tampilan pelapor.
+enum _HomeRole { pelapor, teknisi, admin }
+
+AuthSession? _sessionOf(BuildContext context) {
+  final hasScope =
+      context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+      context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() != null;
+  if (!hasScope) return null;
+  return ProviderScope.containerOf(context, listen: false).read(authSessionProvider);
+}
+
+_HomeRole _homeRole(BuildContext context) {
+  final session = _sessionOf(context);
+  if (session == null) return _HomeRole.pelapor;
+  if (session.isAdmin) return _HomeRole.admin;
+  if (session.isTechnician) return _HomeRole.teknisi;
+  return _HomeRole.pelapor;
+}
+
+/// Pintasan Panel Admin — hanya muncul untuk akun Admin IT (role_id > 0).
+class _AdminShortcut extends StatelessWidget {
+  const _AdminShortcut();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = _sessionOf(context);
+    if (session == null || !session.isAdmin) return const SizedBox.shrink();
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: GlassSurface(
+        variant: GlassSurfaceVariant.frosted,
+        tier: GlassSurfaceTier.simulated,
+        width: 48,
+        height: 48,
+        borderRadius: BorderRadius.circular(24),
+        tooltip: 'Panel Admin',
+        semanticLabel: 'Panel Admin',
+        onTap: () {
+          LiquidHaptics.tap();
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AdminDashboardPage(
+                adminName: session.displayName.isEmpty
+                    ? 'Admin IT'
+                    : session.displayName,
+              ),
+            ),
+          );
+        },
+        child: Center(
+          child: Icon(
+            Icons.admin_panel_settings_outlined,
+            size: 22,
+            color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+          ),
+        ),
       ),
     );
   }

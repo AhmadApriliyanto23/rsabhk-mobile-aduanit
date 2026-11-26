@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
+import 'package:req_rsab/features/admin/presentation/pages/rating_report_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/register_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
@@ -12,6 +13,7 @@ import 'package:req_rsab/features/permintaan/presentation/pages/request_form_pag
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
+import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
 import '../di/providers.dart';
 
 /// Konstanta path route terpusat aplikasi.
@@ -29,6 +31,8 @@ class AppRoutes {
   static const String profileSetup = '/profile-setup';
   static const String profile = '/profile';
   static const String qrPetugas = '/qr-petugas';
+  static const String myTickets = '/my-tickets';
+  static const String ratingReport = '/rating-report';
 }
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -51,8 +55,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final session = ref.read(authSessionProvider);
       final location = state.matchedLocation;
 
+      const protectedRoutes = {
+        AppRoutes.admin,
+        AppRoutes.myTickets,
+        AppRoutes.ratingReport,
+      };
       if (!session.isAuthenticated) {
-        if (location == AppRoutes.admin) {
+        if (protectedRoutes.contains(location)) {
           return AppRoutes.login;
         }
         return null;
@@ -67,7 +76,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.profileSetup;
       }
 
-      if (location == AppRoutes.admin && !session.isAdmin) {
+      if ((location == AppRoutes.admin || location == AppRoutes.ratingReport) &&
+          !session.isAdmin) {
         return AppRoutes.home;
       }
 
@@ -123,6 +133,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.qrPetugas,
         builder: (context, state) => const QrPetugasPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.myTickets,
+        builder: (context, state) => const MyTicketsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.ratingReport,
+        builder: (context, state) => const RatingReportPage(),
       ),
     ],
   );

@@ -14,6 +14,7 @@ import 'package:req_rsab/core/ui/motion/glass_tab_transition.dart';
 import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
+import 'package:req_rsab/features/admin/presentation/pages/rating_report_page.dart';
 import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_master_sections.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_serenic_section.dart';
@@ -930,6 +931,34 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          GlassSurface(
+                            variant: GlassSurfaceVariant.frosted,
+                            tier: GlassSurfaceTier.simulated,
+                            width: 48,
+                            height: 48,
+                            borderRadius: BorderRadius.circular(24),
+                            tooltip: 'Laporan Rating',
+                            semanticLabel: 'Laporan Rating',
+                            onTap: () {
+                              LiquidHaptics.tap();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const RatingReportPage(),
+                                ),
+                              );
+                            },
+                            child: Center(
+                              child: Icon(
+                                Icons.star_rate_rounded,
+                                size: 22,
+                                color: isDark
+                                    ? Colors.white
+                                    : DashboardV2Tokens.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,

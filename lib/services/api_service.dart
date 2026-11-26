@@ -76,6 +76,23 @@ class TicketDetail {
 }
 
 // ------------------------------------------------------------------
+// MODEL — Helpdesk v3 "Tiket Saya" (banner rating & reopen)
+// ------------------------------------------------------------------
+class MyTicketsResult {
+  const MyTicketsResult({
+    required this.tickets,
+    required this.summary,
+    required this.meta,
+  });
+
+  final List<Map<String, dynamic>> tickets;
+  final Map<String, dynamic> summary;
+  final Map<String, dynamic> meta;
+
+  int get needsRating => (summary['needs_rating'] as num?)?.toInt() ?? 0;
+}
+
+// ------------------------------------------------------------------
 // MODEL — pilihan form dari GET options
 // ------------------------------------------------------------------
 class FormOptions {
@@ -456,11 +473,11 @@ class ApiService {
     );
   }
 
-  /// Kirim rating/ulasan untuk tiket komplain.
+  /// Kirim rating/ulasan untuk tiket komplain (wajib Bearer token & pemilik tiket).
   ///
-  /// Hanya bisa dikirim jika status_id == 2 dan ulasan_at == null.
+  /// Helpdesk v3: banner rating muncul pada status 7 (Selesai TL).
   /// - [rating]         : nilai 1–5
-  /// - [ulasanKategori] : kategori ulasan (mis. 'Baik Sekali')
+  /// - [ulasanKategori] : kategori ulasan (mis. 'Cepat & Tuntas')
   /// - [ulasan]         : komentar opsional
   Future<bool> submitUlasan({
     required String ticketNo,
@@ -479,6 +496,45 @@ class ApiService {
       payload,
     );
     return true;
+  }
+
+  /// v3: daftar tiket milik pengguna yang login, lengkap dengan flag
+  /// `can_review` / `can_reopen` untuk banner di halaman Tiket Saya.
+  Future<MyTicketsResult> getMyTickets({String? statusId}) async {
+    final query = <String, dynamic>{};
+    if (statusId != null) query['status_id'] = statusId;
+
+    final res = await _api.get('my/tickets', query: query);
+    final data = res['data'] as Map<String, dynamic>? ?? {};
+
+    return MyTicketsResult(
+      tickets: (data['tickets'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+      summary: Map<String, dynamic>.from(data['summary'] as Map? ?? {}),
+      meta: Map<String, dynamic>.from(res['meta'] as Map? ?? {}),
+    );
+  }
+
+  /// v3: pelapor menyatakan tiket belum tuntas -> status kembali Proses.
+  Future<Map<String, dynamic>> reopenKomplain({
+    required String ticketNo,
+    required String alasan,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/buka-ulang',
+      {'alasan': alasan},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  /// v3: laporan rating admin (ringkasan, distribusi & per teknisi).
+  Future<Map<String, dynamic>> getRatingReport({String? bulan}) async {
+    final query = <String, dynamic>{};
+    if (bulan != null && bulan.isNotEmpty) query['bulan'] = bulan;
+    final res = await _api.get('admin/laporan-rating', query: query);
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
   // ----------------------------------------------------------------

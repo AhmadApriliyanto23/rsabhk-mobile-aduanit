@@ -592,11 +592,17 @@ class _CekStatusPageState extends State<CekStatusPage> {
         .toList();
 
     int selectedStars = 5;
-    String selectedCategory = 'Baik Sekali';
+    String selectedCategory = 'Cepat & Tuntas';
     final ulasanCtrl = TextEditingController();
     bool isSubmitting = false;
 
-    const categories = ['Baik Sekali', 'Baik', 'Cukup', 'Perlu Perbaikan'];
+    const categories = [
+      'Cepat & Tuntas',
+      'Responsif',
+      'Ramah & Profesional',
+      'Sesuai Estimasi',
+      'Perlu Peningkatan',
+    ];
 
     final saved = await showGlassDialog<bool>(
       context: context,

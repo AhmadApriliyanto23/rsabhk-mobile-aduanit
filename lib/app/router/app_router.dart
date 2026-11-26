@@ -13,6 +13,7 @@ import 'package:req_rsab/features/permintaan/presentation/pages/request_form_pag
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
+import 'package:req_rsab/features/qr/presentation/pages/qr_ruangan_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
 import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
 import '../di/providers.dart';
@@ -32,6 +33,7 @@ class AppRoutes {
   static const String profileSetup = '/profile-setup';
   static const String profile = '/profile';
   static const String qrPetugas = '/qr-petugas';
+  static const String qrRuangan = '/qr-ruangan';
   static const String myTickets = '/my-tickets';
   static const String ratingReport = '/rating-report';
   static const String technicianQueue = '/teknisi/antrean';
@@ -59,6 +61,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       const protectedRoutes = {
         AppRoutes.admin,
+        AppRoutes.qrRuangan,
         AppRoutes.myTickets,
         AppRoutes.ratingReport,
         AppRoutes.technicianQueue,
@@ -82,7 +85,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.profileSetup;
       }
 
-      if ((location == AppRoutes.admin || location == AppRoutes.ratingReport) &&
+      if ((location == AppRoutes.admin ||
+              location == AppRoutes.ratingReport ||
+              location == AppRoutes.qrRuangan) &&
           !session.isAdmin) {
         return AppRoutes.home;
       }
@@ -143,6 +148,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.qrPetugas,
         builder: (context, state) => const QrPetugasPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.qrRuangan,
+        builder: (context, state) => const QrRuanganPage(),
       ),
       GoRoute(
         path: AppRoutes.myTickets,

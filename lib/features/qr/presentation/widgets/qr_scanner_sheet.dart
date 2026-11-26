@@ -7,29 +7,15 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/services/api_service.dart';
 
+/// Legacy: QR "Saya" teknisi tetap dapat dipindai, tetapi tidak lagi
+/// membawa data pelapor. Identitas pelapor tidak pernah diambil dari QR.
 class ScannedDutyOfficer {
-  const ScannedDutyOfficer({
-    required this.id,
-    required this.name,
-    this.pelaporName,
-    this.unitKerja,
-    this.ruangan,
-    this.noTelepon,
-    this.extension,
-    this.jenisPelapor,
-  });
+  const ScannedDutyOfficer({required this.id, required this.name});
 
   final int id;
   final String name;
-  final String? pelaporName;
-  final String? unitKerja;
-  final String? ruangan;
-  final String? noTelepon;
-  final String? extension;
-  final String? jenisPelapor;
 }
 
-/// Parse payload QR `rsab_it_duty` menjadi [ScannedDutyOfficer] (petugas + opsional data unit/pelapor).
 ScannedDutyOfficer? parseDutyOfficerQr(String raw) {
   try {
     final decoded = jsonDecode(raw.trim());
@@ -38,26 +24,45 @@ ScannedDutyOfficer? parseDutyOfficerQr(String raw) {
     final id = (decoded['teknisi_id'] as num?)?.toInt();
     final name = decoded['teknisi_name']?.toString().trim() ?? '';
     if (id == null || id <= 0 || name.isEmpty) return null;
-    final pelapor = decoded['pelapor'] is Map
-        ? Map<String, dynamic>.from(decoded['pelapor'] as Map)
-        : null;
-    return ScannedDutyOfficer(
-      id: id,
-      name: name,
-      pelaporName: pelapor?['name']?.toString(),
-      unitKerja: pelapor?['unit_kerja']?.toString(),
-      ruangan: pelapor?['ruangan']?.toString(),
-      noTelepon: pelapor?['no_telepon']?.toString(),
-      extension: pelapor?['extension']?.toString(),
-      jenisPelapor: pelapor?['jenis_pelapor']?.toString(),
+    return ScannedDutyOfficer(id: id, name: name);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Hasil baca lokal terhadap QR stiker ruangan statis.
+/// Belum dipercaya sebagai sumber petugas — server yang memutuskan on-duty.
+class ScannedRoomSticker {
+  const ScannedRoomSticker({
+    required this.qrPayload,
+    required this.ruangan,
+    required this.unitKerja,
+  });
+
+  final String qrPayload;
+  final String ruangan;
+  final String unitKerja;
+}
+
+ScannedRoomSticker? parseRoomStickerQr(String raw) {
+  try {
+    final decoded = jsonDecode(raw.trim());
+    if (decoded is! Map) return null;
+    if (decoded['type'] != 'rsab_ruangan') return null;
+    final ruangan = decoded['ruangan']?.toString().trim() ?? '';
+    if (ruangan.isEmpty) return null;
+    return ScannedRoomSticker(
+      qrPayload: raw.trim(),
+      ruangan: ruangan,
+      unitKerja: decoded['unit_kerja']?.toString().trim() ?? '',
     );
   } catch (_) {
     return null;
   }
 }
 
-/// Bottom sheet pemindai QR Petugas On-Duty menggunakan kamera (`MobileScanner`),
-/// lengkap dengan fallback sinkron petugas on-duty aktif untuk perangkat/emulator tanpa kamera.
+/// Bottom sheet pemindai QR stiker ruangan (`MobileScanner`). Setelah QR terbaca,
+/// payload dikirim ke server untuk divalidasi dan petugas on-duty ditentukan server.
 class QrOfficerScannerSheet extends StatefulWidget {
   const QrOfficerScannerSheet({super.key});
 
@@ -69,6 +74,7 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
   final MobileScannerController _scannerController = MobileScannerController();
   bool _handled = false;
   bool _fetchingFallback = false;
+  bool _verifying = false;
   String? _errorText;
 
   @override
@@ -77,24 +83,42 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
     super.dispose();
   }
 
+  Future<void> _verifyAndPop(ScannedRoomSticker sticker) async {
+    setState(() => _verifying = true);
+    try {
+      final result =
+          await ApiService.instance.scanRoomQr(sticker.qrPayload);
+      if (!mounted) return;
+      _handled = true;
+      LiquidHaptics.confirm();
+      Navigator.pop(context, result);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _verifying = false;
+        _errorText = 'QR ruangan gagal divalidasi: $e';
+      });
+    }
+  }
+
   void _onDetect(BarcodeCapture capture) {
-    if (_handled) return;
+    if (_handled || _verifying) return;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue;
       if (raw == null || raw.isEmpty) continue;
-      final parsed = parseDutyOfficerQr(raw);
+      final parsed = parseRoomStickerQr(raw);
       if (parsed != null) {
-        _handled = true;
-        LiquidHaptics.confirm();
-        Navigator.pop(context, parsed);
+        _verifyAndPop(parsed);
         return;
       }
     }
     if (mounted) {
-      setState(() => _errorText = 'QR bukan kode petugas IT RSAB yang valid.');
+      setState(() => _errorText = 'QR bukan stiker ruangan RSAB yang valid.');
     }
   }
 
+  /// Fallback untuk perangkat tanpa kamera: ambil petugas on-duty dari server.
+  /// Ruangan tetap kosong dan diisi pengguna secara manual.
   Future<void> _fetchActiveOnDutyOfficer() async {
     setState(() {
       _fetchingFallback = true;
@@ -102,10 +126,12 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
     });
     try {
       final data = await ApiService.instance.getQrOnDuty();
-      final payload = data['qr_payload']?.toString() ?? '';
-      final parsed = parseDutyOfficerQr(payload);
+      final officerRaw = data['primary_officer'];
+      final officer = officerRaw is Map
+          ? Map<String, dynamic>.from(officerRaw)
+          : null;
       if (!mounted) return;
-      if (parsed == null) {
+      if (officer == null || officer['id'] == null) {
         setState(() {
           _errorText = 'Belum ada petugas IT yang sedang bertugas.';
           _fetchingFallback = false;
@@ -113,7 +139,16 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
         return;
       }
       LiquidHaptics.confirm();
-      Navigator.pop(context, parsed);
+      Navigator.pop(
+        context,
+        RoomScanResult(
+          ruangan: '',
+          unitKerja: '',
+          kode: null,
+          officer: officer,
+          isOnDuty: true,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -135,7 +170,7 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Scan QR Petugas IT',
+                'Scan QR Stiker Ruangan',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -172,6 +207,11 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
               ),
             ),
           ),
+          if (_verifying)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Center(child: CircularProgressIndicator()),
+            ),
           if (_errorText != null) ...[
             const SizedBox(height: 10),
             Text(
@@ -189,7 +229,9 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
             variant: GlassButtonVariant.glass,
             icon: Icons.badge_outlined,
             isLoading: _fetchingFallback,
-            onPressed: _fetchingFallback ? null : _fetchActiveOnDutyOfficer,
+            onPressed: _fetchingFallback || _verifying
+                ? null
+                : _fetchActiveOnDutyOfficer,
             label: 'Isi Otomatis Petugas On-Duty Aktif',
           ),
         ],

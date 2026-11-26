@@ -42,7 +42,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
   bool _profileAutofilled = false;
   bool _showIdentityFields = true;
   bool _didInitProfile = false;
-  ScannedDutyOfficer? _scannedOfficer;
+  RoomScanResult? _scannedRoom;
 
   final List<Map<String, dynamic>> daftarKategori = [
     {
@@ -106,36 +106,27 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
   }
 
   Future<void> _openQrScanner() async {
-    final picked = await showGlassBottomSheet<ScannedDutyOfficer>(
+    final picked = await showGlassBottomSheet<RoomScanResult>(
       context: context,
       builder: (_) => const QrOfficerScannerSheet(),
     );
     if (picked != null && mounted) {
       setState(() {
-        _scannedOfficer = picked;
-        if (picked.pelaporName != null && picked.pelaporName!.isNotEmpty) {
-          namaPelaporController.text = picked.pelaporName!;
+        _scannedRoom = picked;
+        // QR hanya membawa lokasi. Data identitas tetap berasal dari profil/form.
+        if (picked.unitKerja.isNotEmpty) {
+          unitKerjaController.text = picked.unitKerja;
         }
-        if (picked.unitKerja != null && picked.unitKerja!.isNotEmpty) {
-          unitKerjaController.text = picked.unitKerja!;
-        }
-        if (picked.ruangan != null && picked.ruangan!.isNotEmpty) {
-          ruanganController.text = picked.ruangan!;
-        }
-        if (picked.noTelepon != null && picked.noTelepon!.isNotEmpty) {
-          noTeleponController.text = picked.noTelepon!;
-        }
-        if (picked.extension != null && picked.extension!.isNotEmpty) {
-          extensionController.text = picked.extension!;
-        }
-        if (picked.jenisPelapor == 'Internal' ||
-            picked.jenisPelapor == 'External') {
-          selectedJenisPelapor = picked.jenisPelapor!;
+        if (picked.ruangan.isNotEmpty) {
+          ruanganController.text = picked.ruangan;
         }
       });
       showGlassSnackBar(
         context,
-        message: 'QR terbaca • Petugas: ${picked.name}',
+        message: picked.ruangan.isEmpty
+            ? 'Petugas on-duty: ${picked.officerName ?? "menunggu sistem"}'
+            : 'QR ${picked.ruangan} terbaca • Petugas: '
+                '${picked.officerName ?? "menunggu sistem"}',
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.qr_code_scanner_rounded,
       );
@@ -199,7 +190,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
           extension: extensionController.text.trim(),
-          assignedTeknisiId: _scannedOfficer?.id,
+          ruangan: _scannedRoom?.ruangan,
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
@@ -210,7 +201,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
           extension: extensionController.text.trim(),
-          assignedTeknisiId: _scannedOfficer?.id,
+          ruangan: _scannedRoom?.ruangan,
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
@@ -393,7 +384,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Scan QR Petugas On-Duty (Fitur 1)
+                        // Scan QR stiker ruangan — petugas diputuskan server (v3)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(12),
@@ -413,9 +404,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      _scannedOfficer == null
-                                          ? 'Petugas IT Bertugas (Opsional)'
-                                          : 'Petugas: ${_scannedOfficer!.name}',
+                                      _scannedRoom == null
+                                          ? 'QR Stiker (Opsional)'
+                                          : 'Lokasi: ${_scannedRoom!.ruangan.isEmpty ? "manual" : _scannedRoom!.ruangan}',
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
@@ -423,9 +414,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                       ),
                                     ),
                                     Text(
-                                      _scannedOfficer == null
-                                          ? 'Scan QR petugas agar otomatis terisi'
-                                          : 'Terisi otomatis dari QR petugas on-duty',
+                                      _scannedRoom == null
+                                          ? 'Scan stiker ruangan; petugas ditentukan sistem'
+                                          : 'Petugas on-duty: ${_scannedRoom!.officerName ?? "menunggu sistem"}',
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         color: DashboardV2Tokens.subtitleText(context),
@@ -437,7 +428,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                               TextButton(
                                 onPressed: _openQrScanner,
                                 child: Text(
-                                  _scannedOfficer == null ? 'Scan QR' : 'Ganti',
+                                  _scannedRoom == null ? 'Scan QR' : 'Ganti',
                                 ),
                               ),
                             ],

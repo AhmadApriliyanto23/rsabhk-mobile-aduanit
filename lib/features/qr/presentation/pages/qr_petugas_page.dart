@@ -35,7 +35,6 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
   String? _error;
   String _qrPayload = '';
   Map<String, dynamic>? _primaryOfficer;
-  Map<String, dynamic>? _pelaporInfo;
   List<Map<String, dynamic>> _onDutyOfficers = const [];
 
   @override
@@ -54,7 +53,6 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
       final data = await ref.read(apiServiceProvider).getQrOnDuty();
       if (!mounted) return;
       final primary = data['primary_officer'];
-      final pelapor = data['pelapor'];
       final list = (data['on_duty_officers'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -63,8 +61,6 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
         _qrPayload = data['qr_payload']?.toString() ?? '';
         _primaryOfficer =
             primary is Map ? Map<String, dynamic>.from(primary) : null;
-        _pelaporInfo =
-            pelapor is Map ? Map<String, dynamic>.from(pelapor) : null;
         _onDutyOfficers = list;
         _isLoading = false;
       });
@@ -266,41 +262,8 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                         ),
                       ),
                     const SizedBox(height: 14),
-                    if (_pelaporInfo != null) ...[
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              'Data Unit Termuat Otomatis di QR:',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: accent,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${_pelaporInfo!['name'] ?? '-'} • ${_pelaporInfo!['unit_kerja'] ?? '-'} (${_pelaporInfo!['ruangan'] ?? '-'})',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: DashboardV2Tokens.primaryText(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
                     Text(
-                      'Pindai QR ini dari Form Komplain IT agar nama petugas & data unit terisi otomatis.',
+                      'QR teknisi tidak memuat data pelapor. Untuk form komplain, pindai QR stiker ruangan; petugas on-duty ditentukan sistem.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12.5,

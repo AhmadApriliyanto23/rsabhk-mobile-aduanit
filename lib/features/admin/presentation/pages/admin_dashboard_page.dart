@@ -24,6 +24,7 @@ import 'package:req_rsab/features/admin/presentation/widgets/admin_ticket_card.d
 import 'package:req_rsab/features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
+import 'package:req_rsab/features/qr/presentation/pages/qr_ruangan_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 /// Panel Admin IT (Liquid Glass v2) — Dashboard Monitoring Komplain IT,
@@ -951,6 +952,34 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             child: Center(
                               child: Icon(
                                 Icons.star_rate_rounded,
+                                size: 22,
+                                color: isDark
+                                    ? Colors.white
+                                    : DashboardV2Tokens.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          GlassSurface(
+                            variant: GlassSurfaceVariant.frosted,
+                            tier: GlassSurfaceTier.simulated,
+                            width: 48,
+                            height: 48,
+                            borderRadius: BorderRadius.circular(24),
+                            tooltip: 'QR Stiker Ruangan',
+                            semanticLabel: 'QR Stiker Ruangan',
+                            onTap: () {
+                              LiquidHaptics.tap();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const QrRuanganPage(),
+                                ),
+                              );
+                            },
+                            child: Center(
+                              child: Icon(
+                                Icons.qr_code_scanner_rounded,
                                 size: 22,
                                 color: isDark
                                     ? Colors.white

@@ -266,33 +266,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          GlassSurface(
-                            variant: GlassSurfaceVariant.frosted,
-                            tier: GlassSurfaceTier.simulated,
-                            width: 48,
-                            height: 48,
-                            borderRadius: BorderRadius.circular(24),
-                            tooltip: 'QR Code Saya & Petugas',
-                            semanticLabel: 'QR Code Saya & Petugas',
-                            onTap: () {
-                              LiquidHaptics.tap();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const QrPetugasPage(),
-                                ),
-                              );
-                            },
-                            child: Center(
-                              child: Icon(
-                                Icons.qr_code_2_rounded,
-                                size: 22,
-                                color: isDark
-                                    ? Colors.white
-                                    : DashboardV2Tokens.textPrimary,
-                              ),
-                            ),
-                          ),
+                          const _TechnicianQrShortcut(),
                           const SizedBox(width: 6),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
@@ -764,6 +738,48 @@ class _TechnicianShortcut extends StatelessWidget {
             size: 22,
             color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// QR "Saya" teknisi tetap tersedia; pelapor tidak melihat pintasan ini lagi.
+class _TechnicianQrShortcut extends StatelessWidget {
+  const _TechnicianQrShortcut();
+
+  @override
+  Widget build(BuildContext context) {
+    final hasScope =
+        context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() != null;
+    if (!hasScope) return const SizedBox.shrink();
+
+    final session =
+        ProviderScope.containerOf(context, listen: false).read(authSessionProvider);
+    if (!session.isTechnician) return const SizedBox.shrink();
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GlassSurface(
+      variant: GlassSurfaceVariant.frosted,
+      tier: GlassSurfaceTier.simulated,
+      width: 48,
+      height: 48,
+      borderRadius: BorderRadius.circular(24),
+      tooltip: 'QR Saya (Teknisi)',
+      semanticLabel: 'QR Saya (Teknisi)',
+      onTap: () {
+        LiquidHaptics.tap();
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const QrPetugasPage()),
+        );
+      },
+      child: Center(
+        child: Icon(
+          Icons.qr_code_2_rounded,
+          size: 22,
+          color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
         ),
       ),
     );

@@ -13,6 +13,7 @@ import 'package:req_rsab/features/permintaan/presentation/pages/request_form_pag
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
+import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
 import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
 import '../di/providers.dart';
 
@@ -33,6 +34,7 @@ class AppRoutes {
   static const String qrPetugas = '/qr-petugas';
   static const String myTickets = '/my-tickets';
   static const String ratingReport = '/rating-report';
+  static const String technicianQueue = '/teknisi/antrean';
 }
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -59,6 +61,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         AppRoutes.admin,
         AppRoutes.myTickets,
         AppRoutes.ratingReport,
+        AppRoutes.technicianQueue,
       };
       if (!session.isAuthenticated) {
         if (protectedRoutes.contains(location)) {
@@ -69,6 +72,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (location == AppRoutes.login) {
         if (session.needsProfileSetup) return AppRoutes.profileSetup;
+        if (session.isTechnician && !session.isAdmin) {
+          return AppRoutes.technicianQueue;
+        }
         return session.isAdmin ? AppRoutes.admin : AppRoutes.home;
       }
 
@@ -79,6 +85,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if ((location == AppRoutes.admin || location == AppRoutes.ratingReport) &&
           !session.isAdmin) {
         return AppRoutes.home;
+      }
+
+      if (location == AppRoutes.technicianQueue && !session.isTechnician) {
+        return session.isAdmin ? AppRoutes.admin : AppRoutes.home;
       }
 
       return null;
@@ -141,6 +151,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.ratingReport,
         builder: (context, state) => const RatingReportPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.technicianQueue,
+        builder: (context, state) => const AntreanTeknisiPage(),
       ),
     ],
   );

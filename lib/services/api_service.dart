@@ -93,6 +93,28 @@ class MyTicketsResult {
 }
 
 // ------------------------------------------------------------------
+// MODEL — Helpdesk v3 antrean teknisi
+// ------------------------------------------------------------------
+class TechnicianQueueResult {
+  const TechnicianQueueResult({
+    required this.available,
+    required this.mine,
+    required this.summary,
+    required this.meta,
+  });
+
+  final List<Map<String, dynamic>> available;
+  final List<Map<String, dynamic>> mine;
+  final Map<String, dynamic> summary;
+  final Map<String, dynamic> meta;
+
+  int get availableCount => (summary['available'] as num?)?.toInt() ?? 0;
+  int get activeCount => (summary['active'] as num?)?.toInt() ?? 0;
+  int get pendingCount => (summary['pending'] as num?)?.toInt() ?? 0;
+  int get nearExpiredCount => (summary['near_expired'] as num?)?.toInt() ?? 0;
+}
+
+// ------------------------------------------------------------------
 // MODEL — pilihan form dari GET options
 // ------------------------------------------------------------------
 class FormOptions {
@@ -534,6 +556,63 @@ class ApiService {
     final query = <String, dynamic>{};
     if (bulan != null && bulan.isNotEmpty) query['bulan'] = bulan;
     final res = await _api.get('admin/laporan-rating', query: query);
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  /// v3 Tahap 3: antrean teknisi (tiket Dibuat belum diklaim + tiket aktif milik teknisi).
+  Future<TechnicianQueueResult> getTechnicianQueue({int? limit}) async {
+    final query = <String, dynamic>{};
+    if (limit != null) query['limit'] = limit;
+
+    final res = await _api.get('teknisi/antrean', query: query);
+    final data = res['data'] as Map<String, dynamic>? ?? {};
+
+    List<Map<String, dynamic>> normalize(String key) => (data[key] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    return TechnicianQueueResult(
+      available: normalize('available'),
+      mine: normalize('mine'),
+      summary: Map<String, dynamic>.from(data['summary'] as Map? ?? {}),
+      meta: Map<String, dynamic>.from(res['meta'] as Map? ?? {}),
+    );
+  }
+
+  /// v3 Tahap 3: teknisi mengklaim tiket Dibuat -> Proses.
+  Future<Map<String, dynamic>> claimKomplain(String ticketNo) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/klaim',
+      const <String, dynamic>{},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  /// v3 Tahap 3: lanjutkan tiket Pending -> Proses (mengakhiri jeda timer).
+  Future<Map<String, dynamic>> resumeKomplain(
+    String ticketNo, {
+    String? catatan,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/lanjutkan',
+      {
+        if (catatan != null && catatan.trim().isNotEmpty)
+          'catatan': catatan.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  /// v3 Tahap 3: batalkan tiket aktif dengan alasan.
+  Future<Map<String, dynamic>> cancelKomplain(
+    String ticketNo, {
+    required String alasan,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/batal',
+      {'alasan': alasan.trim()},
+    );
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 

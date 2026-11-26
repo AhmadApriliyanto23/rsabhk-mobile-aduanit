@@ -1,0 +1,552 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:req_rsab/app/di/ensure_provider_scope.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/ui/components/components.dart';
+import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
+import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/services/api_service.dart';
+
+/// Helpdesk v3 Tahap 3 — Antrean & tiket aktif Teknisi IT.
+class AntreanTeknisiPage extends StatelessWidget {
+  const AntreanTeknisiPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const EnsureProviderScope(child: _AntreanTeknisiView());
+  }
+}
+
+class _AntreanTeknisiView extends ConsumerStatefulWidget {
+  const _AntreanTeknisiView();
+
+  @override
+  ConsumerState<_AntreanTeknisiView> createState() =>
+      _AntreanTeknisiViewState();
+}
+
+class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
+  int _tabIndex = 0; // 0: Antrean tersedia, 1: Tiket saya (aktif)
+  bool _isLoading = true;
+  String? _error;
+  TechnicianQueueResult? _result;
+  String? _busyKey;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_load);
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final result = await ref.read(apiServiceProvider).getTechnicianQueue();
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Gagal memuat antrean teknisi: $e';
+        _isLoading = false;
+      });
+    }
+  }
+
+  String _ticketKey(Map<String, dynamic> ticket) =>
+      ticket['key']?.toString() ?? 'komplain-${ticket['id']}';
+
+  String _formatRemaining(dynamic raw) {
+    final seconds = (raw as num?)?.toInt();
+    if (seconds == null) return '-';
+    if (seconds <= 0) return 'Hangus';
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    return hours > 0 ? '$hours jam $minutes mnt' : '$minutes mnt';
+  }
+
+  Future<void> _runAction({
+    required String key,
+    required String successMessage,
+    required Future<void> Function() action,
+  }) async {
+    setState(() => _busyKey = key);
+    try {
+      await action();
+      if (!mounted) return;
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: successMessage,
+        icon: Icons.check_circle_rounded,
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Aksi gagal: $e',
+        icon: Icons.error_outline_rounded,
+      );
+    } finally {
+      if (mounted) setState(() => _busyKey = null);
+    }
+  }
+
+  Future<String?> _askNote({
+    required String title,
+    required String hint,
+    required String label,
+    int minLength = 5,
+  }) async {
+    final controller = TextEditingController();
+    final result = await showGlassDialog<String>(
+      context: context,
+      title: Text(title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GlassTextFormField(
+            controller: controller,
+            minLines: 3,
+            maxLines: 5,
+            decoration: InputDecoration(labelText: label, hintText: hint),
+          ),
+        ],
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () {
+              final text = controller.text.trim();
+              if (text.length < minLength) {
+                showGlassSnackBar(
+                  context,
+                  message: '$label minimal $minLength karakter.',
+                  icon: Icons.error_outline_rounded,
+                );
+                return;
+              }
+              Navigator.pop(context, text);
+            },
+            label: 'Kirim',
+          ),
+        ),
+      ],
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> _claim(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    await _runAction(
+      key: _ticketKey(ticket),
+      successMessage: 'Tiket #$no berhasil diklaim.',
+      action: () =>
+          ref.read(apiServiceProvider).claimKomplain(no).then((_) {}),
+    );
+  }
+
+  Future<void> _pending(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    final note = await _askNote(
+      title: 'Tandai Pending #$no',
+      hint: 'Contoh: Menunggu suku cadang dari gudang',
+      label: 'Catatan kendala',
+    );
+    if (note == null || !mounted) return;
+    await _runAction(
+      key: _ticketKey(ticket),
+      successMessage: 'Tiket #$no berstatus Pending. Timer 24 jam dijeda.',
+      action: () => ref
+          .read(apiServiceProvider)
+          .submitAdminPendingNote(ticketNo: no, catatan: note)
+          .then((_) {}),
+    );
+  }
+
+  Future<void> _resume(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    final note = await _askNote(
+      title: 'Lanjutkan Tiket #$no',
+      hint: 'Catatan opsional saat melanjutkan pekerjaan',
+      label: 'Catatan lanjutan',
+      minLength: 0,
+    );
+    if (note == null || !mounted) return;
+    await _runAction(
+      key: _ticketKey(ticket),
+      successMessage: 'Tiket #$no dilanjutkan.',
+      action: () => ref
+          .read(apiServiceProvider)
+          .resumeKomplain(no, catatan: note)
+          .then((_) {}),
+    );
+  }
+
+  Future<void> _complete(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    await _runAction(
+      key: _ticketKey(ticket),
+      successMessage: 'Tiket #$no selesai ditindaklanjuti.',
+      action: () => ref
+          .read(apiServiceProvider)
+          .completeAdminKomplain(ticketNo: no)
+          .then((_) {}),
+    );
+  }
+
+  Future<void> _cancel(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    final reason = await _askNote(
+      title: 'Batalkan Tiket #$no',
+      hint: 'Contoh: Tiket duplikat',
+      label: 'Alasan pembatalan',
+    );
+    if (reason == null || !mounted) return;
+    await _runAction(
+      key: _ticketKey(ticket),
+      successMessage: 'Tiket #$no dibatalkan.',
+      action: () => ref
+          .read(apiServiceProvider)
+          .cancelKomplain(no, alasan: reason)
+          .then((_) {}),
+    );
+  }
+
+  Widget _buildCard(Map<String, dynamic> ticket, {required bool isAvailable}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final key = _ticketKey(ticket);
+    final busy = _busyKey == key;
+    final isPending = ticket['status_id'] == 3 ||
+        ticket['status']?.toString().toLowerCase().contains('pending') == true;
+    final paused = ticket['is_timer_paused'] == true;
+
+    return GlassSurface(
+      variant: GlassSurfaceVariant.frosted,
+      tier: GlassSurfaceTier.simulated,
+      borderRadius: BorderRadius.circular(18),
+      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isAvailable ? Icons.assignment_add : Icons.build_outlined,
+                size: 18,
+                color: DashboardV2Tokens.primaryIcon(context),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '#${ticket['ticket_no'] ?? '-'}',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: DashboardV2Tokens.primaryIcon(context)
+                      .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  ticket['status']?.toString() ?? '-',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.primaryIcon(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            (ticket['kerusakan'] ?? ticket['permintaan'] ?? 'Tiket IT').toString(),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Unit: ${ticket['unit_kerja'] ?? '-'} • Sisa: '
+            '${_formatRemaining(ticket['remaining_seconds'])}'
+            '${paused ? ' (dijeda)' : ''}',
+            style: TextStyle(
+              fontSize: 12,
+              color: DashboardV2Tokens.subtitleText(context),
+            ),
+          ),
+          if ((ticket['pending_note']?.toString() ?? '').isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Pending: ${ticket['pending_note']}',
+              style: TextStyle(
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+                color: DashboardV2Tokens.subtitleText(context),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (isAvailable)
+            GlassButton(
+              variant: GlassButtonVariant.primary,
+              isLoading: busy,
+              onPressed: busy ? null : () => _claim(ticket),
+              label: 'Klaim Tiket',
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (isPending)
+                  SizedBox(
+                    width: 130,
+                    child: GlassButton(
+                      variant: GlassButtonVariant.primary,
+                      isLoading: busy,
+                      onPressed: busy ? null : () => _resume(ticket),
+                      label: 'Lanjutkan',
+                    ),
+                  ),
+                SizedBox(
+                  width: 120,
+                  child: GlassButton(
+                    variant: GlassButtonVariant.glass,
+                    isLoading: busy,
+                    onPressed: busy ? null : () => _cancel(ticket),
+                    label: 'Batal',
+                  ),
+                ),
+                SizedBox(
+                  width: 120,
+                  child: GlassButton(
+                    variant: GlassButtonVariant.primary,
+                    isLoading: busy,
+                    onPressed: busy ? null : () => _complete(ticket),
+                    label: 'Selesai TL',
+                  ),
+                ),
+                if (!isPending)
+                  SizedBox(
+                    width: 120,
+                    child: GlassButton(
+                      variant: GlassButtonVariant.glass,
+                      isLoading: busy,
+                      onPressed: busy ? null : () => _pending(ticket),
+                      label: 'Pending',
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final summary = _result?.summary ?? const {};
+    final available = _result?.available ?? const [];
+    final mine = _result?.mine ?? const [];
+    final items = _tabIndex == 0 ? available : mine;
+
+    return GlassScaffold(
+      appBar: GlassAppBar(
+        title: const Text('Antrean Teknisi'),
+        subtitle: const Text('Klaim, proses, dan selesaikan tiket IT'),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SummaryChip(
+                        icon: Icons.inbox_outlined,
+                        label: 'Tersedia',
+                        value: '${summary['available'] ?? 0}',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _SummaryChip(
+                        icon: Icons.timelapse_rounded,
+                        label: 'Aktif saya',
+                        value: '${summary['active'] ?? 0}',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _SummaryChip(
+                        icon: Icons.pause_circle_outline,
+                        label: 'Pending',
+                        value: '${summary['pending'] ?? 0}',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                GlassSurface(
+                  variant: GlassSurfaceVariant.frosted,
+                  tier: GlassSurfaceTier.simulated,
+                  borderRadius: BorderRadius.circular(16),
+                  padding: const EdgeInsets.all(4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GlassButton(
+                          variant: _tabIndex == 0
+                              ? GlassButtonVariant.primary
+                              : GlassButtonVariant.ghost,
+                          onPressed: () => setState(() => _tabIndex = 0),
+                          label: 'Antrean (${available.length})',
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: GlassButton(
+                          variant: _tabIndex == 1
+                              ? GlassButtonVariant.primary
+                              : GlassButtonVariant.ghost,
+                          onPressed: () => setState(() => _tabIndex = 1),
+                          label: 'Tiket Saya (${mine.length})',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (_isLoading)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: DashboardV2Tokens.primaryIcon(context),
+                      ),
+                    ),
+                  )
+                else if (_error != null)
+                  Column(
+                    children: [
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isDark ? Colors.white70 : Colors.black54,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      GlassButton(
+                        variant: GlassButtonVariant.glass,
+                        onPressed: _load,
+                        label: 'Coba Lagi',
+                      ),
+                    ],
+                  )
+                else if (items.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 48),
+                    child: Text(
+                      _tabIndex == 0
+                          ? 'Tidak ada tiket menunggu klaim.'
+                          : 'Belum ada tiket aktif yang Anda klaim.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: DashboardV2Tokens.subtitleText(context),
+                      ),
+                    ),
+                  )
+                else
+                  ...items.map(
+                    (ticket) => _buildCard(ticket, isAvailable: _tabIndex == 0),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryChip extends StatelessWidget {
+  const _SummaryChip({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassSurface(
+      variant: GlassSurfaceVariant.frosted,
+      tier: GlassSurfaceTier.simulated,
+      borderRadius: BorderRadius.circular(14),
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        children: [
+          Icon(icon, size: 18, color: DashboardV2Tokens.primaryIcon(context)),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : DashboardV2Tokens.textPrimary,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              color: DashboardV2Tokens.subtitleText(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

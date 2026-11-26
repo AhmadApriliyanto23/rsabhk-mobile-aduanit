@@ -15,6 +15,7 @@ import 'package:req_rsab/features/permintaan/presentation/pages/request_form_pag
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
+import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
 import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
@@ -236,6 +237,7 @@ class _HomePageState extends State<HomePage> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          const _TechnicianShortcut(),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -716,6 +718,53 @@ class _LiveCounterTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pintasan antrean teknisi. Aman dipakai pada widget test tanpa ProviderScope.
+class _TechnicianShortcut extends StatelessWidget {
+  const _TechnicianShortcut();
+
+  @override
+  Widget build(BuildContext context) {
+    final hasScope =
+        context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() != null;
+    if (!hasScope) return const SizedBox.shrink();
+
+    final session =
+        ProviderScope.containerOf(context, listen: false).read(authSessionProvider);
+    if (!session.isTechnician) return const SizedBox.shrink();
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: GlassSurface(
+        variant: GlassSurfaceVariant.frosted,
+        tier: GlassSurfaceTier.simulated,
+        width: 48,
+        height: 48,
+        borderRadius: BorderRadius.circular(24),
+        tooltip: 'Antrean Teknisi',
+        semanticLabel: 'Antrean Teknisi',
+        onTap: () {
+          LiquidHaptics.tap();
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const AntreanTeknisiPage(),
+            ),
+          );
+        },
+        child: Center(
+          child: Icon(
+            Icons.engineering_outlined,
+            size: 22,
+            color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+          ),
+        ),
       ),
     );
   }

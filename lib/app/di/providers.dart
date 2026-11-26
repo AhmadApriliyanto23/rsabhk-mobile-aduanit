@@ -11,6 +11,8 @@ class AuthSession {
     required this.displayName,
     required this.username,
     this.userId = 0,
+    this.roleId = 0,
+    this.isTeknisi = 0,
     this.isOnDuty = false,
     this.profile,
     this.email = '',
@@ -24,6 +26,8 @@ class AuthSession {
         displayName = '',
         username = '',
         userId = 0,
+        roleId = 0,
+        isTeknisi = 0,
         isOnDuty = false,
         profile = null,
         email = '',
@@ -35,11 +39,15 @@ class AuthSession {
   final String displayName;
   final String username;
   final int userId;
+  final int roleId;
+  final int isTeknisi;
   final bool isOnDuty;
   final UserProfile? profile;
   final String email;
   final String token;
   final DateTime? expiresAt;
+
+  bool get isTechnician => isTeknisi == 1;
 
   bool get needsProfileSetup =>
       isAuthenticated &&
@@ -53,6 +61,8 @@ class AuthSession {
     String? displayName,
     String? username,
     int? userId,
+    int? roleId,
+    int? isTeknisi,
     bool? isOnDuty,
     UserProfile? profile,
     String? email,
@@ -65,6 +75,8 @@ class AuthSession {
       displayName: displayName ?? this.displayName,
       username: username ?? this.username,
       userId: userId ?? this.userId,
+      roleId: roleId ?? this.roleId,
+      isTeknisi: isTeknisi ?? this.isTeknisi,
       isOnDuty: isOnDuty ?? this.isOnDuty,
       profile: profile ?? this.profile,
       email: email ?? this.email,
@@ -101,6 +113,8 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       displayName: stored.displayName,
       username: stored.username,
       userId: stored.userId,
+      roleId: stored.roleId,
+      isTeknisi: stored.isTeknisi,
       isOnDuty: stored.isOnDuty,
       profile: stored.profileJson != null
           ? UserProfile.fromJson(stored.profileJson!)
@@ -117,6 +131,8 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     required String displayName,
     required bool isAdmin,
     int userId = 0,
+    int roleId = 0,
+    int isTeknisi = 0,
     bool isOnDuty = false,
     UserProfile? profile,
     String email = '',
@@ -131,6 +147,8 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       displayName: displayName,
       username: username,
       userId: userId,
+      roleId: roleId,
+      isTeknisi: isTeknisi,
       isOnDuty: isOnDuty,
       profile: profile,
       email: email,
@@ -147,6 +165,8 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
           username: username,
           displayName: displayName,
           isAdmin: isAdmin,
+          roleId: roleId,
+          isTeknisi: isTeknisi,
           isOnDuty: isOnDuty,
           email: email,
           profileJson: profile?.toJson(),

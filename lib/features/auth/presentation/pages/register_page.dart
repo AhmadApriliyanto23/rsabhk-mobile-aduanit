@@ -97,6 +97,8 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
               displayName: user.name,
               isAdmin: user.isAdmin,
               userId: user.id,
+              roleId: user.roleId,
+              isTeknisi: user.isTeknisi,
               isOnDuty: user.isOnDuty,
               profile: user.profile,
               email: user.email,

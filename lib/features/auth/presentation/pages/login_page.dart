@@ -91,6 +91,8 @@ class _LoginPageState extends State<LoginPage> {
 
     bool isAdmin = false;
     int userId = 0;
+    int roleId = 0;
+    int isTeknisi = 0;
     bool isOnDuty = false;
     UserProfile? userProfile;
     String displayName = username;
@@ -105,6 +107,8 @@ class _LoginPageState extends State<LoginPage> {
       );
       isAdmin = user.isAdmin;
       userId = user.id;
+      roleId = user.roleId;
+      isTeknisi = user.isTeknisi;
       isOnDuty = user.isOnDuty;
       userProfile = user.profile;
       displayName = user.name.isNotEmpty ? user.name : user.username;
@@ -170,6 +174,8 @@ class _LoginPageState extends State<LoginPage> {
             displayName: displayName,
             isAdmin: isAdmin,
             userId: userId,
+            roleId: roleId,
+            isTeknisi: isTeknisi,
             isOnDuty: isOnDuty,
             profile: userProfile,
             email: email,

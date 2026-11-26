@@ -11,6 +11,8 @@ class StoredSession {
     required this.username,
     required this.displayName,
     required this.isAdmin,
+    this.roleId = 0,
+    this.isTeknisi = 0,
     this.isOnDuty = false,
     this.email = '',
     this.profileJson,
@@ -22,6 +24,8 @@ class StoredSession {
   final String username;
   final String displayName;
   final bool isAdmin;
+  final int roleId;
+  final int isTeknisi;
   final bool isOnDuty;
   final String email;
   final Map<String, dynamic>? profileJson;
@@ -38,6 +42,8 @@ class StoredSession {
         'username': username,
         'displayName': displayName,
         'isAdmin': isAdmin,
+        'roleId': roleId,
+        'isTeknisi': isTeknisi,
         'isOnDuty': isOnDuty,
         'email': email,
         if (profileJson != null) 'profile': profileJson,
@@ -56,6 +62,8 @@ class StoredSession {
       username: username,
       displayName: map['displayName']?.toString() ?? username,
       isAdmin: map['isAdmin'] == true,
+      roleId: (map['roleId'] as num?)?.toInt() ?? 0,
+      isTeknisi: (map['isTeknisi'] as num?)?.toInt() ?? 0,
       isOnDuty: map['isOnDuty'] == true,
       email: map['email']?.toString() ?? '',
       profileJson: rawProfile is Map

@@ -210,13 +210,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Teknisi masuk langsung ke antrean, bukan form pengajuan.
-    expect(find.text('Antrean Teknisi'), findsOneWidget);
-
-    final router = container.read(appRouterProvider);
-    router.go(AppRoutes.home);
-    await tester.pumpAndSettle();
+    // Teknisi masuk langsung ke Dashboard Teknisi (HomePage), bukan langsung ke sub-menu.
     expect(find.byType(HomePage), findsOneWidget);
+    expect(find.text('DASHBOARD TEKNISI IT'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
     expect(find.text('Permintaan'), findsNothing);
 

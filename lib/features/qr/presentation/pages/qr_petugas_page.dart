@@ -145,7 +145,7 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (session.isAdmin || session.isTechnician) ...[
+              if (session.isTechnician) ...[
                 GlassCard(
                   quality: GlassQuality.standard,
                   borderRadius: BorderRadius.circular(24),
@@ -263,13 +263,54 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                       ),
                     const SizedBox(height: 14),
                     Text(
-                      'QR code ini otomatis memuat nama petugas IT yang sedang bertugas dari data sistem dan ikut berubah dinamis saat petugas berganti shift.',
+                      'QR Code resmi Kemenkes RSAB ini memuat nama & ID petugas IT yang sedang bertugas secara otomatis (terverifikasi HMAC server) dan berubah dinamis sesuai shift.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12.5,
                         color: DashboardV2Tokens.subtitleText(context),
                       ),
                     ),
+                    if (_primaryOfficer != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Data Tersemat pada QR (Standar Sistem):',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: accent,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '• Nama Petugas: ${_primaryOfficer!['name'] ?? '-'}\n'
+                              '• ID Petugas: #${_primaryOfficer!['id'] ?? '-'}\n'
+                              '• Status: Aktif Bertugas (Terverifikasi Server)',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.45,
+                                color: DashboardV2Tokens.primaryText(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -10,7 +10,6 @@ import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/auth/presentation/pages/register_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
-import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class LoginPage extends StatefulWidget {
@@ -169,9 +168,7 @@ class _LoginPageState extends State<LoginPage> {
       MaterialPageRoute(
         builder: (context) => isAdmin
             ? AdminDashboardPage(adminName: displayName)
-            : isTeknisi == 1
-                ? const AntreanTeknisiPage()
-                : const HomePage(),
+            : const HomePage(),
       ),
     );
   }

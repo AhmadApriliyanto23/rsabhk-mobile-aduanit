@@ -42,9 +42,11 @@ class AppRoutes {
 }
 
 /// Tujuan utama setiap peran setelah login / saat route publik diakses.
+/// - Admin IT -> Panel Admin (/admin)
+/// - Teknisi IT -> Dashboard Teknisi (/home, bukan langsung ke sub-menu antrean)
+/// - Unit Pelapor -> Beranda Unit (/home)
 String _roleHome(AuthSession session) {
   if (session.isAdmin) return AppRoutes.admin;
-  if (session.isTechnician) return AppRoutes.technicianQueue;
   return AppRoutes.home;
 }
 
@@ -89,10 +91,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.profileSetup;
       }
 
-      // QR petugas hanya untuk Admin IT / Teknisi IT.
-      if (location == AppRoutes.qrPetugas &&
-          !session.isAdmin &&
-          !session.isTechnician) {
+      // QR Petugas On-Duty hanya untuk Teknisi IT (bukan Admin / Pelapor).
+      if (location == AppRoutes.qrPetugas && !session.isTechnician) {
         return _roleHome(session);
       }
 

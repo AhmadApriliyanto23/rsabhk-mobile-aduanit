@@ -23,8 +23,6 @@ import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_pe
 import 'package:req_rsab/features/admin/presentation/widgets/admin_ticket_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
-import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
-import 'package:req_rsab/features/qr/presentation/pages/qr_ruangan_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 /// Panel Admin IT (Liquid Glass v2) — Dashboard Monitoring Komplain IT,
@@ -959,63 +957,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          GlassSurface(
-                            variant: GlassSurfaceVariant.frosted,
-                            tier: GlassSurfaceTier.simulated,
-                            width: 48,
-                            height: 48,
-                            borderRadius: BorderRadius.circular(24),
-                            tooltip: 'QR Stiker Ruangan',
-                            semanticLabel: 'QR Stiker Ruangan',
-                            onTap: () {
-                              LiquidHaptics.tap();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const QrRuanganPage(),
-                                ),
-                              );
-                            },
-                            child: Center(
-                              child: Icon(
-                                Icons.qr_code_scanner_rounded,
-                                size: 22,
-                                color: isDark
-                                    ? Colors.white
-                                    : DashboardV2Tokens.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          GlassSurface(
-                            variant: GlassSurfaceVariant.frosted,
-                            tier: GlassSurfaceTier.simulated,
-                            width: 48,
-                            height: 48,
-                            borderRadius: BorderRadius.circular(24),
-                            tooltip: 'QR Petugas On-Duty',
-                            semanticLabel: 'QR Petugas On-Duty',
-                            onTap: () {
-                              LiquidHaptics.tap();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const QrPetugasPage(),
-                                ),
-                              );
-                            },
-                            child: Center(
-                              child: Icon(
-                                Icons.qr_code_2_rounded,
-                                size: 22,
-                                color: isDark
-                                    ? Colors.white
-                                    : DashboardV2Tokens.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -1038,7 +980,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -1589,40 +1531,46 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       variant: GlassSurfaceVariant.frosted,
       tier: GlassSurfaceTier.simulated,
       borderRadius: BorderRadius.circular(20),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: accentColor, size: 20),
+            child: Icon(icon, color: accentColor, size: 19),
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: DashboardV2Tokens.subtitleText(context),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: accentColor,
-              height: 1.1,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: accentColor,
+                    height: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

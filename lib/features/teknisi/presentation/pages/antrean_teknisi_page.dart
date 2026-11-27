@@ -1,17 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
-import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
-import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
-import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
-import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
-import 'package:req_rsab/features/teknisi/presentation/pages/riwayat_teknisi_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 /// Helpdesk v3 Tahap 3 — Antrean & tiket aktif Teknisi IT.
@@ -524,57 +518,9 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
         subtitle: const Text('Klaim, proses, dan selesaikan tiket IT'),
         actions: [
           IconButton(
-            tooltip: 'QR Saya (Teknisi)',
-            icon: const Icon(Icons.qr_code_2_rounded),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const QrPetugasPage()),
-              ).then((_) => _load());
-            },
-          ),
-          IconButton(
-            tooltip: 'Riwayat Teknisi',
-            icon: const Icon(Icons.history_rounded),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const RiwayatTeknisiPage()),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Beranda Teknisi',
-            icon: const Icon(Icons.dashboard_outlined),
-            onPressed: () {
-              final router = GoRouter.maybeOf(context);
-              if (router != null) {
-                router.go(AppRoutes.home);
-                return;
-              }
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const HomePage()),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Keluar',
-            icon: const Icon(Icons.logout_rounded),
-            onPressed: () async {
-              final confirmed = await showLogoutConfirmDialog(context);
-              if (!confirmed || !context.mounted) return;
-              final router = GoRouter.maybeOf(context);
-              if (router != null) {
-                ref.read(authSessionProvider.notifier).signOut();
-                router.go(AppRoutes.login);
-                return;
-              }
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginPage()),
-              );
-            },
+            tooltip: 'Muat Ulang',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _isLoading ? null : _load,
           ),
         ],
       ),

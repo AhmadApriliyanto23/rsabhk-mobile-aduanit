@@ -16,7 +16,6 @@ import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
-import 'package:req_rsab/features/qr/presentation/pages/qr_ruangan_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/riwayat_teknisi_page.dart';
@@ -163,7 +162,10 @@ class _HomePageState extends ConsumerState<_HomePageView> {
     final isTeknisiHome = role == _HomeRole.teknisi;
     final isAdminHome = role == _HomeRole.admin;
 
-    // Menu mengikuti peran: teknisi menjawab tiket, bukan mengajukan tiket.
+    // Menu mengikuti peran:
+    // - Teknisi: Beranda (Dashboard), Antrean, QR Saya, Riwayat (tanpa menu duplikat)
+    // - Admin: Beranda, Panel Admin, Laporan Rating, Status
+    // - Pelapor: Beranda, Permintaan, Status, Komplain
     final navItems = isTeknisiHome
         ? const [
             GlassNavItem(
@@ -177,14 +179,14 @@ class _HomePageState extends ConsumerState<_HomePageView> {
               label: 'Antrean',
             ),
             GlassNavItem(
+              icon: Icons.qr_code_2_rounded,
+              selectedIcon: Icons.qr_code_2_rounded,
+              label: 'QR Saya',
+            ),
+            GlassNavItem(
               icon: Icons.history_rounded,
               selectedIcon: Icons.history_rounded,
               label: 'Riwayat',
-            ),
-            GlassNavItem(
-              icon: Icons.pending_actions_outlined,
-              selectedIcon: Icons.pending_actions_rounded,
-              label: 'Status',
             ),
           ]
         : isAdminHome
@@ -198,11 +200,6 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                   icon: Icons.admin_panel_settings_outlined,
                   selectedIcon: Icons.admin_panel_settings_rounded,
                   label: 'Panel Admin',
-                ),
-                GlassNavItem(
-                  icon: Icons.qr_code_scanner_rounded,
-                  selectedIcon: Icons.qr_code_scanner_rounded,
-                  label: 'QR Ruangan',
                 ),
                 GlassNavItem(
                   icon: Icons.pending_actions_outlined,
@@ -262,17 +259,15 @@ class _HomePageState extends ConsumerState<_HomePageView> {
               break;
             case 2:
               if (isTeknisiHome) {
-                _navigateTo(const RiwayatTeknisiPage(), index);
-              } else if (isAdminHome) {
-                _navigateTo(const QrRuanganPage(), index);
+                _navigateTo(const QrPetugasPage(), index);
               } else {
                 _navigateTo(const CekStatusPage(), index);
               }
               break;
             case 3:
               _navigateTo(
-                isTeknisiHome || isAdminHome
-                    ? const CekStatusPage()
+                isTeknisiHome
+                    ? const RiwayatTeknisiPage()
                     : const KomplainFormPage(),
                 index,
               );
@@ -352,65 +347,73 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const _AdminShortcut(),
-                          const _TechnicianShortcut(),
-                          GlassSurface(
-                            variant: GlassSurfaceVariant.frosted,
-                            tier: GlassSurfaceTier.simulated,
-                            width: 48,
-                            height: 48,
-                            borderRadius: BorderRadius.circular(24),
-                            tooltip: 'Tiket Saya',
-                            semanticLabel: 'Tiket Saya',
-                            onTap: () {
-                              LiquidHaptics.tap();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const MyTicketsPage(),
+                          // Tiket Saya hanya untuk Unit Pelapor (bukan Teknisi / Admin)
+                          if (!isTeknisiHome && !isAdminHome) ...[
+                            GlassSurface(
+                              variant: GlassSurfaceVariant.frosted,
+                              tier: GlassSurfaceTier.simulated,
+                              width: 48,
+                              height: 48,
+                              borderRadius: BorderRadius.circular(24),
+                              tooltip: 'Tiket Saya',
+                              semanticLabel: 'Tiket Saya',
+                              onTap: () {
+                                LiquidHaptics.tap();
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const MyTicketsPage(),
+                                  ),
+                                );
+                              },
+                              child: Center(
+                                child: Icon(
+                                  Icons.confirmation_number_outlined,
+                                  size: 22,
+                                  color: isDark
+                                      ? Colors.white
+                                      : DashboardV2Tokens.textPrimary,
                                 ),
-                              );
-                            },
-                            child: Center(
-                              child: Icon(
-                                Icons.confirmation_number_outlined,
-                                size: 22,
-                                color: isDark
-                                    ? Colors.white
-                                    : DashboardV2Tokens.textPrimary,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          const _TechnicianQrShortcut(),
-                          const SizedBox(width: 6),
-                          GlassSurface(
-                            variant: GlassSurfaceVariant.frosted,
-                            tier: GlassSurfaceTier.simulated,
-                            width: 48,
-                            height: 48,
-                            borderRadius: BorderRadius.circular(24),
-                            tooltip: 'Profil Saya',
-                            semanticLabel: 'Profil Saya',
-                            onTap: () {
-                              LiquidHaptics.tap();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const ProfilePage(),
+                            const SizedBox(width: 8),
+                          ],
+                          // QR Saya khusus Teknisi di header (agar mudah di-scan cepat oleh unit)
+                          if (isTeknisiHome) ...[
+                            const _TechnicianQrShortcut(),
+                            const SizedBox(width: 8),
+                          ],
+                          // Profil Saya hanya untuk Unit Pelapor & Teknisi (non-Admin)
+                          if (!isAdminHome) ...[
+                            GlassSurface(
+                              variant: GlassSurfaceVariant.frosted,
+                              tier: GlassSurfaceTier.simulated,
+                              width: 48,
+                              height: 48,
+                              borderRadius: BorderRadius.circular(24),
+                              tooltip: 'Profil Saya',
+                              semanticLabel: 'Profil Saya',
+                              onTap: () {
+                                LiquidHaptics.tap();
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const ProfilePage(),
+                                  ),
+                                );
+                              },
+                              child: Center(
+                                child: Icon(
+                                  Icons.person_outline_rounded,
+                                  size: 22,
+                                  color: isDark
+                                      ? Colors.white
+                                      : DashboardV2Tokens.textPrimary,
                                 ),
-                              );
-                            },
-                            child: Center(
-                              child: Icon(
-                                Icons.person_outline_rounded,
-                                size: 22,
-                                color: isDark
-                                    ? Colors.white
-                                    : DashboardV2Tokens.textPrimary,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
+                            const SizedBox(width: 8),
+                          ],
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.premium,
@@ -465,7 +468,11 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'DASHBOARD',
+                          isTeknisiHome
+                              ? 'DASHBOARD TEKNISI IT'
+                              : isAdminHome
+                                  ? 'DASHBOARD ADMIN IT'
+                                  : 'DASHBOARD',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -477,11 +484,13 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                         Semantics(
                           header: true,
                           child: Text(
-                            'Portal Layanan IT',
+                            isTeknisiHome
+                                ? 'Halo, ${session.displayName.isEmpty ? "Teknisi IT" : session.displayName}'
+                                : 'Portal Layanan IT',
                             style: TextStyle(
-                              fontSize: 28,
+                              fontSize: 26,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: -0.56,
+                              letterSpacing: -0.5,
                               height: 1.15,
                               color: DashboardV2Tokens.primaryText(context),
                             ),
@@ -489,9 +498,13 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'RSAB Harapan Kita',
+                          isTeknisiHome
+                              ? (session.isOnDuty
+                                  ? 'Status: Aktif Bertugas (Nama tampil di QR Sistem)'
+                                  : 'Status: Tidak Bertugas • Ketuk QR Saya untuk aktifkan shift')
+                              : 'RSAB Harapan Kita',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w600,
                             color: DashboardV2Tokens.subheadingText(context),
                           ),
@@ -791,6 +804,105 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                       ),
                     ),
                   ),
+                  if (isTeknisiHome) ...[
+                    const SizedBox(height: 14),
+                    LiquidStaggeredEntrance(
+                      index: 3,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: GlassSurface(
+                              variant: GlassSurfaceVariant.frosted,
+                              tier: GlassSurfaceTier.simulated,
+                              borderRadius: BorderRadius.circular(20),
+                              padding: const EdgeInsets.all(14),
+                              onTap: () => _navigateTo(
+                                const QrPetugasPage(),
+                                2,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.qr_code_2_rounded,
+                                    color: DashboardV2Tokens.primaryIcon(context),
+                                    size: 22,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'QR Petugas Saya',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: DashboardV2Tokens.primaryText(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    session.isOnDuty
+                                        ? 'On-Duty Aktif'
+                                        : 'Aktifkan Shift',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: DashboardV2Tokens.subtitleText(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: GlassSurface(
+                              variant: GlassSurfaceVariant.frosted,
+                              tier: GlassSurfaceTier.simulated,
+                              borderRadius: BorderRadius.circular(20),
+                              padding: const EdgeInsets.all(14),
+                              onTap: () => _navigateTo(
+                                const RiwayatTeknisiPage(),
+                                3,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.history_rounded,
+                                    color: DashboardV2Tokens.primaryIcon(context),
+                                    size: 22,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Riwayat & Rating',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: DashboardV2Tokens.primaryText(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Lihat ulasan user',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: DashboardV2Tokens.subtitleText(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -922,53 +1034,6 @@ class _AdminShortcut extends StatelessWidget {
         child: Center(
           child: Icon(
             Icons.admin_panel_settings_outlined,
-            size: 22,
-            color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Pintasan antrean teknisi. Aman dipakai pada widget test tanpa ProviderScope.
-class _TechnicianShortcut extends StatelessWidget {
-  const _TechnicianShortcut();
-
-  @override
-  Widget build(BuildContext context) {
-    final hasScope =
-        context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
-        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() != null;
-    if (!hasScope) return const SizedBox.shrink();
-
-    final session =
-        ProviderScope.containerOf(context, listen: false).read(authSessionProvider);
-    if (!session.isTechnician) return const SizedBox.shrink();
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: GlassSurface(
-        variant: GlassSurfaceVariant.frosted,
-        tier: GlassSurfaceTier.simulated,
-        width: 48,
-        height: 48,
-        borderRadius: BorderRadius.circular(24),
-        tooltip: 'Antrean Teknisi',
-        semanticLabel: 'Antrean Teknisi',
-        onTap: () {
-          LiquidHaptics.tap();
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const AntreanTeknisiPage(),
-            ),
-          );
-        },
-        child: Center(
-          child: Icon(
-            Icons.engineering_outlined,
             size: 22,
             color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
           ),

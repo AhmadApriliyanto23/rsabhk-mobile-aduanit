@@ -283,7 +283,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byTooltip('QR Saya (Teknisi)'), findsNothing);
+    expect(find.text('QR Saya'), findsNothing);
 
     container.read(authSessionProvider.notifier).signIn(
           username: 'teknisi',
@@ -292,6 +292,6 @@ void main() {
           isTeknisi: 1,
         );
     await tester.pumpAndSettle();
-    expect(find.byTooltip('QR Saya (Teknisi)'), findsOneWidget);
+    expect(find.text('QR Saya'), findsOneWidget);
   });
 }

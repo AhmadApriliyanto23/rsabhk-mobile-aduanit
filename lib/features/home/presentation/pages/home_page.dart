@@ -47,6 +47,8 @@ class _HomePageState extends ConsumerState<_HomePageView> {
   int _queueAvailable = 0;
   int _queueActive = 0;
   int _queuePending = 0;
+  bool _isTogglingDuty = false;
+  List<Map<String, dynamic>> _techHighlightTickets = const [];
   bool _summarySynced = false;
   bool _queueSynced = false;
   bool _summaryError = false;
@@ -120,17 +122,51 @@ class _HomePageState extends ConsumerState<_HomePageView> {
   Future<void> _loadQueueSummary() async {
     if (mounted) setState(() => _queueError = false);
     try {
-      final queue = await ApiService.instance.getTechnicianQueue();
+      final queue = await ref.read(apiServiceProvider).getTechnicianQueue();
       if (!mounted) return;
+      final highlights = <Map<String, dynamic>>[
+        ...queue.mine,
+        ...queue.available,
+      ].take(3).toList();
       setState(() {
         _queueAvailable = queue.availableCount;
         _queueActive = queue.activeCount;
         _queuePending = queue.pendingCount;
+        _techHighlightTickets = highlights;
         _queueSynced = true;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => _queueError = true);
+    }
+  }
+
+  Future<void> _toggleOnDutyFromHome(bool nextValue) async {
+    if (_isTogglingDuty) return;
+    setState(() => _isTogglingDuty = true);
+    try {
+      await ref.read(apiServiceProvider).toggleAdminOnDuty(isOnDuty: nextValue);
+      if (!mounted) return;
+      ref.read(authSessionProvider.notifier).setOnDuty(nextValue);
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: nextValue
+            ? 'Shift On-Duty aktif — nama Anda otomatis tampil di QR Petugas.'
+            : 'Shift On-Duty dinonaktifkan.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Gagal mengubah status bertugas: $e',
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+    } finally {
+      if (mounted) setState(() => _isTogglingDuty = false);
     }
   }
 
@@ -378,12 +414,7 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                             ),
                             const SizedBox(width: 8),
                           ],
-                          // QR Saya khusus Teknisi di header (agar mudah di-scan cepat oleh unit)
-                          if (isTeknisiHome) ...[
-                            const _TechnicianQrShortcut(),
-                            const SizedBox(width: 8),
-                          ],
-                          // Profil Saya hanya untuk Unit Pelapor & Teknisi (non-Admin)
+                          // Profil Saya untuk Unit Pelapor & Teknisi (non-Admin)
                           if (!isAdminHome) ...[
                             GlassSurface(
                               variant: GlassSurfaceVariant.frosted,
@@ -518,20 +549,22 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                   // 3. Hero CTA Utama (tinted BackdropFilter #2)
                   LiquidStaggeredEntrance(
                     index: 1,
-                    child: GlassSurface(
+                    child: isTeknisiHome
+                        ? _buildTechnicianHeroCard(context, session)
+                        : GlassSurface(
                       variant: GlassSurfaceVariant.tinted,
                       tier: GlassSurfaceTier.premium,
                       borderRadius: BorderRadius.circular(28),
                       constraints: const BoxConstraints(minHeight: 104),
                       padding: const EdgeInsets.all(18),
                       onTap: () => _navigateTo(
-                        isTeknisiHome
-                            ? const AntreanTeknisiPage()
-                            : isAdminHome
-                                ? AdminDashboardPage(
-                                    adminName: session.displayName.isEmpty ? 'Admin IT' : session.displayName,
-                                  )
-                                : const RequestFormPage(),
+                        isAdminHome
+                            ? AdminDashboardPage(
+                                adminName: session.displayName.isEmpty
+                                    ? 'Admin IT'
+                                    : session.displayName,
+                              )
+                            : const RequestFormPage(),
                         1,
                       ),
                       child: Row(
@@ -548,11 +581,9 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                               ),
                             ),
                             child: Icon(
-                              isTeknisiHome
-                                  ? Icons.support_agent_rounded
-                                  : isAdminHome
-                                      ? Icons.admin_panel_settings_outlined
-                                      : Icons.note_add_outlined,
+                              isAdminHome
+                                  ? Icons.admin_panel_settings_outlined
+                                  : Icons.note_add_outlined,
                               color: Colors.white,
                               size: 22,
                             ),
@@ -564,11 +595,9 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  isTeknisiHome
-                                      ? 'Jawab Kendala User'
-                                      : isAdminHome
-                                          ? 'Panel Monitoring Admin'
-                                          : 'Request Permintaan Baru',
+                                  isAdminHome
+                                      ? 'Panel Monitoring Admin'
+                                      : 'Request Permintaan Baru',
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -578,11 +607,9 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  isTeknisiHome
-                                      ? 'Lihat antrean tiket dan tangani kendala yang masuk'
-                                      : isAdminHome
-                                          ? 'Monitoring, master data, dan laporan rating'
-                                          : 'Buat dan ajukan permintaan layanan IT baru',
+                                  isAdminHome
+                                      ? 'Monitoring, master data, dan laporan rating'
+                                      : 'Buat dan ajukan permintaan layanan IT baru',
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w500,
@@ -808,98 +835,175 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                     const SizedBox(height: 14),
                     LiquidStaggeredEntrance(
                       index: 3,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GlassSurface(
-                              variant: GlassSurfaceVariant.frosted,
-                              tier: GlassSurfaceTier.simulated,
-                              borderRadius: BorderRadius.circular(20),
-                              padding: const EdgeInsets.all(14),
-                              onTap: () => _navigateTo(
-                                const QrPetugasPage(),
-                                2,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    Icons.qr_code_2_rounded,
-                                    color: DashboardV2Tokens.primaryIcon(context),
-                                    size: 22,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'QR Petugas Saya',
+                      child: GlassSurface(
+                        variant: GlassSurfaceVariant.frosted,
+                        tier: GlassSurfaceTier.simulated,
+                        borderRadius: BorderRadius.circular(24),
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.bolt_rounded,
+                                  size: 19,
+                                  color: DashboardV2Tokens.primaryIcon(context),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Tiket Prioritas Saat Ini',
                                     style: TextStyle(
-                                      fontSize: 13.5,
+                                      fontSize: 14.5,
                                       fontWeight: FontWeight.w700,
                                       color: DashboardV2Tokens.primaryText(
                                         context,
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    session.isOnDuty
-                                        ? 'On-Duty Aktif'
-                                        : 'Aktifkan Shift',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: DashboardV2Tokens.subtitleText(
-                                        context,
-                                      ),
+                                ),
+                                TextButton(
+                                  onPressed: () => _navigateTo(
+                                    const AntreanTeknisiPage(),
+                                    1,
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
                                     ),
                                   ),
-                                ],
-                              ),
+                                  child: const Text('Buka Antrean'),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: GlassSurface(
-                              variant: GlassSurfaceVariant.frosted,
-                              tier: GlassSurfaceTier.simulated,
-                              borderRadius: BorderRadius.circular(20),
-                              padding: const EdgeInsets.all(14),
-                              onTap: () => _navigateTo(
-                                const RiwayatTeknisiPage(),
-                                3,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    Icons.history_rounded,
-                                    color: DashboardV2Tokens.primaryIcon(context),
-                                    size: 22,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'Riwayat & Rating',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: DashboardV2Tokens.primaryText(
-                                        context,
+                            const SizedBox(height: 8),
+                            if (_techHighlightTickets.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.verified_rounded,
+                                      size: 20,
+                                      color: LiquidGlassTokens
+                                          .accentGreenAccessible,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        'Semua antrean bersih. Belum ada tiket aktif atau menunggu klaim saat ini.',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: DashboardV2Tokens.subtitleText(
+                                            context,
+                                          ),
+                                        ),
                                       ),
                                     ),
+                                  ],
+                                ),
+                              )
+                            else
+                              ..._techHighlightTickets.map((ticket) {
+                                final no = ticket['ticket_no']?.toString() ?? '-';
+                                final title = (ticket['kerusakan'] ??
+                                        ticket['permintaan'] ??
+                                        'Komplain IT')
+                                    .toString();
+                                final unit =
+                                    ticket['unit_kerja']?.toString() ?? '-';
+                                final status =
+                                    ticket['status']?.toString() ?? '-';
+                                final remaining =
+                                    (ticket['remaining_seconds'] as num?)
+                                            ?.toInt() ??
+                                        0;
+                                final expired = ticket['is_expired'] == true;
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () => _navigateTo(
+                                    const AntreanTeknisiPage(),
+                                    1,
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Lihat ulasan user',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: DashboardV2Tokens.subtitleText(
-                                        context,
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? Colors.white.withValues(alpha: 0.06)
+                                          : Colors.white.withValues(alpha: 0.72),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: isDark
+                                            ? Colors.white
+                                                .withValues(alpha: 0.14)
+                                            : Colors.white,
                                       ),
                                     ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                '#$no • $unit',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: DashboardV2Tokens
+                                                      .primaryIcon(context),
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              status,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: DashboardV2Tokens
+                                                    .subtitleText(context),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: DashboardV2Tokens.primaryText(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                        if (expired || remaining > 0) ...[
+                                          const SizedBox(height: 6),
+                                          TicketCountdownBadge(
+                                            remainingSeconds: remaining,
+                                            isExpired: expired,
+                                            isPaused:
+                                                ticket['is_timer_paused'] ==
+                                                    true,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                                );
+                              }),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -908,6 +1012,114 @@ class _HomePageState extends ConsumerState<_HomePageView> {
             ),
           ),
         ),
+      ),
+    );
+  }
+  /// Kartu Shift & Aksi Cepat Teknisi (1 kontrol On-Duty live + 1 CTA utama, tanpa duplikasi menu).
+  Widget _buildTechnicianHeroCard(BuildContext context, AuthSession session) {
+    return GlassSurface(
+      variant: GlassSurfaceVariant.tinted,
+      tier: GlassSurfaceTier.premium,
+      borderRadius: BorderRadius.circular(28),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(
+                  session.isOnDuty
+                      ? Icons.verified_user_rounded
+                      : Icons.person_off_outlined,
+                  color: Colors.white,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Status Shift Bertugas',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      session.isOnDuty
+                          ? 'On-Duty Aktif • Nama termuat di QR Sistem'
+                          : 'Off-Duty • Aktifkan saat mulai piket',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: DashboardV2Tokens.tintedSubtitle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch.adaptive(
+                value: session.isOnDuty,
+                activeThumbColor: Colors.white,
+                activeTrackColor: LiquidGlassTokens.webMintEmerald,
+                onChanged: _isTogglingDuty ? null : _toggleOnDutyFromHome,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _navigateTo(const AntreanTeknisiPage(), 1),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.28),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.support_agent_rounded,
+                    color: Colors.white,
+                    size: 19,
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Jawab Kendala User',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1037,48 +1249,6 @@ class _AdminShortcut extends StatelessWidget {
             size: 22,
             color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// QR "Saya" teknisi tetap tersedia; pelapor tidak melihat pintasan ini lagi.
-class _TechnicianQrShortcut extends StatelessWidget {
-  const _TechnicianQrShortcut();
-
-  @override
-  Widget build(BuildContext context) {
-    final hasScope =
-        context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
-        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() != null;
-    if (!hasScope) return const SizedBox.shrink();
-
-    final session =
-        ProviderScope.containerOf(context, listen: false).read(authSessionProvider);
-    if (!session.isTechnician) return const SizedBox.shrink();
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GlassSurface(
-      variant: GlassSurfaceVariant.frosted,
-      tier: GlassSurfaceTier.simulated,
-      width: 48,
-      height: 48,
-      borderRadius: BorderRadius.circular(24),
-      tooltip: 'QR Saya (Teknisi)',
-      semanticLabel: 'QR Saya (Teknisi)',
-      onTap: () {
-        LiquidHaptics.tap();
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const QrPetugasPage()),
-        );
-      },
-      child: Center(
-        child: Icon(
-          Icons.qr_code_2_rounded,
-          size: 22,
-          color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
         ),
       ),
     );

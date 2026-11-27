@@ -72,16 +72,21 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
   String _num(dynamic value) =>
       value == null ? '-' : (value is num ? value.toString() : value.toString());
 
+  Map<String, dynamic> _asMap(dynamic raw) {
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return const {};
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final distribution = _report['distribution'] as Map? ?? const {};
+    final distribution = _asMap(_report['distribution']);
     final totalRated = (_report['total_rated'] as num?)?.toDouble() ?? 0;
     final perTeknisi = (_report['per_teknisi'] as List? ?? [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
-    final categories = _report['categories'] as Map? ?? const {};
+    final categories = _asMap(_report['categories']);
     final recent = (_report['recent'] as List? ?? [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))

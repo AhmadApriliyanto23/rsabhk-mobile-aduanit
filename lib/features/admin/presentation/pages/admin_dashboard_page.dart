@@ -714,8 +714,8 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       _currentTabIndex = switch (section) {
         AdminSection.dashboardKomplain || AdminSection.laporanKomplain => 0,
         AdminSection.listPermintaan => 1,
-        AdminSection.monitoringSmart || AdminSection.monitoringSerenic => 2,
-        AdminSection.masterUser || AdminSection.masterAplikasi => 3,
+        AdminSection.monitoringSmart || AdminSection.monitoringSerenic => 3,
+        AdminSection.masterUser || AdminSection.masterAplikasi => 4,
       };
       _isNavVisible = true;
     });
@@ -803,6 +803,11 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         badge: openFollowUpCount > 0 ? '$openFollowUpCount' : null,
       ),
       const GlassNavItem(
+        icon: Icons.star_outline_rounded,
+        selectedIcon: Icons.star_rounded,
+        label: 'Rating',
+      ),
+      const GlassNavItem(
         icon: Icons.monitor_heart_outlined,
         selectedIcon: Icons.monitor_heart_rounded,
         label: 'Monitoring',
@@ -826,11 +831,11 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
     // Sub-tab 2 pilihan HANYA untuk tab yang memang memiliki sub-halaman
     final List<(String, AdminSection)>? activeSubTabs = switch (_currentTabIndex) {
-      2 => const [
+      3 => const [
           ('Smart', AdminSection.monitoringSmart),
           ('Serenic', AdminSection.monitoringSerenic),
         ],
-      3 => const [
+      4 => const [
           ('User', AdminSection.masterUser),
           ('Aplikasi SIMRS', AdminSection.masterAplikasi),
         ],
@@ -853,9 +858,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               _selectSection(AdminSection.listPermintaan);
               break;
             case 2:
-              _selectSection(AdminSection.monitoringSmart);
+              LiquidHaptics.tap();
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RatingReportPage()),
+              );
               break;
             case 3:
+              _selectSection(AdminSection.monitoringSmart);
+              break;
+            case 4:
               _selectSection(AdminSection.masterUser);
               break;
           }
@@ -930,34 +942,6 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          GlassSurface(
-                            variant: GlassSurfaceVariant.frosted,
-                            tier: GlassSurfaceTier.simulated,
-                            width: 48,
-                            height: 48,
-                            borderRadius: BorderRadius.circular(24),
-                            tooltip: 'Laporan Rating',
-                            semanticLabel: 'Laporan Rating',
-                            onTap: () {
-                              LiquidHaptics.tap();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const RatingReportPage(),
-                                ),
-                              );
-                            },
-                            child: Center(
-                              child: Icon(
-                                Icons.star_rate_rounded,
-                                size: 22,
-                                color: isDark
-                                    ? Colors.white
-                                    : DashboardV2Tokens.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,

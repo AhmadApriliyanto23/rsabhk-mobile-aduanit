@@ -195,6 +195,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           noTelepon: noTeleponController.text.trim(),
           extension: extensionController.text.trim(),
           ruangan: _scannedRoom?.ruangan,
+          qrPayload: _scannedRoom?.qrPayload,
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
@@ -206,6 +207,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           noTelepon: noTeleponController.text.trim(),
           extension: extensionController.text.trim(),
           ruangan: _scannedRoom?.ruangan,
+          qrPayload: _scannedRoom?.qrPayload,
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
@@ -726,7 +728,8 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
 
                         const SizedBox(height: 20),
 
-                        // 3. No Telepon
+                        // 3 & 4. No Telepon & Extension (otomatis tersembunyi bila profil sudah lengkap)
+                        if (_showIdentityFields) ...[
                         buildLabel('No Telepon'),
                         LiquidFocusGlow(
                           child: TextFormField(
@@ -792,6 +795,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         ),
 
                         const SizedBox(height: 20),
+                        ],
 
                         // 5. Judul kerusakan
                         buildLabel('Judul kerusakan'),

@@ -10,3 +10,4 @@ export 'glass_dropdown.dart';
 export 'glass_sheet.dart';
 export 'glass_snackbar.dart';
 export 'glass_text_field.dart';
+export 'ticket_countdown_badge.dart';

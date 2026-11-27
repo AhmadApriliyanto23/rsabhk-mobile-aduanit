@@ -99,17 +99,20 @@ class TechnicianQueueResult {
   const TechnicianQueueResult({
     required this.available,
     required this.mine,
+    this.teamActive = const [],
     required this.summary,
     required this.meta,
   });
 
   final List<Map<String, dynamic>> available;
   final List<Map<String, dynamic>> mine;
+  final List<Map<String, dynamic>> teamActive;
   final Map<String, dynamic> summary;
   final Map<String, dynamic> meta;
 
   int get availableCount => (summary['available'] as num?)?.toInt() ?? 0;
   int get activeCount => (summary['active'] as num?)?.toInt() ?? 0;
+  int get teamActiveCount => (summary['team_active'] as num?)?.toInt() ?? 0;
   int get pendingCount => (summary['pending'] as num?)?.toInt() ?? 0;
   int get nearExpiredCount => (summary['near_expired'] as num?)?.toInt() ?? 0;
 }
@@ -166,6 +169,7 @@ class RoomScanResult {
     required this.kode,
     required this.officer,
     required this.isOnDuty,
+    this.qrPayload,
   });
 
   final String ruangan;
@@ -173,11 +177,12 @@ class RoomScanResult {
   final String? kode;
   final Map<String, dynamic>? officer;
   final bool isOnDuty;
+  final String? qrPayload;
 
   int? get officerId => (officer?['id'] as num?)?.toInt();
   String? get officerName => officer?['name']?.toString();
 
-  factory RoomScanResult.fromJson(Map<String, dynamic> raw) {
+  factory RoomScanResult.fromJson(Map<String, dynamic> raw, {String? qrPayload}) {
     final officerRaw = raw['officer'];
     return RoomScanResult(
       ruangan: raw['ruangan']?.toString() ?? '',
@@ -187,6 +192,7 @@ class RoomScanResult {
           ? Map<String, dynamic>.from(officerRaw)
           : null,
       isOnDuty: raw['is_on_duty'] == true,
+      qrPayload: qrPayload ?? raw['qr_payload']?.toString(),
     );
   }
 }
@@ -468,6 +474,7 @@ class ApiService {
     required String noTelepon,
     String? extension,
     String? ruangan,
+    String? qrPayload,
     required String kerusakan,
     required String keterangan,
   }) async {
@@ -480,6 +487,8 @@ class ApiService {
       if (extension != null && extension.isNotEmpty) 'extension': extension,
       if (ruangan != null && ruangan.trim().isNotEmpty)
         'ruangan': ruangan.trim(),
+      if (qrPayload != null && qrPayload.trim().isNotEmpty)
+        'qr_payload': qrPayload.trim(),
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });
@@ -505,6 +514,7 @@ class ApiService {
     required String noTelepon,
     String? extension,
     String? ruangan,
+    String? qrPayload,
     required String kerusakan,
     required String keterangan,
   }) async {
@@ -517,6 +527,8 @@ class ApiService {
       if (extension != null && extension.isNotEmpty) 'extension': extension,
       if (ruangan != null && ruangan.trim().isNotEmpty)
         'ruangan': ruangan.trim(),
+      if (qrPayload != null && qrPayload.trim().isNotEmpty)
+        'qr_payload': qrPayload.trim(),
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });
@@ -661,9 +673,28 @@ class ApiService {
     return TechnicianQueueResult(
       available: normalize('available'),
       mine: normalize('mine'),
+      teamActive: normalize('team_active'),
       summary: Map<String, dynamic>.from(data['summary'] as Map? ?? {}),
       meta: Map<String, dynamic>.from(res['meta'] as Map? ?? {}),
     );
+  }
+
+  /// Fitur 5: Teknisi kedua bergabung menangani tiket Proses (mencatat assigned_at untuk aturan rating 10 menit).
+  Future<Map<String, dynamic>> joinKomplain(String ticketNo) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/join',
+      const <String, dynamic>{},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  /// Fitur 3: Ambil isi catatan kendala dalam format file teks (.txt).
+  Future<Map<String, dynamic>> getPendingNoteTxt(String ticketNo) async {
+    final res = await _api.get(
+      'komplain/${Uri.encodeComponent(ticketNo)}/catatan-txt',
+      query: const {'format': 'json'},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
   /// Riwayat tiket yang pernah ditangani teknisi + rating yang diterima.
@@ -823,13 +854,25 @@ class ApiService {
         .toList();
   }
 
-  /// v3 Tahap 4: validasi QR ruangan; petugas on-duty diputuskan server.
+  /// v3 Tahap 4: validasi QR ruangan atau QR Petugas On-Duty; petugas diverifikasi server.
   Future<RoomScanResult> scanRoomQr(String payload) async {
     final res = await _api.postJson('qr/ruangan/scan', {
       'qr_payload': payload.trim(),
     });
     return RoomScanResult.fromJson(
       Map<String, dynamic>.from(res['data'] as Map? ?? {}),
+      qrPayload: payload.trim(),
+    );
+  }
+
+  /// Fitur 1: Verifikasi QR Petugas On-Duty (`rsab_it_duty`) bertanda tangan HMAC.
+  Future<RoomScanResult> verifyDutyQr(String payload) async {
+    final res = await _api.postJson('qr/verify', {
+      'qr_payload': payload.trim(),
+    });
+    return RoomScanResult.fromJson(
+      Map<String, dynamic>.from(res['data'] as Map? ?? {}),
+      qrPayload: payload.trim(),
     );
   }
 

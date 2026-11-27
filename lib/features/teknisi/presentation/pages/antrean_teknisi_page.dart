@@ -33,7 +33,7 @@ class _AntreanTeknisiView extends ConsumerStatefulWidget {
 }
 
 class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
-  int _tabIndex = 0; // 0: Antrean tersedia, 1: Tiket saya (aktif)
+  int _tabIndex = 0; // 0: Antrean tersedia, 1: Tiket saya (aktif), 2: Tim aktif (join)
   bool _isLoading = true;
   String? _error;
   TechnicianQueueResult? _result;
@@ -69,15 +69,6 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
 
   String _ticketKey(Map<String, dynamic> ticket) =>
       ticket['key']?.toString() ?? 'komplain-${ticket['id']}';
-
-  String _formatRemaining(dynamic raw) {
-    final seconds = (raw as num?)?.toInt();
-    if (seconds == null) return '-';
-    if (seconds <= 0) return 'Hangus';
-    final hours = seconds ~/ 3600;
-    final minutes = (seconds % 3600) ~/ 60;
-    return hours > 0 ? '$hours jam $minutes mnt' : '$minutes mnt';
-  }
 
   Future<void> _runAction({
     required String key,
@@ -212,6 +203,54 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     );
   }
 
+  Future<void> _join(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    await _runAction(
+      key: _ticketKey(ticket),
+      successMessage:
+          'Anda bergabung menangani tiket #$no (tercatat untuk evaluasi rating 10 menit).',
+      action: () =>
+          ref.read(apiServiceProvider).joinKomplain(no).then((_) {}),
+    );
+  }
+
+  Future<void> _viewPendingNoteTxt(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    try {
+      final data = await ref.read(apiServiceProvider).getPendingNoteTxt(no);
+      if (!mounted) return;
+      final content = data['content']?.toString() ?? '-';
+      final filename = data['filename']?.toString() ?? 'catatan-$no.txt';
+      await showGlassDialog<void>(
+        context: context,
+        title: Text(filename),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 320),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              content,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+            ),
+          ),
+        ),
+        actions: [
+          GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () => Navigator.pop(context),
+            label: 'Tutup',
+          ),
+        ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Gagal membuka catatan teks: $e',
+        icon: Icons.error_outline_rounded,
+      );
+    }
+  }
+
   Future<void> _pending(Map<String, dynamic> ticket) async {
     final no = ticket['ticket_no']?.toString() ?? '';
     final note = await _askNote(
@@ -286,13 +325,19 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     );
   }
 
-  Widget _buildCard(Map<String, dynamic> ticket, {required bool isAvailable}) {
+  Widget _buildCard(
+    Map<String, dynamic> ticket, {
+    required bool isAvailable,
+    bool isTeamActive = false,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final key = _ticketKey(ticket);
     final busy = _busyKey == key;
     final isPending = ticket['status_id'] == 3 ||
         ticket['status']?.toString().toLowerCase().contains('pending') == true;
+    final isExpired = ticket['is_expired'] == true;
     final paused = ticket['is_timer_paused'] == true;
+    final remaining = (ticket['remaining_seconds'] as num?)?.toInt() ?? 0;
 
     return GlassSurface(
       variant: GlassSurfaceVariant.frosted,
@@ -306,7 +351,11 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
           Row(
             children: [
               Icon(
-                isAvailable ? Icons.assignment_add : Icons.build_outlined,
+                isAvailable
+                    ? Icons.assignment_add
+                    : isTeamActive
+                        ? Icons.group_add_outlined
+                        : Icons.build_outlined,
                 size: 18,
                 color: DashboardV2Tokens.primaryIcon(context),
               ),
@@ -348,25 +397,46 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
               color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Unit: ${ticket['unit_kerja'] ?? '-'} • Sisa: '
-            '${_formatRemaining(ticket['remaining_seconds'])}'
-            '${paused ? ' (dijeda)' : ''}',
-            style: TextStyle(
-              fontSize: 12,
-              color: DashboardV2Tokens.subtitleText(context),
-            ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Unit: ${ticket['unit_kerja'] ?? '-'}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: DashboardV2Tokens.subtitleText(context),
+                ),
+              ),
+              TicketCountdownBadge(
+                remainingSeconds: remaining,
+                isExpired: isExpired,
+                isPaused: paused,
+              ),
+            ],
           ),
           if ((ticket['pending_note']?.toString() ?? '').isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Catatan Kendala (${ticket['pending_note_by'] ?? 'Teknisi'}): ${ticket['pending_note']}',
-              style: TextStyle(
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
-                color: DashboardV2Tokens.subtitleText(context),
-              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Catatan Kendala (${ticket['pending_note_by'] ?? 'Teknisi'}): ${ticket['pending_note']}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                      color: DashboardV2Tokens.subtitleText(context),
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _viewPendingNoteTxt(ticket),
+                  icon: const Icon(Icons.description_outlined, size: 15),
+                  label: const Text('.txt', style: TextStyle(fontSize: 11.5)),
+                ),
+              ],
             ),
           ],
           const SizedBox(height: 12),
@@ -374,8 +444,16 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
             GlassButton(
               variant: GlassButtonVariant.primary,
               isLoading: busy,
-              onPressed: busy ? null : () => _claim(ticket),
-              label: 'Klaim Tiket',
+              onPressed: busy || isExpired ? null : () => _claim(ticket),
+              label: isExpired ? 'Hangus (24j)' : 'Klaim Tiket',
+            )
+          else if (isTeamActive)
+            GlassButton(
+              variant: GlassButtonVariant.primary,
+              icon: Icons.group_add_rounded,
+              isLoading: busy,
+              onPressed: busy || isExpired ? null : () => _join(ticket),
+              label: isExpired ? 'Hangus (24j)' : 'Gabung Tangani',
             )
           else
             Wrap(
@@ -388,7 +466,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                     child: GlassButton(
                       variant: GlassButtonVariant.primary,
                       isLoading: busy,
-                      onPressed: busy ? null : () => _resume(ticket),
+                      onPressed: busy || isExpired ? null : () => _resume(ticket),
                       label: 'Lanjutkan',
                     ),
                   ),
@@ -397,7 +475,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                   child: GlassButton(
                     variant: GlassButtonVariant.glass,
                     isLoading: busy,
-                    onPressed: busy ? null : () => _cancel(ticket),
+                    onPressed: busy || isExpired ? null : () => _cancel(ticket),
                     label: 'Batal',
                   ),
                 ),
@@ -406,7 +484,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                   child: GlassButton(
                     variant: GlassButtonVariant.primary,
                     isLoading: busy,
-                    onPressed: busy ? null : () => _complete(ticket),
+                    onPressed: busy || isExpired ? null : () => _complete(ticket),
                     label: 'Selesai TL',
                   ),
                 ),
@@ -416,7 +494,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                     child: GlassButton(
                       variant: GlassButtonVariant.glass,
                       isLoading: busy,
-                      onPressed: busy ? null : () => _pending(ticket),
+                      onPressed: busy || isExpired ? null : () => _pending(ticket),
                       label: 'Pending',
                     ),
                   ),
@@ -433,7 +511,12 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     final summary = _result?.summary ?? const {};
     final available = _result?.available ?? const [];
     final mine = _result?.mine ?? const [];
-    final items = _tabIndex == 0 ? available : mine;
+    final teamActive = _result?.teamActive ?? const [];
+    final items = _tabIndex == 0
+        ? available
+        : _tabIndex == 1
+            ? mine
+            : teamActive;
 
     return GlassScaffold(
       appBar: GlassAppBar(
@@ -547,7 +630,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                           label: 'Antrean (${available.length})',
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: GlassButton(
                           variant: _tabIndex == 1
@@ -555,6 +638,16 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                               : GlassButtonVariant.ghost,
                           onPressed: () => setState(() => _tabIndex = 1),
                           label: 'Tiket Saya (${mine.length})',
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: GlassButton(
+                          variant: _tabIndex == 2
+                              ? GlassButtonVariant.primary
+                              : GlassButtonVariant.ghost,
+                          onPressed: () => setState(() => _tabIndex = 2),
+                          label: 'Tim (${teamActive.length})',
                         ),
                       ),
                     ],
@@ -594,7 +687,9 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                     child: Text(
                       _tabIndex == 0
                           ? 'Tidak ada tiket menunggu klaim.'
-                          : 'Belum ada tiket aktif yang Anda klaim.',
+                          : _tabIndex == 1
+                              ? 'Belum ada tiket aktif yang Anda klaim.'
+                              : 'Tidak ada tiket tim lain yang dapat diikuti saat ini.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: DashboardV2Tokens.subtitleText(context),
@@ -603,7 +698,11 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                   )
                 else
                   ...items.map(
-                    (ticket) => _buildCard(ticket, isAvailable: _tabIndex == 0),
+                    (ticket) => _buildCard(
+                      ticket,
+                      isAvailable: _tabIndex == 0,
+                      isTeamActive: _tabIndex == 2,
+                    ),
                   ),
               ],
             ),

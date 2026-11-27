@@ -96,7 +96,9 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
   Future<void> _verifyAndPopPayload(String qrPayload, {ScannedDutyOfficer? fallbackDuty}) async {
     setState(() => _verifying = true);
     try {
-      final result = await ApiService.instance.scanRoomQr(qrPayload);
+      final result = fallbackDuty != null
+          ? await ApiService.instance.verifyDutyQr(qrPayload)
+          : await ApiService.instance.scanRoomQr(qrPayload);
       if (!mounted) return;
       _handled = true;
       LiquidHaptics.confirm();
@@ -117,6 +119,7 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
               'name': fallbackDuty.teknisiName,
             },
             isOnDuty: true,
+            qrPayload: qrPayload,
           ),
         );
         return;
@@ -179,9 +182,10 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
         RoomScanResult(
           ruangan: '',
           unitKerja: '',
-          kode: null,
+          kode: 'DUTY-QR',
           officer: officer,
           isOnDuty: true,
+          qrPayload: data['qr_payload']?.toString(),
         ),
       );
     } catch (e) {

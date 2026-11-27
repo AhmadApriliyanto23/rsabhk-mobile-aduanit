@@ -342,6 +342,43 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
     }
   }
 
+  Future<void> _viewPendingNoteTxt(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    try {
+      final data = await ref.read(apiServiceProvider).getPendingNoteTxt(no);
+      if (!mounted) return;
+      final content = data['content']?.toString() ?? '-';
+      final filename = data['filename']?.toString() ?? 'catatan-$no.txt';
+      await showGlassDialog<void>(
+        context: context,
+        title: Text(filename),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 320),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              content,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+            ),
+          ),
+        ),
+        actions: [
+          GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () => Navigator.pop(context),
+            label: 'Tutup',
+          ),
+        ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Gagal memuat file catatan teks: $e',
+        icon: Icons.error_outline_rounded,
+      );
+    }
+  }
+
   Widget _buildTicketCard(Map<String, dynamic> ticket) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final canReview = ticket['can_review'] == true;
@@ -414,58 +451,14 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               color: DashboardV2Tokens.subtitleText(context),
             ),
           ),
-          if (ticket['is_expired'] == true) ...[
-            const SizedBox(height: 6),
-            const Row(
-              children: [
-                Icon(
-                  Icons.timer_off_outlined,
-                  size: 15,
-                  color: Color(0xFFDC2626),
-                ),
-                SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    'Sesi 24 Jam Habis (Hangus / Expired)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFDC2626),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ] else if (((ticket['remaining_seconds'] as num?)?.toInt() ?? 0) >
-              0) ...[
-            const SizedBox(height: 6),
-            Builder(
-              builder: (_) {
-                final sec = (ticket['remaining_seconds'] as num).toInt();
-                final h = sec ~/ 3600;
-                final m = (sec % 3600) ~/ 60;
-                final paused = ticket['is_timer_paused'] == true;
-                return Row(
-                  children: [
-                    Icon(
-                      Icons.hourglass_bottom_rounded,
-                      size: 15,
-                      color: DashboardV2Tokens.primaryIcon(context),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        'Sisa Sesi 24 Jam: ${h > 0 ? "$h jam $m mnt" : "$m mnt"}${paused ? " (dijeda saat Pending)" : ""}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: DashboardV2Tokens.primaryIcon(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+          if (ticket['is_expired'] == true ||
+              ((ticket['remaining_seconds'] as num?)?.toInt() ?? 0) > 0) ...[
+            const SizedBox(height: 8),
+            TicketCountdownBadge(
+              remainingSeconds:
+                  (ticket['remaining_seconds'] as num?)?.toInt() ?? 0,
+              isExpired: ticket['is_expired'] == true,
+              isPaused: ticket['is_timer_paused'] == true,
             ),
           ],
           if ((ticket['pending_note']?.toString().trim() ?? '').isNotEmpty) ...[
@@ -478,15 +471,36 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                     .withValues(alpha: isDark ? 0.16 : 0.85),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
-                'Catatan Kendala (${ticket['pending_note_by'] ?? 'Teknisi'}): ${ticket['pending_note']}',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? const Color(0xFFFDE68A)
-                      : const Color(0xFF92400E),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Catatan Kendala (${ticket['pending_note_by'] ?? 'Teknisi'}): ${ticket['pending_note']}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? const Color(0xFFFDE68A)
+                          : const Color(0xFF92400E),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: () => _viewPendingNoteTxt(ticket),
+                      icon: const Icon(Icons.description_outlined, size: 15),
+                      label: const Text(
+                        'Lihat Catatan (.txt)',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

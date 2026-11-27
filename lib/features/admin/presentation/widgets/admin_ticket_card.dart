@@ -28,14 +28,6 @@ class AdminTicketCard extends StatelessWidget {
   final VoidCallback? onMarkComplete;
   final VoidCallback? onPendingNote;
 
-  String _formatRemaining(int totalSeconds) {
-    if (totalSeconds <= 0) return '0m';
-    final hours = totalSeconds ~/ 3600;
-    final minutes = (totalSeconds % 3600) ~/ 60;
-    if (hours > 0) return '${hours}j ${minutes}m';
-    return '${minutes}m';
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -151,17 +143,12 @@ class AdminTicketCard extends StatelessWidget {
                 text: 'Teknisi: ${ticket.teknisi ?? 'Belum Ditugaskan'}',
                 highlighted: ticket.teknisi != null,
               ),
-              if (ticket.isExpired)
-                const _MetaChip(
-                  icon: Icons.timer_off_outlined,
-                  text: 'Sesi 24 Jam Habis (Hangus)',
-                  highlighted: true,
-                )
-              else if (!ticket.isClosedOrExpired && ticket.remainingSeconds > 0)
-                _MetaChip(
-                  icon: Icons.hourglass_bottom_rounded,
-                  text: 'Sisa ${_formatRemaining(ticket.remainingSeconds)}',
-                  highlighted: ticket.remainingSeconds < 7200,
+              if (ticket.isExpired ||
+                  (!ticket.isClosedOrExpired && ticket.remainingSeconds > 0))
+                TicketCountdownBadge(
+                  remainingSeconds: ticket.remainingSeconds,
+                  isExpired: ticket.isExpired,
+                  isPaused: ticket.status.toLowerCase() == 'pending',
                 ),
             ],
           ),

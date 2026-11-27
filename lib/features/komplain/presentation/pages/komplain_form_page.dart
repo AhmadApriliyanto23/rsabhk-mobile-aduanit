@@ -413,8 +413,8 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                   children: [
                                     Text(
                                       _scannedRoom == null
-                                          ? 'Scan QR Petugas Bertugas'
-                                          : 'Petugas Bertugas: ${_scannedRoom!.officerName ?? "Menunggu Sistem"}',
+                                          ? 'Scan QR Petugas (Opsional)'
+                                          : 'Petugas On-Site: ${_scannedRoom!.officerName ?? "Menunggu Sistem"}',
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
@@ -423,10 +423,8 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                     ),
                                     Text(
                                       _scannedRoom == null
-                                          ? 'Pindai QR petugas yang sedang jalan atau QR ruangan'
-                                          : (_scannedRoom!.ruangan.isEmpty
-                                              ? 'Data petugas otomatis terisi dari QR sistem'
-                                              : 'Lokasi QR: ${_scannedRoom!.ruangan}'),
+                                          ? 'Lewati untuk masuk antrean IT, atau scan QR jika teknisi di lokasi'
+                                          : 'Tiket otomatis ditugaskan ke petugas ini saat dikirim',
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         color: DashboardV2Tokens.subtitleText(context),

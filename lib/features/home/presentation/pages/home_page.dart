@@ -54,6 +54,8 @@ class _HomePageState extends ConsumerState<_HomePageView> {
   bool _summaryError = false;
   bool _queueError = false;
   List<_RecentTicketPreview> _recentTickets = const [];
+  List<Map<String, dynamic>> _announcements = const [];
+  final Set<int> _dismissedAnnouncementIds = <int>{};
 
   static const String _logoAsset = 'icons/logo-fullname.png';
 
@@ -115,6 +117,17 @@ class _HomePageState extends ConsumerState<_HomePageView> {
     }
     if (_homeRole(ref.read(authSessionProvider)) == _HomeRole.teknisi) {
       _loadQueueSummary();
+    }
+    _loadActiveAnnouncements();
+  }
+
+  Future<void> _loadActiveAnnouncements() async {
+    try {
+      final list = await ref.read(apiServiceProvider).getActiveAnnouncements();
+      if (!mounted) return;
+      setState(() => _announcements = list);
+    } catch (_) {
+      // Abaikan jika offline
     }
   }
 
@@ -545,6 +558,98 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                   ),
 
                   const SizedBox(height: 20),
+
+                  // Banner Broadcast Gangguan Massal dari Admin IT (jika aktif)
+                  ..._announcements
+                      .where(
+                        (a) => !_dismissedAnnouncementIds.contains(
+                          (a['id'] as num?)?.toInt() ?? -1,
+                        ),
+                      )
+                      .take(2)
+                      .map((a) {
+                    final id = (a['id'] as num?)?.toInt() ?? 0;
+                    final sev = a['severity']?.toString() ?? 'info';
+                    final Color tone = switch (sev) {
+                      'critical' => const Color(0xFFDC2626),
+                      'warning' => const Color(0xFFD97706),
+                      _ => const Color(0xFF0284C7),
+                    };
+                    final IconData icon = switch (sev) {
+                      'critical' => Icons.error_outline_rounded,
+                      'warning' => Icons.warning_amber_rounded,
+                      _ => Icons.campaign_outlined,
+                    };
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? tone.withValues(alpha: 0.22)
+                            : Colors.white.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: tone.withValues(alpha: 0.55),
+                          width: 1.4,
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: tone.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(icon, color: tone, size: 19),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  a['title']?.toString() ?? 'Pengumuman IT',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF041434),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  a['message']?.toString() ?? '',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: isDark
+                                        ? const Color(0xFFE2E8F0)
+                                        : const Color(0xFF334155),
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Tutup pengumuman',
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: tone,
+                            ),
+                            onPressed: () {
+                              setState(() => _dismissedAnnouncementIds.add(id));
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
 
                   // 3. Hero CTA Utama (tinted BackdropFilter #2)
                   LiquidStaggeredEntrance(

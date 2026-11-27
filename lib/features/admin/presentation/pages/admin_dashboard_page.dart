@@ -19,6 +19,7 @@ import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_c
 import 'package:req_rsab/features/admin/presentation/widgets/admin_master_sections.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_serenic_section.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_smart_section.dart';
+import 'package:req_rsab/features/admin/presentation/widgets/admin_reliability_sheets.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_performance_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_ticket_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
@@ -111,6 +112,20 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   bool _isAppForeground = true;
   bool _isLivePollingEnabled = true;
   Timer? _livePollingTimer;
+  int _slaAlertCount = 0;
+
+  Future<void> _loadSlaAlertBadge() async {
+    try {
+      final data =
+          await ref.read(apiServiceProvider).getAdminSlaAlerts(thresholdMinutes: 240);
+      if (!mounted) return;
+      setState(() {
+        _slaAlertCount = (data['total'] as num?)?.toInt() ?? 0;
+      });
+    } catch (_) {
+      // Abaikan jika offline / fallback mock
+    }
+  }
 
   AdminDashboardController get _controller =>
       ref.read(adminDashboardControllerProvider.notifier);
@@ -162,7 +177,10 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     Future.microtask(() async {
       if (!mounted) return;
       await _controller.loadAdminData(showFeedback: false);
-      if (mounted) _syncPollingTimer();
+      if (mounted) {
+        _syncPollingTimer();
+        _loadSlaAlertBadge();
+      }
     });
   }
 
@@ -1710,6 +1728,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             units: adminState.unitFilterOptions
                                 .where((u) => u != 'Semua Unit')
                                 .toList(),
+                            remoteUsers: adminState.remoteUsers,
+                            onResetPassword: (id, name, email) {
+                              showResetPasswordSheet(
+                                context,
+                                api: ref.read(apiServiceProvider),
+                                userId: id,
+                                userName: name,
+                                userEmail: email,
+                              );
+                            },
                           )
                         else
                           AdminMasterAplikasiSection(
@@ -1885,9 +1913,66 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
       const SizedBox(height: 18),
 
-      // Performa Teknisi - [Bulan Tahun]
+      // Pusat Kendali & Keandalan Admin (SLA Alert, Export CSV, Shift, Broadcast, Audit)
       LiquidStaggeredEntrance(
         index: 4,
+        child: AdminReliabilityToolsStrip(
+          isDark: isDark,
+          slaAlertCount: _slaAlertCount,
+          onOpenSlaAlerts: () {
+            LiquidHaptics.tap();
+            showSlaAlertsSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+              onEscalateTicket: (ticketNo) {
+                _searchController.text = ticketNo;
+                _controller.setSearchQuery(ticketNo);
+                _controller.setStatusFilter('Semua Status');
+                _selectSection(AdminSection.listPermintaan);
+              },
+            );
+          },
+          onOpenExportCsv: () {
+            LiquidHaptics.tap();
+            final m = adminState.appliedMonth;
+            final ym =
+                '${m.year}-${m.month.toString().padLeft(2, '0')}';
+            showExportMonthlyReportSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+              bulan: ym,
+              bulanLabel: bulanLabel,
+            );
+          },
+          onOpenShiftTeknisi: () {
+            LiquidHaptics.tap();
+            showTeknisiShiftSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+            );
+          },
+          onOpenBroadcast: () {
+            LiquidHaptics.tap();
+            showBroadcastManagerSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+            );
+          },
+          onOpenAuditLogs: () {
+            LiquidHaptics.tap();
+            showAuditLogsSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+            );
+          },
+        ),
+      ),
+
+      const SizedBox(height: 18),
+
+      // Performa Teknisi - [Bulan Tahun]
+      LiquidStaggeredEntrance(
+        index: 5,
         child: AdminTechnicianPerformanceCard(
           isDark: isDark,
           bulanLabel: bulanLabel,

@@ -2,20 +2,25 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/ui/components/components.dart';
 
-/// Modul Master User (Teknisi IT & Unit Kerja RSAB).
+/// Modul Master User (Teknisi IT, Manajemen Akun & Unit Kerja RSAB).
 class AdminMasterUserSection extends StatelessWidget {
   const AdminMasterUserSection({
     super.key,
     required this.teknisiList,
     required this.units,
+    this.remoteUsers = const [],
+    this.onResetPassword,
   });
 
   final List<String> teknisiList;
   final List<String> units;
+  final List<Map<String, dynamic>> remoteUsers;
+  final void Function(int id, String name, String email)? onResetPassword;
 
   @override
   Widget build(BuildContext context) {
     final accent = DashboardV2Tokens.primaryIcon(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -33,42 +38,143 @@ class AdminMasterUserSection extends StatelessWidget {
                   children: [
                     Icon(Icons.engineering_outlined, color: accent, size: 20),
                     const SizedBox(width: 8),
-                    Text(
-                      'Master Teknisi IT (${teknisiList.length})',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: DashboardV2Tokens.primaryText(context),
+                    Expanded(
+                      child: Text(
+                        remoteUsers.isNotEmpty
+                            ? 'Manajemen Akun & Teknisi (${remoteUsers.length})'
+                            : 'Master Teknisi IT (${teknisiList.length})',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: DashboardV2Tokens.primaryText(context),
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                ...teknisiList.map(
-                  (tech) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.verified_user_outlined,
-                          size: 16,
-                          color: accent,
+                if (remoteUsers.isNotEmpty)
+                  ...remoteUsers.map((u) {
+                    final uid = (u['id'] as num?)?.toInt() ?? 0;
+                    final name = u['name']?.toString() ?? '-';
+                    final email = u['email']?.toString() ?? '-';
+                    final isAdmin = ((u['role_id'] as num?)?.toInt() ?? 0) > 0;
+                    final isTeknisi = u['is_teknisi'] == true ||
+                        (u['is_teknisi'] as num?)?.toInt() == 1;
+                    final roleLabel = isAdmin
+                        ? 'Admin IT'
+                        : isTeknisi
+                            ? 'Teknisi IT'
+                            : 'Pelapor';
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.white.withValues(alpha: 0.78),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: (isDark
+                                  ? Colors.white
+                                  : DashboardV2Tokens.textPrimary)
+                              .withValues(alpha: 0.08),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            tech,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: DashboardV2Tokens.primaryText(context),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isAdmin
+                                ? Icons.admin_panel_settings_outlined
+                                : isTeknisi
+                                    ? Icons.engineering_outlined
+                                    : Icons.person_outline_rounded,
+                            size: 18,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: DashboardV2Tokens.primaryText(context),
+                                  ),
+                                ),
+                                Text(
+                                  '$roleLabel • $email',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color:
+                                        DashboardV2Tokens.subtitleText(context),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
+                          if (uid > 0 && onResetPassword != null)
+                            TextButton.icon(
+                              onPressed: () =>
+                                  onResetPassword!(uid, name, email),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                foregroundColor: const Color(0xFF6A32AA),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.lock_reset_rounded,
+                                size: 16,
+                              ),
+                              label: const Text(
+                                'Reset PW',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  })
+                else
+                  ...teknisiList.map(
+                    (tech) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.verified_user_outlined,
+                            size: 16,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tech,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: DashboardV2Tokens.primaryText(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

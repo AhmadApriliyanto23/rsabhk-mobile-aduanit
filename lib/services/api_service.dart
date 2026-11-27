@@ -938,6 +938,98 @@ class ApiService {
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
+  // ----------------------------------------------------------------
+  // FITUR KEANDALAN ADMIN IT — Export CSV, SLA Alert, Shift Teknisi,
+  // Broadcast Pengumuman, Audit Trail, & Reset Password
+  // ----------------------------------------------------------------
+
+  Future<List<Map<String, dynamic>>> getActiveAnnouncements() async {
+    final res = await _api.get('announcements/active');
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminAnnouncements() async {
+    final res = await _api.get('admin/announcements');
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> createAdminAnnouncement({
+    required String title,
+    required String message,
+    String severity = 'warning',
+    int? durationHours,
+  }) async {
+    final res = await _api.postJson('admin/announcements', {
+      'title': title.trim(),
+      'message': message.trim(),
+      'severity': severity,
+      if (durationHours != null) 'duration_hours': durationHours,
+    });
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> toggleAdminAnnouncement(int id) async {
+    final res = await _api.patchJson('admin/announcements/$id/toggle');
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<void> deleteAdminAnnouncement(int id) async {
+    await _api.deleteJson('admin/announcements/$id');
+  }
+
+  Future<Map<String, dynamic>> getAdminSlaAlerts({
+    int thresholdMinutes = 240,
+  }) async {
+    final res = await _api.get(
+      'admin/sla-alerts',
+      query: {'threshold_minutes': thresholdMinutes},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> getAdminTeknisiShift() async {
+    final res = await _api.get('admin/teknisi-shift');
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> exportAdminMonthlyReport({
+    required String bulan,
+  }) async {
+    final res = await _api.get(
+      'admin/reports/export',
+      query: {'bulan': bulan},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<List<Map<String, dynamic>>> getAdminAuditLogs({int limit = 50}) async {
+    final res = await _api.get(
+      'admin/audit-logs',
+      query: {'limit': limit},
+    );
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> resetAdminUserPassword({
+    required int userId,
+    required String newPassword,
+  }) async {
+    final res = await _api.postJson(
+      'admin/users/$userId/reset-password',
+      {'new_password': newPassword},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
   Future<UserProfile> getProfile() => auth.getProfile();
 
   Future<UserProfile> updateProfile({

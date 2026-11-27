@@ -195,6 +195,39 @@ class MobileApiClient {
     }
   }
 
+  Future<Map<String, dynamic>> patchJson(
+    String path, [
+    Map<String, dynamic>? payload,
+    CancelToken? cancelToken,
+  ]) async {
+    try {
+      final response = await _dio.patch<dynamic>(
+        path,
+        data: payload ?? const <String, dynamic>{},
+        options: Options(contentType: Headers.jsonContentType),
+        cancelToken: cancelToken,
+      );
+      return decodeResponse(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> deleteJson(
+    String path, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.delete<dynamic>(
+        path,
+        cancelToken: cancelToken,
+      );
+      return decodeResponse(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
   Future<Map<String, dynamic>> postMultipart(
     String path, {
     required Map<String, dynamic> fields,

@@ -14,7 +14,9 @@ import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class RequestFormPage extends StatefulWidget {
-  const RequestFormPage({super.key});
+  const RequestFormPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<RequestFormPage> createState() => _RequestFormPageState();
@@ -407,27 +409,22 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return GlassScaffold(
-      appBar: const GlassAppBar(
-        title: Text('Request Permintaan Baru'),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header Tinted Glass Card v2 (aktif glass 2/3)
-                LiquidStaggeredEntrance(
-                  index: 0,
-                  child: GlassCard(
-                    variant: GlassSurfaceVariant.tinted,
-                    quality: GlassQuality.standard,
-                    padding: const EdgeInsets.all(20),
-                    borderRadius: BorderRadius.circular(28),
-                    child: Row(
+    final formBody = Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header Tinted Glass Card v2 (aktif glass 2/3)
+          LiquidStaggeredEntrance(
+            index: 0,
+            child: GlassCard(
+              variant: GlassSurfaceVariant.tinted,
+              quality: widget.embedded
+                  ? GlassQuality.fallback
+                  : GlassQuality.standard,
+              padding: const EdgeInsets.all(20),
+              borderRadius: BorderRadius.circular(28),
+              child: Row(
                       children: [
                         Container(
                           width: 44,
@@ -964,14 +961,16 @@ class _RequestFormPageState extends State<RequestFormPage> {
                           label: 'Kirim Permintaan',
                         ),
 
-                        const SizedBox(height: 12),
+                        if (!widget.embedded) ...[
+                          const SizedBox(height: 12),
 
-                        // Kembali Button
-                        GlassButton(
-                          variant: GlassButtonVariant.glass,
-                          onPressed: () => Navigator.pop(context),
-                          label: 'Kembali',
-                        ),
+                          // Kembali Button
+                          GlassButton(
+                            variant: GlassButtonVariant.glass,
+                            onPressed: () => Navigator.pop(context),
+                            label: 'Kembali',
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -980,7 +979,20 @@ class _RequestFormPageState extends State<RequestFormPage> {
                 const SizedBox(height: 24),
               ],
             ),
-          ),
+          );
+
+    if (widget.embedded) {
+      return formBody;
+    }
+
+    return GlassScaffold(
+      appBar: const GlassAppBar(
+        title: Text('Request Permintaan Baru'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: formBody,
         ),
       ),
     );

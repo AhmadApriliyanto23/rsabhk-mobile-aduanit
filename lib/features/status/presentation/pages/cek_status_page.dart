@@ -8,7 +8,9 @@ import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class CekStatusPage extends StatefulWidget {
-  const CekStatusPage({super.key});
+  const CekStatusPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<CekStatusPage> createState() => _CekStatusPageState();
@@ -100,24 +102,17 @@ class _CekStatusPageState extends State<CekStatusPage> {
         ? 'Cek Status Tiket'
         : 'Cek Status $ticketType';
 
-    return GlassScaffold(
-      appBar: GlassAppBar(
-        title: Text(
-          ticketType == null ? 'Pelacakan Tiket' : 'Pelacakan $ticketType',
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Search Glass Card (aktif glass 2/2)
-              LiquidStaggeredEntrance(
-                index: 0,
-                child: GlassCard(
-                  quality: GlassQuality.standard,
-                  borderRadius: BorderRadius.circular(28),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Search Glass Card (aktif glass 2/2)
+        LiquidStaggeredEntrance(
+          index: 0,
+          child: GlassCard(
+            quality: widget.embedded
+                ? GlassQuality.fallback
+                : GlassQuality.standard,
+            borderRadius: BorderRadius.circular(28),
                   padding: const EdgeInsets.all(22),
                   child: Form(
                     key: _formKey,
@@ -255,26 +250,43 @@ class _CekStatusPageState extends State<CekStatusPage> {
                           ),
               ),
 
-              const SizedBox(height: 28),
+              if (!widget.embedded) ...[
+                const SizedBox(height: 28),
 
-              // Kembali Button
-              LiquidStaggeredEntrance(
-                index: 1,
-                child: Center(
-                  child: GlassButton(
-                    variant: GlassButtonVariant.glass,
-                    onPressed: () {
-                      if (Navigator.canPop(context)) {
-                        Navigator.pop(context);
-                      }
-                    },
-                    label: 'Kembali',
+                // Kembali Button
+                LiquidStaggeredEntrance(
+                  index: 1,
+                  child: Center(
+                    child: GlassButton(
+                      variant: GlassButtonVariant.glass,
+                      onPressed: () {
+                        if (Navigator.canPop(context)) {
+                          Navigator.pop(context);
+                        }
+                      },
+                      label: 'Kembali',
+                    ),
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
             ],
-          ),
+          );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    return GlassScaffold(
+      appBar: GlassAppBar(
+        title: Text(
+          ticketType == null ? 'Pelacakan Tiket' : 'Pelacakan $ticketType',
+        ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: content,
         ),
       ),
     );

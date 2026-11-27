@@ -15,7 +15,9 @@ import 'package:req_rsab/features/qr/presentation/widgets/qr_scanner_sheet.dart'
 import 'package:req_rsab/services/api_service.dart';
 
 class KomplainFormPage extends StatefulWidget {
-  const KomplainFormPage({super.key});
+  const KomplainFormPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<KomplainFormPage> createState() => _KomplainFormPageState();
@@ -309,25 +311,20 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = DashboardV2Tokens.primaryIcon(context);
 
-    return GlassScaffold(
-      appBar: const GlassAppBar(
-        title: Text('Buat Komplain Baru'),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Hero Header Tinted Glass Card v2 (aktif glass 2/2)
-              LiquidStaggeredEntrance(
-                index: 0,
-                child: GlassCard(
-                  variant: GlassSurfaceVariant.tinted,
-                  quality: GlassQuality.standard,
-                  borderRadius: BorderRadius.circular(28),
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Hero Header Tinted Glass Card v2 (aktif glass 2/2)
+        LiquidStaggeredEntrance(
+          index: 0,
+          child: GlassCard(
+            variant: GlassSurfaceVariant.tinted,
+            quality: widget.embedded
+                ? GlassQuality.fallback
+                : GlassQuality.standard,
+            borderRadius: BorderRadius.circular(28),
+            padding: const EdgeInsets.all(20),
+            child: Row(
                     children: [
                       Container(
                         width: 44,
@@ -987,20 +984,22 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                 label: 'Submit',
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: GlassButton(
-                                variant: GlassButtonVariant.glass,
-                                onPressed: _isLoading
-                                    ? null
-                                    : () {
-                                        if (Navigator.canPop(context)) {
-                                          Navigator.pop(context);
-                                        }
-                                      },
-                                label: 'Kembali',
+                            if (!widget.embedded) ...[
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: GlassButton(
+                                  variant: GlassButtonVariant.glass,
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () {
+                                          if (Navigator.canPop(context)) {
+                                            Navigator.pop(context);
+                                          }
+                                        },
+                                  label: 'Kembali',
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ],
@@ -1009,7 +1008,20 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                 ),
               ),
             ],
-          ),
+          );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    return GlassScaffold(
+      appBar: const GlassAppBar(
+        title: Text('Buat Komplain Baru'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: content,
         ),
       ),
     );

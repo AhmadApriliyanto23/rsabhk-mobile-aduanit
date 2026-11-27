@@ -284,6 +284,11 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                   label: 'Permintaan',
                 ),
                 GlassNavItem(
+                  icon: Icons.confirmation_number_outlined,
+                  selectedIcon: Icons.confirmation_number_rounded,
+                  label: 'Tiket Saya',
+                ),
+                GlassNavItem(
                   icon: Icons.pending_actions_outlined,
                   selectedIcon: Icons.pending_actions_rounded,
                   label: 'Status',
@@ -303,7 +308,7 @@ class _HomePageState extends ConsumerState<_HomePageView> {
         currentIndex: _currentNavIndex,
         visible: _isNavVisible,
         onTap: (index) {
-          if (isTeknisiHome) {
+          if (isTeknisiHome || !isAdminHome) {
             LiquidHaptics.selection();
             setState(() {
               _currentNavIndex = index;
@@ -320,24 +325,17 @@ class _HomePageState extends ConsumerState<_HomePageView> {
               _loadLiveSummary();
               break;
             case 1:
-              if (isAdminHome) {
-                _navigateTo(
-                  AdminDashboardPage(
-                    adminName: session.displayName.isEmpty
-                        ? 'Admin IT'
-                        : session.displayName,
-                  ),
-                  index,
-                );
-              } else {
-                _navigateTo(const RequestFormPage(), index);
-              }
+              _navigateTo(
+                AdminDashboardPage(
+                  adminName: session.displayName.isEmpty
+                      ? 'Admin IT'
+                      : session.displayName,
+                ),
+                index,
+              );
               break;
             case 2:
               _navigateTo(const CekStatusPage(), index);
-              break;
-            case 3:
-              _navigateTo(const KomplainFormPage(), index);
               break;
           }
         },
@@ -414,37 +412,6 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const _AdminShortcut(),
-                          // Tiket Saya hanya untuk Unit Pelapor (bukan Teknisi / Admin)
-                          if (!isTeknisiHome && !isAdminHome) ...[
-                            GlassSurface(
-                              variant: GlassSurfaceVariant.frosted,
-                              tier: GlassSurfaceTier.simulated,
-                              width: 48,
-                              height: 48,
-                              borderRadius: BorderRadius.circular(24),
-                              tooltip: 'Tiket Saya',
-                              semanticLabel: 'Tiket Saya',
-                              onTap: () {
-                                LiquidHaptics.tap();
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const MyTicketsPage(),
-                                  ),
-                                );
-                              },
-                              child: Center(
-                                child: Icon(
-                                  Icons.confirmation_number_outlined,
-                                  size: 22,
-                                  color: isDark
-                                      ? Colors.white
-                                      : DashboardV2Tokens.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
                           // Profil Saya untuk Unit Pelapor & Teknisi (non-Admin)
                           if (!isAdminHome) ...[
                             GlassSurface(
@@ -523,14 +490,21 @@ class _HomePageState extends ConsumerState<_HomePageView> {
 
                   const SizedBox(height: 18),
 
-                  // Jika Teknisi sedang berada di tab Antrean (1), QR Saya (2), atau Riwayat (3),
-                  // tampilkan langsung di dalam shell agar floating bottom bar selalu muncul.
+                  // Render in-place untuk semua tab Teknisi & Unit Pelapor agar bottom bar selalu muncul.
                   if (isTeknisiHome && _currentNavIndex == 1)
                     const AntreanTeknisiPage(embedded: true)
                   else if (isTeknisiHome && _currentNavIndex == 2)
                     const QrPetugasPage(embedded: true)
                   else if (isTeknisiHome && _currentNavIndex == 3)
                     const RiwayatTeknisiPage(embedded: true)
+                  else if (!isTeknisiHome && !isAdminHome && _currentNavIndex == 1)
+                    const RequestFormPage(embedded: true)
+                  else if (!isTeknisiHome && !isAdminHome && _currentNavIndex == 2)
+                    const MyTicketsPage(embedded: true)
+                  else if (!isTeknisiHome && !isAdminHome && _currentNavIndex == 3)
+                    const CekStatusPage(embedded: true)
+                  else if (!isTeknisiHome && !isAdminHome && _currentNavIndex == 4)
+                    const KomplainFormPage(embedded: true)
                   else ...[
                   // 2. Blok Judul
                   LiquidStaggeredEntrance(

@@ -603,11 +603,14 @@ class ApiService {
     required String ticketNo,
     required int rating,
     required String ulasanKategori,
+    List<String>? ulasanKategoris,
     String? ulasan,
   }) async {
     final payload = <String, dynamic>{
       'rating': rating,
       'ulasan_kategori': ulasanKategori,
+      if (ulasanKategoris != null && ulasanKategoris.isNotEmpty)
+        'ulasan_kategoris': ulasanKategoris,
     };
     if (ulasan != null && ulasan.isNotEmpty) payload['ulasan'] = ulasan;
 

@@ -6,22 +6,28 @@ import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/features/teknisi/presentation/widgets/teknisi_ticket_detail_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 /// Helpdesk v3 — halaman "Tiket Saya".
 /// Menampilkan tiket milik pengguna yang login beserta banner rating
 /// (Selesai TL) dan aksi "Belum tuntas" untuk membuka ulang tiket.
 class MyTicketsPage extends StatelessWidget {
-  const MyTicketsPage({super.key});
+  const MyTicketsPage({super.key, this.embedded = false});
+
+  /// Jika true, dirender langsung di dalam tab HomePage User agar bottom bar tetap tampil.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
-    return const EnsureProviderScope(child: _MyTicketsView());
+    return EnsureProviderScope(child: _MyTicketsView(embedded: embedded));
   }
 }
 
 class _MyTicketsView extends ConsumerStatefulWidget {
-  const _MyTicketsView();
+  const _MyTicketsView({required this.embedded});
+
+  final bool embedded;
 
   @override
   ConsumerState<_MyTicketsView> createState() => _MyTicketsViewState();
@@ -32,6 +38,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
     'Cepat & Tuntas',
     'Responsif',
     'Ramah & Profesional',
+    'Sesuai Permintaan',
     'Sesuai Estimasi',
     'Perlu Peningkatan',
   ];
@@ -89,155 +96,506 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 
+  String _starLabel(int stars) => switch (stars) {
+        1 => 'Sangat Kurang',
+        2 => 'Kurang Memuaskan',
+        3 => 'Cukup Baik',
+        4 => 'Baik & Membantu',
+        5 => 'Sangat Memuaskan',
+        _ => 'Ketuk bintang untuk memberi nilai (1–5)',
+      };
+
   Future<void> _showRatingDialog(Map<String, dynamic> ticket) async {
     final ticketNo = ticket['ticket_no']?.toString() ?? '';
     final technicians = _technicianNames(ticket);
     int selectedStars = 0;
-    String selectedCategory = '';
+    final selectedCategories = <String>{};
     final commentController = TextEditingController();
     bool isSubmitting = false;
+    String? inlineError;
 
-    final saved = await showGlassDialog<bool>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
-      title: Text('Nilai Tiket #$ticketNo'),
-      content: StatefulBuilder(
-        builder: (ctx, setModalState) {
-          return SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Teknisi yang dinilai',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: DashboardV2Tokens.subtitleText(ctx),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  technicians.isEmpty
-                      ? 'Tim Helpdesk IT RSAB'
-                      : technicians.join(', '),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: DashboardV2Tokens.primaryIcon(ctx),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (index) {
-                    final star = index + 1;
-                    return IconButton(
-                      tooltip: '$star bintang',
-                      onPressed: () =>
-                          setModalState(() => selectedStars = star),
-                      icon: Icon(
-                        star <= selectedStars
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                        color: const Color(0xFFF59E0B),
-                        size: 32,
-                      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final media = MediaQuery.of(sheetCtx);
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+        final surface = isDark ? const Color(0xFF0F1E2E) : Colors.white;
+        final textPrimary = isDark ? Colors.white : const Color(0xFF041434);
+        final textMuted =
+            isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+        final cardBg =
+            isDark ? const Color(0xFF172B3F) : const Color(0xFFF8FAFC);
+        final border =
+            isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+        const accentTeal = Color(0xFF00796B);
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 540,
+                maxHeight: media.size.height * 0.88,
+              ),
+              child: Material(
+                color: surface,
+                elevation: 16,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
+                clipBehavior: Clip.antiAlias,
+                child: StatefulBuilder(
+                  builder: (ctx, setModalState) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 4),
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: border,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                        ),
+                        // Sticky Header
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B)
+                                      .withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  Icons.star_rounded,
+                                  color: Color(0xFFD97706),
+                                  size: 24,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Beri Penilaian Layanan',
+                                      style: TextStyle(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Tiket #$ticketNo',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: accentTeal,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Tutup',
+                                onPressed: isSubmitting
+                                    ? null
+                                    : () => Navigator.pop(ctx, false),
+                                icon:
+                                    Icon(Icons.close_rounded, color: textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Divider(height: 1, color: border),
+                        // Scrollable Body
+                        Flexible(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // Teknisi yang dinilai
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: cardBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: border),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.engineering_rounded,
+                                        size: 20,
+                                        color: accentTeal,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Teknisi yang Dinilai',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: textMuted,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              technicians.isEmpty
+                                                  ? 'Tim Helpdesk IT RSAB'
+                                                  : technicians.join(', '),
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: textPrimary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                // Bintang 1-5
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                    horizontal: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cardBg,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: border),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: List.generate(5, (index) {
+                                          final star = index + 1;
+                                          final active = star <= selectedStars;
+                                          return IconButton(
+                                            tooltip: '$star bintang',
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                            ),
+                                            onPressed: isSubmitting
+                                                ? null
+                                                : () => setModalState(() {
+                                                      selectedStars = star;
+                                                      inlineError = null;
+                                                    }),
+                                            icon: Icon(
+                                              active
+                                                  ? Icons.star_rounded
+                                                  : Icons.star_border_rounded,
+                                              color: active
+                                                  ? const Color(0xFFF59E0B)
+                                                  : textMuted.withValues(
+                                                      alpha: 0.45,
+                                                    ),
+                                              size: 36,
+                                            ),
+                                          );
+                                        }),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _starLabel(selectedStars),
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: selectedStars > 0
+                                              ? const Color(0xFFD97706)
+                                              : textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                // Multi-select Kategori
+                                Text(
+                                  'Kategori Penilaian (Boleh pilih lebih dari satu) *',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: ratingCategories.map((category) {
+                                    final isSelected =
+                                        selectedCategories.contains(category);
+                                    return FilterChip(
+                                      label: Text(category),
+                                      selected: isSelected,
+                                      showCheckmark: true,
+                                      checkmarkColor: accentTeal,
+                                      selectedColor: const Color(0xFF00B9AD)
+                                          .withValues(alpha: 0.16),
+                                      backgroundColor: cardBg,
+                                      side: BorderSide(
+                                        color: isSelected
+                                            ? const Color(0xFF00B9AD)
+                                            : border,
+                                        width: isSelected ? 1.5 : 1,
+                                      ),
+                                      labelStyle: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w600,
+                                        color: isSelected
+                                            ? accentTeal
+                                            : textPrimary,
+                                      ),
+                                      onSelected: isSubmitting
+                                          ? null
+                                          : (selected) {
+                                              setModalState(() {
+                                                if (selected) {
+                                                  selectedCategories
+                                                      .add(category);
+                                                } else {
+                                                  selectedCategories
+                                                      .remove(category);
+                                                }
+                                                inlineError = null;
+                                              });
+                                            },
+                                    );
+                                  }).toList(),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Ulasan / Komentar Tambahan (Opsional)',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: commentController,
+                                  minLines: 2,
+                                  maxLines: 4,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: textPrimary,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        'Tulis masukan untuk layanan IT kami...',
+                                    hintStyle: TextStyle(
+                                      fontSize: 13.5,
+                                      color: textMuted,
+                                    ),
+                                    filled: true,
+                                    fillColor: cardBg,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: border),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: border),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFF00B9AD),
+                                        width: 1.8,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (inlineError != null) ...[
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDC2626)
+                                          .withValues(alpha: 0.10),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: const Color(0xFFDC2626)
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      inlineError!,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFFDC2626),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        Divider(height: 1, color: border),
+                        SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: isSubmitting
+                                        ? null
+                                        : () => Navigator.pop(ctx, false),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(48),
+                                      foregroundColor: textPrimary,
+                                      side: BorderSide(color: border),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Batal',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  flex: 2,
+                                  child: FilledButton(
+                                    onPressed: isSubmitting
+                                        ? null
+                                        : () async {
+                                            if (selectedStars == 0) {
+                                              setModalState(() => inlineError =
+                                                  'Pilih jumlah bintang (1–5) terlebih dahulu.');
+                                              return;
+                                            }
+                                            if (selectedCategories.isEmpty) {
+                                              setModalState(() => inlineError =
+                                                  'Pilih minimal 1 kategori penilaian.');
+                                              return;
+                                            }
+                                            setModalState(() {
+                                              isSubmitting = true;
+                                              inlineError = null;
+                                            });
+                                            try {
+                                              final cats =
+                                                  selectedCategories.toList();
+                                              await ref
+                                                  .read(apiServiceProvider)
+                                                  .submitUlasan(
+                                                    ticketNo: ticketNo,
+                                                    rating: selectedStars,
+                                                    ulasanKategori:
+                                                        cats.join(', '),
+                                                    ulasanKategoris: cats,
+                                                    ulasan: commentController
+                                                        .text
+                                                        .trim(),
+                                                  );
+                                              if (ctx.mounted) {
+                                                Navigator.pop(ctx, true);
+                                              }
+                                            } on ApiException catch (e) {
+                                              if (ctx.mounted) {
+                                                setModalState(() {
+                                                  isSubmitting = false;
+                                                  inlineError = e.message;
+                                                });
+                                              }
+                                            } catch (e) {
+                                              if (ctx.mounted) {
+                                                setModalState(() {
+                                                  isSubmitting = false;
+                                                  inlineError =
+                                                      'Gagal mengirim ulasan: $e';
+                                                });
+                                              }
+                                            }
+                                          },
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(48),
+                                      backgroundColor: accentTeal,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    child: isSubmitting
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Text(
+                                            'Kirim Penilaian',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     );
-                  }),
+                  },
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ratingCategories.map((category) {
-                    return GlassChip(
-                      label: category,
-                      selected: selectedCategory == category,
-                      onSelected: (_) =>
-                          setModalState(() => selectedCategory = category),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
-                GlassTextFormField(
-                  controller: commentController,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    hintText: 'Komentar tambahan (opsional)...',
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-      actions: [
-        Expanded(
-          child: GlassButton(
-            variant: GlassButtonVariant.glass,
-            onPressed: () => Navigator.pop(context, false),
-            label: 'Batal',
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: StatefulBuilder(
-            builder: (ctx, setBtnState) => GlassButton(
-              variant: GlassButtonVariant.primary,
-              isLoading: isSubmitting,
-              onPressed: isSubmitting
-                  ? null
-                  : () async {
-                      if (selectedStars == 0) {
-                        showGlassSnackBar(
-                          context,
-                          message: 'Pilih jumlah bintang terlebih dahulu.',
-                          icon: Icons.error_outline_rounded,
-                        );
-                        return;
-                      }
-                      if (selectedCategory.isEmpty) {
-                        showGlassSnackBar(
-                          context,
-                          message: 'Pilih kategori penilaian terlebih dahulu.',
-                          icon: Icons.error_outline_rounded,
-                        );
-                        return;
-                      }
-                      setBtnState(() => isSubmitting = true);
-                      try {
-                        await ref.read(apiServiceProvider).submitUlasan(
-                              ticketNo: ticketNo,
-                              rating: selectedStars,
-                              ulasanKategori: selectedCategory,
-                              ulasan: commentController.text.trim(),
-                            );
-                        if (ctx.mounted) Navigator.pop(ctx, true);
-                      } catch (e) {
-                        setBtnState(() => isSubmitting = false);
-                        if (mounted) {
-                          showGlassSnackBar(
-                            context,
-                            message: 'Gagal mengirim ulasan: $e',
-                            icon: Icons.error_outline_rounded,
-                          );
-                        }
-                      }
-                    },
-              label: 'Kirim Ulasan',
+              ),
             ),
           ),
-        ),
-      ],
+        );
+      },
     );
-    commentController.dispose();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      commentController.dispose();
+    });
 
     if (saved == true && mounted) {
       LiquidHaptics.confirm();
       showGlassSnackBar(
         context,
-        message: 'Terima kasih, ulasan Anda berhasil disimpan.',
+        message: 'Terima kasih, penilaian Anda berhasil disimpan.',
         icon: Icons.check_circle_rounded,
       );
       await _load();
@@ -393,6 +751,62 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
       borderRadius: BorderRadius.circular(18),
       padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.only(bottom: 12),
+      onTap: () {
+        final hasPendingNote =
+            (ticket['pending_note']?.toString() ?? '').trim().isNotEmpty;
+        showTeknisiTicketDetailSheet(
+          context,
+          ticket: ticket,
+          onViewPendingTxt:
+              hasPendingNote ? () => _viewPendingNoteTxt(ticket) : null,
+          actionBar: (canReview || canReopen)
+              ? Row(
+                  children: [
+                    if (canReopen)
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            _showReopenDialog(ticket);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const Text('Belum Tuntas'),
+                        ),
+                      ),
+                    if (canReview && canReopen) const SizedBox(width: 10),
+                    if (canReview)
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            _showRatingDialog(ticket);
+                          },
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                            backgroundColor: const Color(0xFF00796B),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(Icons.star_rounded, size: 18),
+                          label: const Text(
+                            'Beri Rating',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                  ],
+                )
+              : null,
+        );
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -597,6 +1011,115 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
     final inProgress = (summary['in_progress'] as num?)?.toInt() ?? 0;
     final tickets = _result?.tickets ?? const [];
 
+    final content = <Widget>[
+      if (widget.embedded)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tiket Saya',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: DashboardV2Tokens.primaryText(context),
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    Text(
+                      'Pantau status, lihat detail & beri penilaian layanan',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: DashboardV2Tokens.subtitleText(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Muat Ulang',
+                icon: Icon(
+                  Icons.refresh_rounded,
+                  color: DashboardV2Tokens.primaryIcon(context),
+                ),
+                onPressed: _isLoading ? null : _load,
+              ),
+            ],
+          ),
+        ),
+      Row(
+        children: [
+          Expanded(
+            child: _SummaryChip(
+              icon: Icons.star_rate_rounded,
+              label: 'Perlu dinilai',
+              value: '$needsRating',
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _SummaryChip(
+              icon: Icons.timelapse_rounded,
+              label: 'Sedang diproses',
+              value: '$inProgress',
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      if (_isLoading)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Center(
+            child: CircularProgressIndicator(
+              color: DashboardV2Tokens.primaryIcon(context),
+            ),
+          ),
+        )
+      else if (_error != null)
+        Column(
+          children: [
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDark ? Colors.white70 : Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 12),
+            GlassButton(
+              variant: GlassButtonVariant.glass,
+              onPressed: _load,
+              label: 'Coba Lagi',
+            ),
+          ],
+        )
+      else if (tickets.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Text(
+            'Belum ada tiket yang dibuat dengan akun ini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: DashboardV2Tokens.subtitleText(context),
+            ),
+          ),
+        )
+      else
+        ...tickets.map(_buildTicketCard),
+    ];
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: content,
+      );
+    }
+
     return GlassScaffold(
       appBar: GlassAppBar(
         title: const Text('Tiket Saya'),
@@ -609,68 +1132,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SummaryChip(
-                        icon: Icons.star_rate_rounded,
-                        label: 'Perlu dinilai',
-                        value: '$needsRating',
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _SummaryChip(
-                        icon: Icons.timelapse_rounded,
-                        label: 'Sedang diproses',
-                        value: '$inProgress',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (_isLoading)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: DashboardV2Tokens.primaryIcon(context),
-                      ),
-                    ),
-                  )
-                else if (_error != null)
-                  Column(
-                    children: [
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      GlassButton(
-                        variant: GlassButtonVariant.glass,
-                        onPressed: _load,
-                        label: 'Coba Lagi',
-                      ),
-                    ],
-                  )
-                else if (tickets.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Text(
-                      'Belum ada tiket yang dibuat dengan akun ini.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: DashboardV2Tokens.subtitleText(context),
-                      ),
-                    ),
-                  )
-                else
-                  ...tickets.map(_buildTicketCard),
-              ],
+              children: content,
             ),
           ),
         ),

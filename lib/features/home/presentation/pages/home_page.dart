@@ -663,16 +663,24 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                       borderRadius: BorderRadius.circular(28),
                       constraints: const BoxConstraints(minHeight: 104),
                       padding: const EdgeInsets.all(18),
-                      onTap: () => _navigateTo(
-                        isAdminHome
-                            ? AdminDashboardPage(
-                                adminName: session.displayName.isEmpty
-                                    ? 'Admin IT'
-                                    : session.displayName,
-                              )
-                            : const RequestFormPage(),
-                        1,
-                      ),
+                      onTap: () {
+                        if (isAdminHome) {
+                          _navigateTo(
+                            AdminDashboardPage(
+                              adminName: session.displayName.isEmpty
+                                  ? 'Admin IT'
+                                  : session.displayName,
+                            ),
+                            1,
+                          );
+                        } else {
+                          LiquidHaptics.selection();
+                          setState(() {
+                            _currentNavIndex = 1;
+                            _isNavVisible = true;
+                          });
+                        }
+                      },
                       child: Row(
                         children: [
                           Container(
@@ -763,16 +771,26 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                       borderRadius: BorderRadius.circular(24),
                       constraints: const BoxConstraints(minHeight: 92),
                       padding: const EdgeInsets.all(16),
-                      onTap: () => _navigateTo(
-                        isTeknisiHome
-                            ? const AntreanTeknisiPage()
-                            : isAdminHome
-                                ? AdminDashboardPage(
-                                    adminName: session.displayName.isEmpty ? 'Admin IT' : session.displayName,
-                                  )
-                                : const DashboardReqPage(),
-                        0,
-                      ),
+                      onTap: () {
+                        if (isTeknisiHome) {
+                          LiquidHaptics.selection();
+                          setState(() {
+                            _currentNavIndex = 1;
+                            _isNavVisible = true;
+                          });
+                        } else if (isAdminHome) {
+                          _navigateTo(
+                            AdminDashboardPage(
+                              adminName: session.displayName.isEmpty
+                                  ? 'Admin IT'
+                                  : session.displayName,
+                            ),
+                            0,
+                          );
+                        } else {
+                          _navigateTo(const DashboardReqPage(), 0);
+                        }
+                      },
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1225,7 +1243,13 @@ class _HomePageState extends ConsumerState<_HomePageView> {
           const SizedBox(height: 14),
           InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => _navigateTo(const AntreanTeknisiPage(), 1),
+            onTap: () {
+              LiquidHaptics.selection();
+              setState(() {
+                _currentNavIndex = 1;
+                _isNavVisible = true;
+              });
+            },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(

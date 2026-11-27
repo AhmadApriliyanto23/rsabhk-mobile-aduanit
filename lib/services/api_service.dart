@@ -912,6 +912,32 @@ class ApiService {
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
+  /// Hak penuh Admin IT untuk mengedit seluruh data laporan komplain.
+  Future<Map<String, dynamic>> updateAdminKomplain({
+    required String ticketNo,
+    required String unitKerja,
+    required String pic,
+    String? noTelepon,
+    required String kerusakan,
+    required String keterangan,
+    String? alasanEdit,
+  }) async {
+    final res = await _api.putJson(
+      'admin/komplain/${Uri.encodeComponent(ticketNo)}',
+      {
+        'unit_kerja': unitKerja.trim(),
+        'pic': pic.trim(),
+        if (noTelepon != null && noTelepon.trim().isNotEmpty)
+          'no_telepon': noTelepon.trim(),
+        'kerusakan': kerusakan.trim(),
+        'keterangan': keterangan.trim(),
+        if (alasanEdit != null && alasanEdit.trim().isNotEmpty)
+          'alasan_edit': alasanEdit.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
   Future<UserProfile> getProfile() => auth.getProfile();
 
   Future<UserProfile> updateProfile({

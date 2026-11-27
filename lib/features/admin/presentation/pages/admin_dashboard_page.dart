@@ -563,9 +563,22 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         ),
       ),
       actions: [
+        if (ticket.jenis == 'Komplain') ...[
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.glass,
+              onPressed: () {
+                Navigator.pop(context);
+                _showEditKomplainDialog(ticket);
+              },
+              label: 'Edit Data',
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
         Expanded(
           child: GlassButton(
-            variant: GlassButtonVariant.glass,
+            variant: GlassButtonVariant.primary,
             onPressed: () {
               Navigator.pop(context);
               _showTindakLanjutSheet(ticket);
@@ -573,15 +586,503 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
             label: 'Tindak Lanjut',
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: GlassButton(
-            onPressed: () => Navigator.pop(context),
-            label: 'Tutup',
-          ),
-        ),
       ],
     );
+  }
+
+  Future<void> _showEditKomplainDialog(AdminTicket ticket) async {
+    final isPhoneMasked = ticket.noTelepon.contains('*');
+    final unitCtrl = TextEditingController(text: ticket.unitKerja);
+    final picCtrl = TextEditingController(text: ticket.pelapor);
+    final phoneCtrl = TextEditingController(
+      text: isPhoneMasked ? '' : ticket.noTelepon,
+    );
+    final titleCtrl = TextEditingController(text: ticket.judul);
+    final descCtrl = TextEditingController(text: ticket.keterangan);
+    final reasonCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool saving = false;
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final media = MediaQuery.of(sheetCtx);
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+        final surfaceColor = isDark ? const Color(0xFF0F1E2E) : Colors.white;
+        final textPrimary = isDark ? Colors.white : const Color(0xFF041434);
+        final textMuted =
+            isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+        final fieldFill =
+            isDark ? const Color(0xFF172B3F) : const Color(0xFFF8FAFC);
+        final borderColor =
+            isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
+        final dividerColor =
+            isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+        const accentTeal = Color(0xFF00796B);
+
+        Widget buildField({
+          required String label,
+          required TextEditingController controller,
+          required String hint,
+          IconData? prefixIcon,
+          int minLines = 1,
+          int maxLines = 1,
+          TextInputType? keyboardType,
+          String? Function(String?)? validator,
+          String? helperText,
+        }) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: controller,
+                minLines: minLines,
+                maxLines: maxLines,
+                keyboardType: keyboardType,
+                validator: validator,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: textPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: hint,
+                  helperText: helperText,
+                  helperMaxLines: 2,
+                  helperStyle: TextStyle(fontSize: 11.5, color: textMuted),
+                  hintStyle: TextStyle(
+                    fontSize: 13.5,
+                    color: textMuted.withValues(alpha: 0.8),
+                  ),
+                  prefixIcon: prefixIcon != null
+                      ? Icon(prefixIcon, size: 19, color: accentTeal)
+                      : null,
+                  filled: true,
+                  fillColor: fieldFill,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 13,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor, width: 1.2),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor, width: 1.2),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF00B9AD),
+                      width: 1.8,
+                    ),
+                  ),
+                  errorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: LiquidGlassTokens.accentRed,
+                      width: 1.4,
+                    ),
+                  ),
+                  focusedErrorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: LiquidGlassTokens.accentRed,
+                      width: 1.8,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 540,
+                maxHeight: media.size.height * 0.88,
+              ),
+              child: Material(
+                color: surfaceColor,
+                elevation: 16,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: StatefulBuilder(
+                  builder: (ctx, setSheetState) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Drag handle
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 4),
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: borderColor,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                        ),
+                        // Sticky Header
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: accentTeal.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  Icons.edit_note_rounded,
+                                  color: accentTeal,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Edit Data Komplain',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            accentTeal.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '#${ticket.ticketNo}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: accentTeal,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Tutup',
+                                onPressed: saving
+                                    ? null
+                                    : () => Navigator.pop(ctx, false),
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  color: textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        // Scrollable Form Body
+                        Flexible(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                            child: Form(
+                              key: formKey,
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final wide = constraints.maxWidth >= 420;
+                                  final unitField = buildField(
+                                    label: 'Unit Kerja *',
+                                    controller: unitCtrl,
+                                    hint: 'Contoh: IGD / Farmasi / Poli Anak',
+                                    prefixIcon: Icons.apartment_rounded,
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
+                                            ? 'Unit kerja wajib diisi'
+                                            : null,
+                                  );
+                                  final picField = buildField(
+                                    label: 'Nama Pelapor *',
+                                    controller: picCtrl,
+                                    hint: 'Nama lengkap pelapor',
+                                    prefixIcon: Icons.person_outline_rounded,
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
+                                            ? 'Nama pelapor wajib diisi'
+                                            : null,
+                                  );
+
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'IDENTITAS PELAPOR',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.8,
+                                          color: accentTeal,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      if (wide)
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(child: unitField),
+                                            const SizedBox(width: 12),
+                                            Expanded(child: picField),
+                                          ],
+                                        )
+                                      else ...[
+                                        unitField,
+                                        const SizedBox(height: 14),
+                                        picField,
+                                      ],
+                                      const SizedBox(height: 14),
+                                      buildField(
+                                        label: isPhoneMasked
+                                            ? 'No. Telepon (Opsional ubah)'
+                                            : 'No. Telepon *',
+                                        controller: phoneCtrl,
+                                        hint: isPhoneMasked
+                                            ? 'Saat ini: ${ticket.noTelepon} (kosongkan jika tetap)'
+                                            : 'Contoh: 08123456789',
+                                        prefixIcon: Icons.phone_outlined,
+                                        keyboardType: TextInputType.phone,
+                                        validator: (v) {
+                                          if (isPhoneMasked) return null;
+                                          return (v == null || v.trim().isEmpty)
+                                              ? 'No. telepon wajib diisi'
+                                              : null;
+                                        },
+                                      ),
+                                      const SizedBox(height: 20),
+                                      Divider(height: 1, color: dividerColor),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'DETAIL LAPORAN & AUDIT',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.8,
+                                          color: accentTeal,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      buildField(
+                                        label: 'Judul Kerusakan *',
+                                        controller: titleCtrl,
+                                        hint: 'Ringkasan kendala / perangkat',
+                                        prefixIcon:
+                                            Icons.build_circle_outlined,
+                                        validator: (v) =>
+                                            (v == null || v.trim().isEmpty)
+                                                ? 'Judul kerusakan wajib diisi'
+                                                : null,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      buildField(
+                                        label: 'Keterangan Detail *',
+                                        controller: descCtrl,
+                                        hint:
+                                            'Jelaskan kronologi atau detail kendala',
+                                        minLines: 3,
+                                        maxLines: 5,
+                                        validator: (v) =>
+                                            (v == null || v.trim().isEmpty)
+                                                ? 'Keterangan wajib diisi'
+                                                : null,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      buildField(
+                                        label:
+                                            'Catatan / Alasan Edit (Opsional)',
+                                        controller: reasonCtrl,
+                                        hint:
+                                            'Misal: Koreksi typo unit kerja / detail kendala',
+                                        prefixIcon: Icons.history_edu_rounded,
+                                        helperText:
+                                            'Setiap perubahan otomatis tercatat di riwayat audit tiket.',
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Sticky Footer Action Bar
+                        Divider(height: 1, color: dividerColor),
+                        SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: saving
+                                        ? null
+                                        : () => Navigator.pop(ctx, false),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(48),
+                                      foregroundColor: textPrimary,
+                                      side: BorderSide(color: borderColor),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Batal',
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  flex: 2,
+                                  child: FilledButton(
+                                    onPressed: saving
+                                        ? null
+                                        : () async {
+                                            if (!(formKey.currentState
+                                                    ?.validate() ??
+                                                false)) {
+                                              return;
+                                            }
+                                            setSheetState(() => saving = true);
+                                            try {
+                                              final phoneToSend =
+                                                  phoneCtrl.text.trim();
+                                              await ref
+                                                  .read(apiServiceProvider)
+                                                  .updateAdminKomplain(
+                                                    ticketNo: ticket.ticketNo,
+                                                    unitKerja: unitCtrl.text,
+                                                    pic: picCtrl.text,
+                                                    noTelepon:
+                                                        phoneToSend.isNotEmpty
+                                                            ? phoneToSend
+                                                            : null,
+                                                    kerusakan: titleCtrl.text,
+                                                    keterangan: descCtrl.text,
+                                                    alasanEdit: reasonCtrl.text,
+                                                  );
+                                              if (ctx.mounted) {
+                                                Navigator.pop(ctx, true);
+                                              }
+                                            } catch (e) {
+                                              setSheetState(
+                                                () => saving = false,
+                                              );
+                                              if (mounted) {
+                                                showGlassSnackBar(
+                                                  context,
+                                                  message:
+                                                      'Gagal memperbarui tiket: $e',
+                                                  backgroundColor:
+                                                      LiquidGlassTokens
+                                                          .accentRed,
+                                                  icon: Icons
+                                                      .error_outline_rounded,
+                                                );
+                                              }
+                                            }
+                                          },
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(48),
+                                      backgroundColor: accentTeal,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    child: saving
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Text(
+                                            'Simpan Perubahan',
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    unitCtrl.dispose();
+    picCtrl.dispose();
+    phoneCtrl.dispose();
+    titleCtrl.dispose();
+    descCtrl.dispose();
+    reasonCtrl.dispose();
+
+    if (saved == true && mounted) {
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: 'Data komplain #${ticket.ticketNo} berhasil diperbarui.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+      await _controller.loadAdminData(showFeedback: false, force: true);
+    }
   }
 
   Widget _buildDialogInfoRow(String label, String value) {

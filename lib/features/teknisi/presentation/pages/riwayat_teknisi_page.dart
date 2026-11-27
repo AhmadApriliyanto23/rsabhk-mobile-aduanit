@@ -6,9 +6,10 @@ import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/services/api_service.dart';
 
-/// Riwayat tiket yang pernah ditangani teknisi beserta rating yang diterima.
+/// Riwayat tiket yang pernah ditangani teknisi beserta rating & ulasan pelapor.
 class RiwayatTeknisiPage extends StatelessWidget {
   const RiwayatTeknisiPage({super.key});
 
@@ -27,8 +28,11 @@ class _RiwayatTeknisiView extends ConsumerStatefulWidget {
 }
 
 class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
+  static const List<String> _filters = ['Semua', 'Selesai', 'Dinilai', 'Hangus'];
+
   bool _isLoading = true;
   String? _error;
+  String _selectedFilter = 'Semua';
   TechnicianHistoryResult? _result;
 
   @override
@@ -59,16 +63,60 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
     }
   }
 
+  List<Map<String, dynamic>> get _filteredTickets {
+    final all = _result?.tickets ?? const <Map<String, dynamic>>[];
+    return switch (_selectedFilter) {
+      'Selesai' => all.where((t) {
+          final st = (t['status']?.toString() ?? '').toLowerCase();
+          return st.contains('selesai');
+        }).toList(),
+      'Dinilai' => all.where((t) => t['my_rating'] != null).toList(),
+      'Hangus' => all.where((t) {
+          final st = (t['status']?.toString() ?? '').toLowerCase();
+          return st.contains('hangus') || st.contains('expired');
+        }).toList(),
+      _ => all,
+    };
+  }
+
+  (Color bg, Color fg) _statusColors(String status, bool isDark) {
+    final s = status.toLowerCase();
+    if (s.contains('selesai')) {
+      return (
+        const Color(0xFFDCFCE7).withValues(alpha: isDark ? 0.20 : 1.0),
+        isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D),
+      );
+    }
+    if (s.contains('hangus') || s.contains('expired') || s.contains('batal')) {
+      return (
+        const Color(0xFFFEE2E2).withValues(alpha: isDark ? 0.20 : 1.0),
+        isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+      );
+    }
+    return (
+      const Color(0xFFE0F2FE).withValues(alpha: isDark ? 0.20 : 1.0),
+      isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final summary = _result?.summary ?? const <String, dynamic>{};
-    final tickets = _result?.tickets ?? const <Map<String, dynamic>>[];
+    final tickets = _filteredTickets;
+    final avgRating = summary['average_rating'];
 
     return GlassScaffold(
       appBar: GlassAppBar(
         title: const Text('Riwayat Teknisi'),
-        subtitle: const Text('Tiket selesai dan penilaian yang Anda terima'),
+        subtitle: const Text('Rekam jejak tiket selesai & penilaian Anda'),
+        actions: [
+          IconButton(
+            tooltip: 'Muat Ulang',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _isLoading ? null : _load,
+          ),
+        ],
       ),
       body: SafeArea(
         child: Padding(
@@ -78,35 +126,71 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+                // Grid KPI 2x2 yang proporsional & lega
+                Row(
                   children: [
-                    _SummaryChip(
-                      icon: Icons.task_alt_rounded,
-                      label: 'Selesai',
-                      value: '${summary['selesai'] ?? 0}',
+                    Expanded(
+                      child: _HistoryStatTile(
+                        icon: Icons.task_alt_rounded,
+                        label: 'Tiket Selesai',
+                        value: '${summary['selesai'] ?? 0}',
+                        accent: LiquidGlassTokens.accentGreenAccessible,
+                      ),
                     ),
-                    _SummaryChip(
-                      icon: Icons.timer_off_outlined,
-                      label: 'Hangus',
-                      value: '${summary['hangus'] ?? 0}',
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _HistoryStatTile(
+                        icon: Icons.star_rounded,
+                        label: 'Rata-rata Rating',
+                        value: avgRating == null ? '-' : '$avgRating / 5',
+                        accent: const Color(0xFFD97706),
+                      ),
                     ),
-                    _SummaryChip(
-                      icon: Icons.star_rounded,
-                      label: 'Dinilai',
-                      value: '${summary['rated'] ?? 0}',
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _HistoryStatTile(
+                        icon: Icons.reviews_outlined,
+                        label: 'Sudah Dinilai',
+                        value: '${summary['rated'] ?? 0}',
+                        accent: DashboardV2Tokens.primaryIcon(context),
+                      ),
                     ),
-                    _SummaryChip(
-                      icon: Icons.grade_outlined,
-                      label: 'Rata-rata',
-                      value: summary['average_rating'] == null
-                          ? '-'
-                          : '${summary['average_rating']}/5',
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _HistoryStatTile(
+                        icon: Icons.timer_off_outlined,
+                        label: 'Hangus (24j)',
+                        value: '${summary['hangus'] ?? 0}',
+                        accent: LiquidGlassTokens.accentRed,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
+
+                // Filter chip status riwayat
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: _filters.map((f) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: GlassChip(
+                          label: f,
+                          selected: _selectedFilter == f,
+                          onSelected: (_) =>
+                              setState(() => _selectedFilter = f),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
                 if (_isLoading)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 56),
@@ -117,29 +201,58 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
                     ),
                   )
                 else if (_error != null)
-                  Column(
-                    children: [
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: isDark ? Colors.white70 : Colors.black54,
+                  GlassSurface(
+                    variant: GlassSurfaceVariant.frosted,
+                    tier: GlassSurfaceTier.simulated,
+                    borderRadius: BorderRadius.circular(20),
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: isDark ? Colors.white70 : Colors.black54,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      GlassButton(
-                        variant: GlassButtonVariant.glass,
-                        onPressed: _load,
-                        label: 'Coba Lagi',
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        GlassButton(
+                          variant: GlassButtonVariant.glass,
+                          onPressed: _load,
+                          label: 'Coba Lagi',
+                        ),
+                      ],
+                    ),
                   )
                 else if (tickets.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 56),
-                    child: Text(
-                      'Belum ada tiket selesai yang Anda tangani.',
-                      textAlign: TextAlign.center,
+                  GlassSurface(
+                    variant: GlassSurfaceVariant.frosted,
+                    tier: GlassSurfaceTier.simulated,
+                    borderRadius: BorderRadius.circular(22),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 36,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.history_toggle_off_rounded,
+                          size: 40,
+                          color: DashboardV2Tokens.primaryIcon(context),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          _selectedFilter == 'Semua'
+                              ? 'Belum ada tiket selesai yang Anda tangani.'
+                              : 'Tidak ada riwayat untuk filter "$_selectedFilter".',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: DashboardV2Tokens.subtitleText(context),
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 else
@@ -153,16 +266,18 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
   }
 
   Widget _buildTicketCard(Map<String, dynamic> ticket) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final no = ticket['ticket_no']?.toString() ?? '-';
     final status = ticket['status']?.toString() ?? '-';
-    final rating = ticket['my_rating'];
+    final (stBg, stFg) = _statusColors(status, isDark);
+    final rating = (ticket['my_rating'] as num?)?.toInt();
     final kategori = ticket['my_ulasan_kategori']?.toString() ?? '';
     final ulasan = ticket['my_ulasan']?.toString() ?? '';
 
     return GlassSurface(
       variant: GlassSurfaceVariant.frosted,
       tier: GlassSurfaceTier.simulated,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -173,57 +288,124 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
               Expanded(
                 child: Text(
                   '#$no',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: DashboardV2Tokens.primaryText(context),
                   ),
                 ),
               ),
-              GlassChip(label: status, selected: false),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: stBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  status,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: stFg,
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
             (ticket['kerusakan'] ?? ticket['permintaan'] ?? 'Tiket IT')
                 .toString(),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: DashboardV2Tokens.primaryText(context),
+            ),
           ),
           const SizedBox(height: 4),
-          Text(
-            '${ticket['unit_kerja'] ?? '-'} • ${ticket['created_at'] ?? '-'}',
-            style: TextStyle(
-              fontSize: 12,
-              color: DashboardV2Tokens.subtitleText(context),
-            ),
-          ),
-          if (rating != null) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                const Icon(Icons.star_rounded, size: 18, color: Colors.amber),
-                const SizedBox(width: 4),
-                Text(
-                  'Penilaian Anda: $rating/5${kategori.isEmpty ? '' : ' • $kategori'}',
-                  style: const TextStyle(
+          Row(
+            children: [
+              Icon(
+                Icons.apartment_rounded,
+                size: 14,
+                color: DashboardV2Tokens.subtitleText(context),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  '${ticket['unit_kerja'] ?? '-'} • ${ticket['created_at'] ?? '-'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.subtitleText(context),
                   ),
                 ),
-              ],
-            ),
-            if (ulasan.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text('Ulasan: $ulasan', style: const TextStyle(fontSize: 12)),
+              ),
             ],
-          ] else
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                'Belum dinilai pelapor.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: DashboardV2Tokens.subtitleText(context),
-                ),
+          ),
+          const SizedBox(height: 10),
+          if (rating != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7)
+                    .withValues(alpha: isDark ? 0.16 : 0.72),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ...List.generate(
+                        5,
+                        (i) => Icon(
+                          i < rating
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          size: 16,
+                          color: const Color(0xFFD97706),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Penilaian Anda: $rating/5${kategori.isEmpty ? '' : ' • $kategori'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? const Color(0xFFFDE68A)
+                                : const Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (ulasan.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '"$ulasan"',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            Text(
+              'Belum dinilai pelapor.',
+              style: TextStyle(
+                fontSize: 12,
+                color: DashboardV2Tokens.subtitleText(context),
               ),
             ),
         ],
@@ -232,44 +414,69 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
   }
 }
 
-class _SummaryChip extends StatelessWidget {
-  const _SummaryChip({
+class _HistoryStatTile extends StatelessWidget {
+  const _HistoryStatTile({
     required this.icon,
     required this.label,
     required this.value,
+    required this.accent,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 92,
-      child: GlassSurface(
-        variant: GlassSurfaceVariant.frosted,
-        tier: GlassSurfaceTier.simulated,
-        borderRadius: BorderRadius.circular(14),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: DashboardV2Tokens.primaryIcon(context)),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GlassSurface(
+      variant: GlassSurfaceVariant.frosted,
+      tier: GlassSurfaceTier.simulated,
+      borderRadius: BorderRadius.circular(18),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: isDark ? 0.22 : 0.12),
+              borderRadius: BorderRadius.circular(11),
             ),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: DashboardV2Tokens.subtitleText(context),
-              ),
+            child: Icon(icon, size: 18, color: accent),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : accent,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

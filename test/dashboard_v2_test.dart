@@ -410,12 +410,13 @@ void main() {
       expect(find.text('#REQ-2026-0104'), findsOneWidget);
       expect(find.text('#KMP-2026-0219'), findsOneWidget);
 
+      // Pilih tiket Komplain (#KMP-2026-0219, indeks ke-2) yang mendukung Assign Teknisi IT sesuai alur Web
       final tindakBtn = find
           .descendant(
             of: find.byType(GlassButton),
             matching: find.text('Tindak Lanjut'),
           )
-          .first;
+          .at(1);
       await tester.ensureVisible(tindakBtn);
       await tester.tap(tindakBtn);
       await tester.pumpAndSettle();

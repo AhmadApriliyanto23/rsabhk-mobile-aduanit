@@ -123,6 +123,7 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = DashboardV2Tokens.primaryIcon(context);
+    final isKomplain = widget.ticket.jenis.trim().toLowerCase() != 'permintaan';
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -182,7 +183,7 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
             hint: 'Pilih status tiket',
             onChanged: (val) => setState(() => _draftStatus = val!),
           ),
-          if (_teknisiItems.isNotEmpty && _draftTeknisi != null) ...[
+          if (isKomplain && _teknisiItems.isNotEmpty && _draftTeknisi != null) ...[
             const SizedBox(height: 12),
             _buildFieldLabel(context, 'Assign Teknisi IT'),
             _buildDropdown(
@@ -193,6 +194,36 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
               icon: Icons.engineering_outlined,
               hint: 'Pilih teknisi IT',
               onChanged: (val) => setState(() => _draftTeknisi = val),
+            ),
+          ] else if (!isKomplain) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: accent.withValues(alpha: isDark ? 0.35 : 0.22),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 17, color: accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Tiket Permintaan Aplikasi dikelola langsung oleh Admin / Tim Aplikasi (sesuai alur Web, tanpa assign teknisi lapangan).',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: DashboardV2Tokens.primaryText(context),
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
           const SizedBox(height: 12),
@@ -265,7 +296,7 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                     context,
                     TindakLanjutResult(
                       status: _draftStatus,
-                      teknisi: _draftTeknisi,
+                      teknisi: isKomplain ? _draftTeknisi : null,
                       prioritas: _draftPrioritas,
                       catatan: _catatanController.text.trim(),
                     ),

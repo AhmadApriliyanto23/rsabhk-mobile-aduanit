@@ -763,13 +763,37 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
   List<int>? _resolveTeknisiIds(String? teknisiLabel) {
     if (teknisiLabel == null || teknisiLabel.trim().isEmpty) return null;
     final cleanName = teknisiLabel.split(' — ').first.trim().toLowerCase();
+    if (cleanName.isEmpty) return null;
+
+    // 1. Cocokkan dari daftar teknisi pada remoteDashboard
     for (final tech in state.remoteDashboard?.teknisiList ?? const []) {
       final name = tech['name']?.toString().trim().toLowerCase() ?? '';
       final id = (tech['id'] as num?)?.toInt();
-      if (id != null && name == cleanName) {
+      if (id != null && id > 0 && name == cleanName) {
         return [id];
       }
     }
+
+    // 2. Fallback: cocokkan dari remoteUsers (Master User)
+    for (final u in state.remoteUsers) {
+      final name = u['name']?.toString().trim().toLowerCase() ?? '';
+      final id = (u['id'] as num?)?.toInt();
+      if (id != null && id > 0 && name == cleanName) {
+        return [id];
+      }
+    }
+
+    // 3. Fallback partial match jika nama memiliki gelar/tambahan
+    for (final tech in state.remoteDashboard?.teknisiList ?? const []) {
+      final name = tech['name']?.toString().trim().toLowerCase() ?? '';
+      final id = (tech['id'] as num?)?.toInt();
+      if (id != null &&
+          id > 0 &&
+          (name.contains(cleanName) || cleanName.contains(name))) {
+        return [id];
+      }
+    }
+
     return null;
   }
 

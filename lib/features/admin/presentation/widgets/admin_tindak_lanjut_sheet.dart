@@ -38,11 +38,17 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
   void initState() {
     super.initState();
     _statusItems = widget.statusOptions.toSet().toList();
-    _draftStatus = _statusItems.contains(widget.ticket.status)
-        ? widget.ticket.status
-        : (_statusItems.contains('Proses')
-            ? 'Proses'
-            : (_statusItems.isNotEmpty ? _statusItems.first : 'Proses'));
+    final currentLower = widget.ticket.status.trim().toLowerCase();
+    // Jika tiket masih berstatus Dibuat, langsung arahkan default ke Proses saat Admin menindaklanjuti.
+    if (currentLower == 'dibuat' && _statusItems.contains('Proses')) {
+      _draftStatus = 'Proses';
+    } else {
+      _draftStatus = _statusItems.contains(widget.ticket.status)
+          ? widget.ticket.status
+          : (_statusItems.contains('Proses')
+              ? 'Proses'
+              : (_statusItems.isNotEmpty ? _statusItems.first : 'Proses'));
+    }
     if (!_statusItems.contains(_draftStatus)) {
       _statusItems.insert(0, _draftStatus);
     }

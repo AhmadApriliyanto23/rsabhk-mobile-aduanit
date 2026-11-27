@@ -20,7 +20,6 @@ import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/riwayat_teknisi_page.dart';
 import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
-import 'package:req_rsab/services/api_service.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -76,8 +75,18 @@ class _HomePageState extends ConsumerState<_HomePageView> {
 
   Future<void> _loadLiveSummary() async {
     if (mounted) setState(() => _summaryError = false);
+    final role = _homeRole(ref.read(authSessionProvider));
+    final api = ref.read(apiServiceProvider);
+
+    // Jalankan pemuatan antrean teknisi secara independen agar tidak pernah terblokir
+    // oleh kegagalan / keterlambatan endpoint dashboard umum.
+    if (role == _HomeRole.teknisi) {
+      _loadQueueSummary();
+    }
+    _loadActiveAnnouncements();
+
     try {
-      final dash = await ApiService.instance.getDashboard();
+      final dash = await api.getDashboard();
       final summary = dash.raw['summary'] as Map<String, dynamic>? ?? {};
       final previews = <_RecentTicketPreview>[];
 
@@ -115,10 +124,6 @@ class _HomePageState extends ConsumerState<_HomePageView> {
       if (!mounted) return;
       setState(() => _summaryError = true);
     }
-    if (_homeRole(ref.read(authSessionProvider)) == _HomeRole.teknisi) {
-      _loadQueueSummary();
-    }
-    _loadActiveAnnouncements();
   }
 
   Future<void> _loadActiveAnnouncements() async {
@@ -204,6 +209,16 @@ class _HomePageState extends ConsumerState<_HomePageView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthSession>(authSessionProvider, (prev, next) {
+      final userChanged = prev?.userId != next.userId ||
+          prev?.isTechnician != next.isTechnician ||
+          prev?.isAdmin != next.isAdmin ||
+          (prev?.isAuthenticated != true && next.isAuthenticated);
+      if (userChanged && next.isAuthenticated) {
+        Future.microtask(_loadLiveSummary);
+      }
+    });
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
     final session = ref.watch(authSessionProvider);

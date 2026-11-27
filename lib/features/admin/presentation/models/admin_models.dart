@@ -2,6 +2,7 @@
 enum AdminSection {
   dashboardKomplain,
   listPermintaan,
+  laporanRating,
   monitoringSmart,
   monitoringSerenic,
   laporanKomplain,

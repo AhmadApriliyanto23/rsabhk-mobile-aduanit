@@ -1233,6 +1233,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       _currentTabIndex = switch (section) {
         AdminSection.dashboardKomplain || AdminSection.laporanKomplain => 0,
         AdminSection.listPermintaan => 1,
+        AdminSection.laporanRating => 2,
         AdminSection.monitoringSmart || AdminSection.monitoringSerenic => 3,
         AdminSection.masterUser || AdminSection.masterAplikasi => 4,
       };
@@ -1342,6 +1343,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       AdminSection.dashboardKomplain || AdminSection.laporanKomplain =>
         'Dashboard Komplain',
       AdminSection.listPermintaan => 'List Permintaan',
+      AdminSection.laporanRating => 'Laporan Rating',
       AdminSection.monitoringSmart => 'Monitoring Smart',
       AdminSection.monitoringSerenic => 'Monitoring Serenic',
       AdminSection.masterUser => 'Master User',
@@ -1377,11 +1379,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               _selectSection(AdminSection.listPermintaan);
               break;
             case 2:
-              LiquidHaptics.tap();
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const RatingReportPage()),
-              );
+              _selectSection(AdminSection.laporanRating);
               break;
             case 3:
               _selectSection(AdminSection.monitoringSmart);
@@ -1707,6 +1705,8 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             adminState,
                             filtered,
                           )
+                        else if (_activeSection == AdminSection.laporanRating)
+                          const RatingReportPage(embedded: true)
                         else if (_activeSection == AdminSection.monitoringSmart)
                           AdminMonitoringSmartSection(
                             isDark: isDark,

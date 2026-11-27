@@ -9,16 +9,21 @@ import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 
 /// Helpdesk v3 — Laporan Rating Admin IT.
 class RatingReportPage extends StatelessWidget {
-  const RatingReportPage({super.key});
+  const RatingReportPage({super.key, this.embedded = false});
+
+  /// Jika true, dirender langsung di dalam tab AdminDashboardPage agar bottom bar tetap tampil.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
-    return const EnsureProviderScope(child: _RatingReportView());
+    return EnsureProviderScope(child: _RatingReportView(embedded: embedded));
   }
 }
 
 class _RatingReportView extends ConsumerStatefulWidget {
-  const _RatingReportView();
+  const _RatingReportView({required this.embedded});
+
+  final bool embedded;
 
   @override
   ConsumerState<_RatingReportView> createState() => _RatingReportViewState();
@@ -92,6 +97,260 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
 
+    final children = <Widget>[
+      GlassSurface(
+        variant: GlassSurfaceVariant.frosted,
+        tier: GlassSurfaceTier.simulated,
+        borderRadius: BorderRadius.circular(18),
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Expanded(
+              child: GlassTextFormField(
+                controller: _bulanController,
+                decoration: const InputDecoration(
+                  labelText: 'Bulan (YYYY-MM)',
+                  prefixIcon: Icon(Icons.calendar_month_outlined),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            GlassButton(
+              variant: GlassButtonVariant.primary,
+              onPressed: _load,
+              label: 'Muat',
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      if (_isLoading)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Center(
+            child: CircularProgressIndicator(
+              color: DashboardV2Tokens.primaryIcon(context),
+            ),
+          ),
+        )
+      else if (_error != null)
+        Column(
+          children: [
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDark ? Colors.white70 : Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 12),
+            GlassButton(
+              variant: GlassButtonVariant.glass,
+              onPressed: _load,
+              label: 'Coba Lagi',
+            ),
+          ],
+        )
+      else ...[
+        Row(
+          children: [
+            Expanded(
+              child: _StatCard(
+                label: 'Rata-rata',
+                value: _num(_report['average_rating']),
+                icon: Icons.star_rounded,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _StatCard(
+                label: 'Total ulasan',
+                value: _num(_report['total_rated']),
+                icon: Icons.rate_review_outlined,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _SectionCard(
+          title: 'Distribusi Rating',
+          children: [
+            for (var star = 5; star >= 1; star--)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 58,
+                      child: Text(
+                        '$star bintang',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: DashboardV2Tokens.subtitleText(context),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: totalRated > 0
+                            ? ((distribution[star.toString()] as num?)
+                                        ?.toDouble() ??
+                                    0) /
+                                totalRated
+                            : 0,
+                        minHeight: 6,
+                        backgroundColor: DashboardV2Tokens.primaryIcon(context)
+                            .withValues(alpha: 0.12),
+                        color: DashboardV2Tokens.primaryIcon(context),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${distribution[star.toString()] ?? 0}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _SectionCard(
+          title: 'Penilaian per Teknisi',
+          children: perTeknisi.isEmpty
+              ? [
+                  Text(
+                    'Belum ada ulasan pada bulan ini.',
+                    style: TextStyle(
+                      color: DashboardV2Tokens.subtitleText(context),
+                    ),
+                  ),
+                ]
+              : perTeknisi
+                  .map(
+                    (row) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.person_outline_rounded, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              row['name']?.toString() ?? '-',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${_num(row['average_rating'])} / 5 '
+                            '(${_num(row['count'])})',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: DashboardV2Tokens.subtitleText(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(),
+        ),
+        const SizedBox(height: 12),
+        _SectionCard(
+          title: 'Kategori Ulasan',
+          children: categories.isEmpty
+              ? [
+                  Text(
+                    'Belum ada kategori tercatat.',
+                    style: TextStyle(
+                      color: DashboardV2Tokens.subtitleText(context),
+                    ),
+                  ),
+                ]
+              : categories.entries
+                  .map(
+                    (entry) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(child: Text(entry.key.toString())),
+                          Text(
+                            '${entry.value}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(),
+        ),
+        const SizedBox(height: 12),
+        _SectionCard(
+          title: 'Ulasan Terbaru',
+          children: recent.isEmpty
+              ? [
+                  Text(
+                    'Belum ada ulasan.',
+                    style: TextStyle(
+                      color: DashboardV2Tokens.subtitleText(context),
+                    ),
+                  ),
+                ]
+              : recent
+                  .map(
+                    (row) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '#${row['ticket_no']} • ${row['rating']}/5 • '
+                            '${row['ulasan_kategori'] ?? '-'}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            (row['teknisi'] as List? ?? []).join(', '),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: DashboardV2Tokens.subtitleText(context),
+                            ),
+                          ),
+                          if ((row['ulasan']?.toString() ?? '').isNotEmpty)
+                            Text(
+                              row['ulasan'].toString(),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: DashboardV2Tokens.subtitleText(context),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  )
+                  .toList(),
+        ),
+      ],
+    ];
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
+    }
+
     return GlassScaffold(
       appBar: const GlassAppBar(
         title: Text('Laporan Rating'),
@@ -104,254 +363,7 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                GlassSurface(
-                  variant: GlassSurfaceVariant.frosted,
-                  tier: GlassSurfaceTier.simulated,
-                  borderRadius: BorderRadius.circular(18),
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: GlassTextFormField(
-                          controller: _bulanController,
-                          decoration: const InputDecoration(
-                            labelText: 'Bulan (YYYY-MM)',
-                            prefixIcon: Icon(Icons.calendar_month_outlined),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      GlassButton(
-                        variant: GlassButtonVariant.primary,
-                        onPressed: _load,
-                        label: 'Muat',
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (_isLoading)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: DashboardV2Tokens.primaryIcon(context),
-                      ),
-                    ),
-                  )
-                else if (_error != null)
-                  Column(
-                    children: [
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      GlassButton(
-                        variant: GlassButtonVariant.glass,
-                        onPressed: _load,
-                        label: 'Coba Lagi',
-                      ),
-                    ],
-                  )
-                else ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          label: 'Rata-rata',
-                          value: _num(_report['average_rating']),
-                          icon: Icons.star_rounded,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _StatCard(
-                          label: 'Total ulasan',
-                          value: _num(_report['total_rated']),
-                          icon: Icons.rate_review_outlined,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _SectionCard(
-                    title: 'Distribusi Rating',
-                    children: [
-                      for (var star = 5; star >= 1; star--)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 58,
-                                child: Text(
-                                  '$star bintang',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: DashboardV2Tokens.subtitleText(context),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: LinearProgressIndicator(
-                                  value: totalRated > 0
-                                      ? ((distribution[star.toString()] as num?)
-                                                  ?.toDouble() ??
-                                              0) /
-                                          totalRated
-                                      : 0,
-                                  minHeight: 6,
-                                  backgroundColor: DashboardV2Tokens
-                                      .primaryIcon(context)
-                                      .withValues(alpha: 0.12),
-                                  color: DashboardV2Tokens.primaryIcon(context),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                '${distribution[star.toString()] ?? 0}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _SectionCard(
-                    title: 'Penilaian per Teknisi',
-                    children: perTeknisi.isEmpty
-                        ? [
-                            Text(
-                              'Belum ada ulasan pada bulan ini.',
-                              style: TextStyle(
-                                color: DashboardV2Tokens.subtitleText(context),
-                              ),
-                            ),
-                          ]
-                        : perTeknisi
-                            .map(
-                              (row) => Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.person_outline_rounded, size: 18),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        row['name']?.toString() ?? '-',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      '${_num(row['average_rating'])} / 5 '
-                                      '(${_num(row['count'])})',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: DashboardV2Tokens.subtitleText(context),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                            .toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  _SectionCard(
-                    title: 'Kategori Ulasan',
-                    children: categories.isEmpty
-                        ? [
-                            Text(
-                              'Belum ada kategori tercatat.',
-                              style: TextStyle(
-                                color: DashboardV2Tokens.subtitleText(context),
-                              ),
-                            ),
-                          ]
-                        : categories.entries
-                            .map(
-                              (entry) => Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(child: Text(entry.key.toString())),
-                                    Text(
-                                      '${entry.value}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                            .toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  _SectionCard(
-                    title: 'Ulasan Terbaru',
-                    children: recent.isEmpty
-                        ? [
-                            Text(
-                              'Belum ada ulasan.',
-                              style: TextStyle(
-                                color: DashboardV2Tokens.subtitleText(context),
-                              ),
-                            ),
-                          ]
-                        : recent
-                            .map(
-                              (row) => Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '#${row['ticket_no']} • ${row['rating']}/5 • '
-                                      '${row['ulasan_kategori'] ?? '-'}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      (row['teknisi'] as List? ?? []).join(', '),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: DashboardV2Tokens.subtitleText(context),
-                                      ),
-                                    ),
-                                    if ((row['ulasan']?.toString() ?? '').isNotEmpty)
-                                      Text(
-                                        row['ulasan'].toString(),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: DashboardV2Tokens.subtitleText(context),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            )
-                            .toList(),
-                  ),
-                ],
-              ],
+              children: children,
             ),
           ),
         ),

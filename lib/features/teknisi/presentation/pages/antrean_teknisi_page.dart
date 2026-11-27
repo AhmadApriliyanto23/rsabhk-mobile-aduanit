@@ -6,20 +6,26 @@ import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/features/teknisi/presentation/widgets/teknisi_ticket_detail_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 /// Helpdesk v3 Tahap 3 — Antrean & tiket aktif Teknisi IT.
 class AntreanTeknisiPage extends StatelessWidget {
-  const AntreanTeknisiPage({super.key});
+  const AntreanTeknisiPage({super.key, this.embedded = false});
+
+  /// Jika true, dirender di dalam tab HomePage Teknisi agar bottom bar tetap tampil.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
-    return const EnsureProviderScope(child: _AntreanTeknisiView());
+    return EnsureProviderScope(child: _AntreanTeknisiView(embedded: embedded));
   }
 }
 
 class _AntreanTeknisiView extends ConsumerStatefulWidget {
-  const _AntreanTeknisiView();
+  const _AntreanTeknisiView({required this.embedded});
+
+  final bool embedded;
 
   @override
   ConsumerState<_AntreanTeknisiView> createState() =>
@@ -319,6 +325,125 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     );
   }
 
+  void _openTicketDetail(
+    Map<String, dynamic> ticket, {
+    required bool isAvailable,
+    required bool isTeamActive,
+  }) {
+    final isExpired = ticket['is_expired'] == true;
+    final isPending = ticket['status_id'] == 3 ||
+        ticket['status']?.toString().toLowerCase().contains('pending') == true;
+    final hasPendingNote =
+        (ticket['pending_note']?.toString() ?? '').trim().isNotEmpty;
+
+    showTeknisiTicketDetailSheet(
+      context,
+      ticket: ticket,
+      onViewPendingTxt:
+          hasPendingNote ? () => _viewPendingNoteTxt(ticket) : null,
+      actionBar: isExpired
+          ? null
+          : isAvailable
+              ? SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _claim(ticket);
+                    },
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      backgroundColor: const Color(0xFF00796B),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.assignment_turned_in_outlined,
+                      size: 19,
+                    ),
+                    label: const Text(
+                      'Klaim Tiket Sekarang',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                )
+              : isTeamActive
+                  ? SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _join(ticket);
+                        },
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          backgroundColor: const Color(0xFF00796B),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.group_add_rounded, size: 19),
+                        label: const Text(
+                          'Gabung Tangani Tiket',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    )
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              Navigator.pop(context);
+                              if (isPending) {
+                                _resume(ticket);
+                              } else {
+                                _pending(ticket);
+                              }
+                            },
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: Text(isPending ? 'Lanjutkan' : 'Pending'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              Navigator.pop(context);
+                              _complete(ticket);
+                            },
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                              backgroundColor: const Color(0xFF00796B),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Selesai TL',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+    );
+  }
+
   Widget _buildCard(
     Map<String, dynamic> ticket, {
     required bool isAvailable,
@@ -339,8 +464,13 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
       borderRadius: BorderRadius.circular(18),
       padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.only(bottom: 12),
+      onTap: () => _openTicketDetail(
+        ticket,
+        isAvailable: isAvailable,
+        isTeamActive: isTeamActive,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
@@ -384,21 +514,35 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
           ),
           const SizedBox(height: 8),
           Text(
-            (ticket['kerusakan'] ?? ticket['permintaan'] ?? 'Tiket IT').toString(),
+            (ticket['kerusakan'] ?? ticket['permintaan'] ?? 'Tiket IT')
+                .toString(),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
             ),
           ),
-          const SizedBox(height: 6),
+          if ((ticket['keterangan']?.toString() ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              ticket['keterangan'].toString().trim(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: DashboardV2Tokens.subtitleText(context),
+                height: 1.35,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                'Unit: ${ticket['unit_kerja'] ?? '-'}',
+                'Unit: ${ticket['unit_kerja'] ?? '-'} • ${ticket['pic'] ?? '-'}',
                 style: TextStyle(
                   fontSize: 12,
                   color: DashboardV2Tokens.subtitleText(context),
@@ -418,6 +562,8 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                 Expanded(
                   child: Text(
                     'Catatan Kendala (${ticket['pending_note_by'] ?? 'Teknisi'}): ${ticket['pending_note']}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
                       fontStyle: FontStyle.italic,
@@ -435,63 +581,115 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
           ],
           const SizedBox(height: 12),
           if (isAvailable)
-            GlassButton(
-              variant: GlassButtonVariant.primary,
-              isLoading: busy,
-              onPressed: busy || isExpired ? null : () => _claim(ticket),
-              label: isExpired ? 'Hangus (24j)' : 'Klaim Tiket',
-            )
-          else if (isTeamActive)
-            GlassButton(
-              variant: GlassButtonVariant.primary,
-              icon: Icons.group_add_rounded,
-              isLoading: busy,
-              onPressed: busy || isExpired ? null : () => _join(ticket),
-              label: isExpired ? 'Hangus (24j)' : 'Gabung Tangani',
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                if (isPending)
-                  SizedBox(
-                    width: 130,
-                    child: GlassButton(
-                      variant: GlassButtonVariant.primary,
-                      isLoading: busy,
-                      onPressed: busy || isExpired ? null : () => _resume(ticket),
-                      label: 'Lanjutkan',
-                    ),
-                  ),
-                SizedBox(
-                  width: 120,
+                Expanded(
                   child: GlassButton(
                     variant: GlassButtonVariant.glass,
-                    isLoading: busy,
-                    onPressed: busy || isExpired ? null : () => _cancel(ticket),
-                    label: 'Batal',
+                    onPressed: () => _openTicketDetail(
+                      ticket,
+                      isAvailable: true,
+                      isTeamActive: false,
+                    ),
+                    label: 'Detail',
                   ),
                 ),
-                SizedBox(
-                  width: 120,
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
                   child: GlassButton(
                     variant: GlassButtonVariant.primary,
                     isLoading: busy,
-                    onPressed: busy || isExpired ? null : () => _complete(ticket),
-                    label: 'Selesai TL',
+                    onPressed: busy || isExpired ? null : () => _claim(ticket),
+                    label: isExpired ? 'Hangus (24j)' : 'Klaim Tiket',
                   ),
                 ),
-                if (!isPending)
-                  SizedBox(
-                    width: 120,
-                    child: GlassButton(
-                      variant: GlassButtonVariant.glass,
-                      isLoading: busy,
-                      onPressed: busy || isExpired ? null : () => _pending(ticket),
-                      label: 'Pending',
+              ],
+            )
+          else if (isTeamActive)
+            Row(
+              children: [
+                Expanded(
+                  child: GlassButton(
+                    variant: GlassButtonVariant.glass,
+                    onPressed: () => _openTicketDetail(
+                      ticket,
+                      isAvailable: false,
+                      isTeamActive: true,
                     ),
+                    label: 'Detail',
                   ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: GlassButton(
+                    variant: GlassButtonVariant.primary,
+                    icon: Icons.group_add_rounded,
+                    isLoading: busy,
+                    onPressed: busy || isExpired ? null : () => _join(ticket),
+                    label: isExpired ? 'Hangus (24j)' : 'Gabung Tangani',
+                  ),
+                ),
+              ],
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: GlassButton(
+                        variant: GlassButtonVariant.glass,
+                        onPressed: () => _openTicketDetail(
+                          ticket,
+                          isAvailable: false,
+                          isTeamActive: false,
+                        ),
+                        label: 'Detail',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: GlassButton(
+                        variant: GlassButtonVariant.primary,
+                        isLoading: busy,
+                        onPressed:
+                            busy || isExpired ? null : () => _complete(ticket),
+                        label: 'Selesai TL',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GlassButton(
+                        variant: GlassButtonVariant.glass,
+                        isLoading: busy,
+                        onPressed: busy || isExpired
+                            ? null
+                            : () => isPending
+                                ? _resume(ticket)
+                                : _pending(ticket),
+                        label: isPending ? 'Lanjutkan' : 'Pending',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: GlassButton(
+                        variant: GlassButtonVariant.glass,
+                        isLoading: busy,
+                        onPressed:
+                            busy || isExpired ? null : () => _cancel(ticket),
+                        label: 'Batal',
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
         ],
@@ -512,6 +710,173 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
             ? mine
             : teamActive;
 
+    final content = <Widget>[
+      if (widget.embedded)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Antrean Teknisi',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: DashboardV2Tokens.primaryText(context),
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    Text(
+                      'Klaim, lihat detail, dan selesaikan komplain IT',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: DashboardV2Tokens.subtitleText(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Muat Ulang',
+                icon: Icon(
+                  Icons.refresh_rounded,
+                  color: DashboardV2Tokens.primaryIcon(context),
+                ),
+                onPressed: _isLoading ? null : _load,
+              ),
+            ],
+          ),
+        ),
+      Row(
+        children: [
+          Expanded(
+            child: _SummaryChip(
+              icon: Icons.inbox_outlined,
+              label: 'Tersedia',
+              value: '${summary['available'] ?? 0}',
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _SummaryChip(
+              icon: Icons.timelapse_rounded,
+              label: 'Aktif saya',
+              value: '${summary['active'] ?? 0}',
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _SummaryChip(
+              icon: Icons.pause_circle_outline,
+              label: 'Pending',
+              value: '${summary['pending'] ?? 0}',
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 14),
+      GlassSurface(
+        variant: GlassSurfaceVariant.frosted,
+        tier: GlassSurfaceTier.simulated,
+        borderRadius: BorderRadius.circular(16),
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            Expanded(
+              child: GlassButton(
+                variant: _tabIndex == 0
+                    ? GlassButtonVariant.primary
+                    : GlassButtonVariant.ghost,
+                onPressed: () => setState(() => _tabIndex = 0),
+                label: 'Antrean (${available.length})',
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: GlassButton(
+                variant: _tabIndex == 1
+                    ? GlassButtonVariant.primary
+                    : GlassButtonVariant.ghost,
+                onPressed: () => setState(() => _tabIndex = 1),
+                label: 'Saya (${mine.length})',
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: GlassButton(
+                variant: _tabIndex == 2
+                    ? GlassButtonVariant.primary
+                    : GlassButtonVariant.ghost,
+                onPressed: () => setState(() => _tabIndex = 2),
+                label: 'Tim (${teamActive.length})',
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      if (_isLoading)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Center(
+            child: CircularProgressIndicator(
+              color: DashboardV2Tokens.primaryIcon(context),
+            ),
+          ),
+        )
+      else if (_error != null)
+        Column(
+          children: [
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDark ? Colors.white70 : Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 12),
+            GlassButton(
+              variant: GlassButtonVariant.glass,
+              onPressed: _load,
+              label: 'Coba Lagi',
+            ),
+          ],
+        )
+      else if (items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Text(
+            _tabIndex == 0
+                ? 'Tidak ada tiket menunggu klaim.'
+                : _tabIndex == 1
+                    ? 'Belum ada tiket aktif yang Anda klaim.'
+                    : 'Tidak ada tiket tim lain yang dapat diikuti saat ini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: DashboardV2Tokens.subtitleText(context),
+            ),
+          ),
+        )
+      else
+        ...items.map(
+          (ticket) => _buildCard(
+            ticket,
+            isAvailable: _tabIndex == 0,
+            isTeamActive: _tabIndex == 2,
+          ),
+        ),
+    ];
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: content,
+      );
+    }
+
     return GlassScaffold(
       appBar: GlassAppBar(
         title: const Text('Antrean Teknisi'),
@@ -531,126 +896,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SummaryChip(
-                        icon: Icons.inbox_outlined,
-                        label: 'Tersedia',
-                        value: '${summary['available'] ?? 0}',
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _SummaryChip(
-                        icon: Icons.timelapse_rounded,
-                        label: 'Aktif saya',
-                        value: '${summary['active'] ?? 0}',
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _SummaryChip(
-                        icon: Icons.pause_circle_outline,
-                        label: 'Pending',
-                        value: '${summary['pending'] ?? 0}',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                GlassSurface(
-                  variant: GlassSurfaceVariant.frosted,
-                  tier: GlassSurfaceTier.simulated,
-                  borderRadius: BorderRadius.circular(16),
-                  padding: const EdgeInsets.all(4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: GlassButton(
-                          variant: _tabIndex == 0
-                              ? GlassButtonVariant.primary
-                              : GlassButtonVariant.ghost,
-                          onPressed: () => setState(() => _tabIndex = 0),
-                          label: 'Antrean (${available.length})',
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: GlassButton(
-                          variant: _tabIndex == 1
-                              ? GlassButtonVariant.primary
-                              : GlassButtonVariant.ghost,
-                          onPressed: () => setState(() => _tabIndex = 1),
-                          label: 'Tiket Saya (${mine.length})',
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: GlassButton(
-                          variant: _tabIndex == 2
-                              ? GlassButtonVariant.primary
-                              : GlassButtonVariant.ghost,
-                          onPressed: () => setState(() => _tabIndex = 2),
-                          label: 'Tim (${teamActive.length})',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                if (_isLoading)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: DashboardV2Tokens.primaryIcon(context),
-                      ),
-                    ),
-                  )
-                else if (_error != null)
-                  Column(
-                    children: [
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: isDark ? Colors.white70 : Colors.black54,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      GlassButton(
-                        variant: GlassButtonVariant.glass,
-                        onPressed: _load,
-                        label: 'Coba Lagi',
-                      ),
-                    ],
-                  )
-                else if (items.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Text(
-                      _tabIndex == 0
-                          ? 'Tidak ada tiket menunggu klaim.'
-                          : _tabIndex == 1
-                              ? 'Belum ada tiket aktif yang Anda klaim.'
-                              : 'Tidak ada tiket tim lain yang dapat diikuti saat ini.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: DashboardV2Tokens.subtitleText(context),
-                      ),
-                    ),
-                  )
-                else
-                  ...items.map(
-                    (ticket) => _buildCard(
-                      ticket,
-                      isAvailable: _tabIndex == 0,
-                      isTeamActive: _tabIndex == 2,
-                    ),
-                  ),
-              ],
+              children: content,
             ),
           ),
         ),

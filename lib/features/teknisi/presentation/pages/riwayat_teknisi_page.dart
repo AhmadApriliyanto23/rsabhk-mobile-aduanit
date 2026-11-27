@@ -7,20 +7,25 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/teknisi/presentation/widgets/teknisi_ticket_detail_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 /// Riwayat tiket yang pernah ditangani teknisi beserta rating & ulasan pelapor.
 class RiwayatTeknisiPage extends StatelessWidget {
-  const RiwayatTeknisiPage({super.key});
+  const RiwayatTeknisiPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
-    return const EnsureProviderScope(child: _RiwayatTeknisiView());
+    return EnsureProviderScope(child: _RiwayatTeknisiView(embedded: embedded));
   }
 }
 
 class _RiwayatTeknisiView extends ConsumerStatefulWidget {
-  const _RiwayatTeknisiView();
+  const _RiwayatTeknisiView({required this.embedded});
+
+  final bool embedded;
 
   @override
   ConsumerState<_RiwayatTeknisiView> createState() =>
@@ -106,28 +111,48 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
     final tickets = _filteredTickets;
     final avgRating = summary['average_rating'];
 
-    return GlassScaffold(
-      appBar: GlassAppBar(
-        title: const Text('Riwayat Teknisi'),
-        subtitle: const Text('Rekam jejak tiket selesai & penilaian Anda'),
-        actions: [
-          IconButton(
-            tooltip: 'Muat Ulang',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _isLoading ? null : _load,
+    final content = <Widget>[
+      if (widget.embedded)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Riwayat Teknisi',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: DashboardV2Tokens.primaryText(context),
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    Text(
+                      'Rekam jejak tiket selesai & penilaian Anda',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: DashboardV2Tokens.subtitleText(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Muat Ulang',
+                icon: Icon(
+                  Icons.refresh_rounded,
+                  color: DashboardV2Tokens.primaryIcon(context),
+                ),
+                onPressed: _isLoading ? null : _load,
+              ),
+            ],
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          child: RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                // Grid KPI 2x2 yang proporsional & lega
-                Row(
+        ),
+      // Grid KPI 2x2 yang proporsional & lega
+      Row(
                   children: [
                     Expanded(
                       child: _HistoryStatTile(
@@ -257,7 +282,35 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
                   )
                 else
                   ...tickets.map(_buildTicketCard),
-              ],
+              ];
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: content,
+      );
+    }
+
+    return GlassScaffold(
+      appBar: GlassAppBar(
+        title: const Text('Riwayat Teknisi'),
+        subtitle: const Text('Rekam jejak tiket selesai & penilaian Anda'),
+        actions: [
+          IconButton(
+            tooltip: 'Muat Ulang',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _isLoading ? null : _load,
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: content,
             ),
           ),
         ),
@@ -280,6 +333,7 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
       borderRadius: BorderRadius.circular(20),
       padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.only(bottom: 12),
+      onTap: () => showTeknisiTicketDetailSheet(context, ticket: ticket),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

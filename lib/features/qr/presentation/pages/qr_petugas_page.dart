@@ -14,16 +14,20 @@ import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 /// QR otomatis memuat nama & ID petugas yang sedang bertugas dari sistem (bukan ketik manual),
 /// dan ikut berubah dinamis saat petugas mengaktifkan/menonaktifkan status bertugas.
 class QrPetugasPage extends StatelessWidget {
-  const QrPetugasPage({super.key});
+  const QrPetugasPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
-    return const EnsureProviderScope(child: _QrPetugasView());
+    return EnsureProviderScope(child: _QrPetugasView(embedded: embedded));
   }
 }
 
 class _QrPetugasView extends ConsumerStatefulWidget {
-  const _QrPetugasView();
+  const _QrPetugasView({required this.embedded});
+
+  final bool embedded;
 
   @override
   ConsumerState<_QrPetugasView> createState() => _QrPetugasViewState();
@@ -128,27 +132,50 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
     final officerName =
         _primaryOfficer?['name']?.toString() ?? 'Belum Ada Petugas Bertugas';
 
-    return GlassScaffold(
-      appBar: GlassAppBar(
-        title: const Text('QR Petugas IT'),
-        actions: [
-          IconButton(
-            tooltip: 'Muat Ulang QR',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _isLoading ? null : _loadQr,
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.embedded)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'QR Petugas IT',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: DashboardV2Tokens.primaryText(context),
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      Text(
+                        'Tunjukkan QR ke pelapor di lokasi untuk auto-assign',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: DashboardV2Tokens.subtitleText(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Muat Ulang QR',
+                  icon: Icon(Icons.refresh_rounded, color: accent),
+                  onPressed: _isLoading ? null : _loadQr,
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (session.isTechnician) ...[
-                GlassCard(
-                  quality: GlassQuality.standard,
-                  borderRadius: BorderRadius.circular(24),
+        if (session.isTechnician) ...[
+          GlassCard(
+            quality:
+                widget.embedded ? GlassQuality.fallback : GlassQuality.standard,
+            borderRadius: BorderRadius.circular(24),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
                     vertical: 14,
@@ -198,7 +225,9 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                 const SizedBox(height: 16),
               ],
               GlassCard(
-                quality: GlassQuality.standard,
+                quality: widget.embedded
+                    ? GlassQuality.fallback
+                    : GlassQuality.standard,
                 borderRadius: BorderRadius.circular(28),
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -376,7 +405,27 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                 ),
               ],
             ],
+          );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    return GlassScaffold(
+      appBar: GlassAppBar(
+        title: const Text('QR Petugas IT'),
+        actions: [
+          IconButton(
+            tooltip: 'Muat Ulang QR',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _isLoading ? null : _loadQr,
           ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: content,
         ),
       ),
     );

@@ -19,6 +19,7 @@ import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/riwayat_teknisi_page.dart';
+import 'package:req_rsab/features/teknisi/presentation/widgets/teknisi_ticket_detail_sheet.dart';
 import 'package:req_rsab/features/tiket_saya/presentation/pages/my_tickets_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -302,18 +303,29 @@ class _HomePageState extends ConsumerState<_HomePageView> {
         currentIndex: _currentNavIndex,
         visible: _isNavVisible,
         onTap: (index) {
+          if (isTeknisiHome) {
+            LiquidHaptics.selection();
+            setState(() {
+              _currentNavIndex = index;
+              _isNavVisible = true;
+            });
+            if (index == 0) {
+              _loadLiveSummary();
+            }
+            return;
+          }
           switch (index) {
             case 0:
               setState(() => _currentNavIndex = 0);
               _loadLiveSummary();
               break;
             case 1:
-              if (isTeknisiHome) {
-                _navigateTo(const AntreanTeknisiPage(), index);
-              } else if (isAdminHome) {
+              if (isAdminHome) {
                 _navigateTo(
                   AdminDashboardPage(
-                    adminName: session.displayName.isEmpty ? 'Admin IT' : session.displayName,
+                    adminName: session.displayName.isEmpty
+                        ? 'Admin IT'
+                        : session.displayName,
                   ),
                   index,
                 );
@@ -322,19 +334,10 @@ class _HomePageState extends ConsumerState<_HomePageView> {
               }
               break;
             case 2:
-              if (isTeknisiHome) {
-                _navigateTo(const QrPetugasPage(), index);
-              } else {
-                _navigateTo(const CekStatusPage(), index);
-              }
+              _navigateTo(const CekStatusPage(), index);
               break;
             case 3:
-              _navigateTo(
-                isTeknisiHome
-                    ? const RiwayatTeknisiPage()
-                    : const KomplainFormPage(),
-                index,
-              );
+              _navigateTo(const KomplainFormPage(), index);
               break;
           }
         },
@@ -520,6 +523,15 @@ class _HomePageState extends ConsumerState<_HomePageView> {
 
                   const SizedBox(height: 18),
 
+                  // Jika Teknisi sedang berada di tab Antrean (1), QR Saya (2), atau Riwayat (3),
+                  // tampilkan langsung di dalam shell agar floating bottom bar selalu muncul.
+                  if (isTeknisiHome && _currentNavIndex == 1)
+                    const AntreanTeknisiPage(embedded: true)
+                  else if (isTeknisiHome && _currentNavIndex == 2)
+                    const QrPetugasPage(embedded: true)
+                  else if (isTeknisiHome && _currentNavIndex == 3)
+                    const RiwayatTeknisiPage(embedded: true)
+                  else ...[
                   // 2. Blok Judul
                   LiquidStaggeredEntrance(
                     index: 0,
@@ -984,10 +996,13 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                                   ),
                                 ),
                                 TextButton(
-                                  onPressed: () => _navigateTo(
-                                    const AntreanTeknisiPage(),
-                                    1,
-                                  ),
+                                  onPressed: () {
+                                    LiquidHaptics.selection();
+                                    setState(() {
+                                      _currentNavIndex = 1;
+                                      _isNavVisible = true;
+                                    });
+                                  },
                                   style: TextButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
                                     padding: const EdgeInsets.symmetric(
@@ -1045,9 +1060,42 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                                 final expired = ticket['is_expired'] == true;
                                 return InkWell(
                                   borderRadius: BorderRadius.circular(14),
-                                  onTap: () => _navigateTo(
-                                    const AntreanTeknisiPage(),
-                                    1,
+                                  onTap: () => showTeknisiTicketDetailSheet(
+                                    context,
+                                    ticket: ticket,
+                                    actionBar: SizedBox(
+                                      width: double.infinity,
+                                      child: FilledButton.icon(
+                                        onPressed: () {
+                                          Navigator.pop(context);
+                                          setState(() {
+                                            _currentNavIndex = 1;
+                                            _isNavVisible = true;
+                                          });
+                                        },
+                                        style: FilledButton.styleFrom(
+                                          minimumSize:
+                                              const Size.fromHeight(46),
+                                          backgroundColor:
+                                              const Color(0xFF00796B),
+                                          foregroundColor: Colors.white,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                        ),
+                                        icon: const Icon(
+                                          Icons.engineering_outlined,
+                                          size: 18,
+                                        ),
+                                        label: const Text(
+                                          'Buka di Antrean Teknisi',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                   child: Container(
                                     margin: const EdgeInsets.only(bottom: 8),
@@ -1126,6 +1174,7 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                         ),
                       ),
                     ),
+                  ],
                   ],
                 ],
               ),

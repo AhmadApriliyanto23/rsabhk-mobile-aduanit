@@ -430,11 +430,51 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                   ],
                                 ),
                               ),
-                              TextButton(
-                                onPressed: _openQrScanner,
-                                child: Text(
-                                  _scannedRoom == null ? 'Scan QR' : 'Ganti',
-                                ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                    onPressed: _openQrScanner,
+                                    child: Text(
+                                      _scannedRoom == null ? 'Scan QR' : 'Ganti',
+                                    ),
+                                  ),
+                                  if (_scannedRoom != null)
+                                    IconButton(
+                                      tooltip: 'Lepas QR Petugas',
+                                      visualDensity: VisualDensity.compact,
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 32,
+                                        minHeight: 32,
+                                      ),
+                                      onPressed: () {
+                                        LiquidHaptics.selection();
+                                        setState(() {
+                                          _scannedRoom = null;
+                                        });
+                                        showGlassSnackBar(
+                                          context,
+                                          message:
+                                              'QR dilepas. Tiket akan masuk ke antrean IT saat dikirim.',
+                                          icon: Icons.link_off_rounded,
+                                        );
+                                      },
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                        color: DashboardV2Tokens.subtitleText(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ],
                           ),

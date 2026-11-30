@@ -44,14 +44,27 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   ];
 
   bool _isLoading = true;
+  bool _isLoadingMore = false;
   String? _error;
   MyTicketsResult? _result;
+  List<Map<String, dynamic>> _tickets = [];
+  int _currentPage = 1;
+  int _lastPage = 1;
   String? _busyKey;
+  String _activeFilter = 'all';
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     Future.microtask(_load);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -61,10 +74,14 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
       _error = null;
     });
     try {
-      final result = await ref.read(apiServiceProvider).getMyTickets();
+      final result = await ref.read(apiServiceProvider).getMyTickets(page: 1);
       if (!mounted) return;
+      final meta = result.meta;
       setState(() {
         _result = result;
+        _tickets = List<Map<String, dynamic>>.from(result.tickets);
+        _currentPage = (meta['current_page'] as num?)?.toInt() ?? 1;
+        _lastPage = (meta['last_page'] as num?)?.toInt() ?? 1;
         _isLoading = false;
       });
     } catch (e) {
@@ -74,6 +91,71 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore || _currentPage >= _lastPage) return;
+    setState(() => _isLoadingMore = true);
+    try {
+      final nextPage = _currentPage + 1;
+      final result =
+          await ref.read(apiServiceProvider).getMyTickets(page: nextPage);
+      if (!mounted) return;
+      final existingKeys = _tickets
+          .map((t) =>
+              t['key']?.toString() ?? '${t['jenis']}-${t['ticket_no']}')
+          .toSet();
+      final incoming = result.tickets.where((t) {
+        final k = t['key']?.toString() ?? '${t['jenis']}-${t['ticket_no']}';
+        return existingKeys.add(k);
+      }).toList();
+      final meta = result.meta;
+      setState(() {
+        _tickets = [..._tickets, ...incoming];
+        _currentPage = (meta['current_page'] as num?)?.toInt() ?? nextPage;
+        _lastPage = (meta['last_page'] as num?)?.toInt() ?? _lastPage;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoadingMore = false);
+      showGlassSnackBar(
+        context,
+        message: 'Gagal memuat halaman berikutnya: $e',
+        icon: Icons.error_outline_rounded,
+      );
+    }
+  }
+
+  void _toggleFilter(String filter) {
+    LiquidHaptics.selection();
+    setState(() {
+      _activeFilter = _activeFilter == filter ? 'all' : filter;
+    });
+  }
+
+  List<Map<String, dynamic>> _filteredTickets() {
+    final query = _searchQuery.trim().toLowerCase();
+    return _tickets.where((t) {
+      final statusId = (t['status_id'] as num?)?.toInt() ?? 0;
+      final matchesFilter = switch (_activeFilter) {
+        'needs_rating' => t['can_review'] == true,
+        'rated' => t['rating'] != null,
+        'in_progress' => statusId == 1 || statusId == 2 || statusId == 3,
+        'done' => statusId == 4 || statusId == 5 || statusId == 6,
+        _ => true,
+      };
+      if (!matchesFilter) return false;
+      if (query.isEmpty) return true;
+      final haystack = [
+        t['ticket_no'],
+        t['kerusakan'],
+        t['permintaan'],
+        t['unit_kerja'],
+        t['status'],
+      ].map((v) => v?.toString().toLowerCase() ?? '').join(' ');
+      return haystack.contains(query);
+    }).toList();
   }
 
   List<String> _technicianNames(Map<String, dynamic> ticket) {
@@ -1006,12 +1088,24 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = DashboardV2Tokens.primaryIcon(context);
     final summary = _result?.summary ?? const {};
-    final tickets = _result?.tickets ?? const [];
+    final allTickets = _tickets;
+    final filteredTickets = _filteredTickets();
     final needsRating = (summary['needs_rating'] as num?)?.toInt() ?? 0;
     final ratedCount = (summary['rated'] as num?)?.toInt() ??
-        tickets.where((t) => t['rating'] != null).length;
+        allTickets.where((t) => t['rating'] != null).length;
     final inProgress = (summary['in_progress'] as num?)?.toInt() ?? 0;
+    final hasActiveFilter =
+        _activeFilter != 'all' || _searchQuery.trim().isNotEmpty;
+
+    final filterItems = const <(String, String)>[
+      ('all', 'Semua'),
+      ('needs_rating', 'Perlu Dinilai'),
+      ('in_progress', 'Diproses'),
+      ('rated', 'Sudah Dinilai'),
+      ('done', 'Selesai'),
+    ];
 
     final content = <Widget>[
       if (widget.embedded)
@@ -1046,7 +1140,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                 tooltip: 'Muat Ulang',
                 icon: Icon(
                   Icons.refresh_rounded,
-                  color: DashboardV2Tokens.primaryIcon(context),
+                  color: accent,
                 ),
                 onPressed: _isLoading ? null : _load,
               ),
@@ -1061,6 +1155,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               iconColor: const Color(0xFFD97706),
               label: 'Perlu dinilai',
               value: '$needsRating',
+              isActive: _activeFilter == 'needs_rating',
+              onTap: () => _toggleFilter('needs_rating'),
             ),
           ),
           const SizedBox(width: 8),
@@ -1070,6 +1166,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               iconColor: const Color(0xFF00796B),
               label: 'Sudah dinilai',
               value: '$ratedCount',
+              isActive: _activeFilter == 'rated',
+              onTap: () => _toggleFilter('rated'),
             ),
           ),
           const SizedBox(width: 8),
@@ -1078,17 +1176,133 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               icon: Icons.timelapse_rounded,
               label: 'Diproses',
               value: '$inProgress',
+              isActive: _activeFilter == 'in_progress',
+              onTap: () => _toggleFilter('in_progress'),
             ),
           ),
         ],
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
+      // Pencarian cepat tiket
+      TextField(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _searchQuery = value),
+        textInputAction: TextInputAction.search,
+        style: TextStyle(
+          fontSize: 13.5,
+          color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Cari nomor tiket, keluhan, atau unit...',
+          hintStyle: TextStyle(
+            fontSize: 13,
+            color: DashboardV2Tokens.subtitleText(context),
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 19,
+            color: DashboardV2Tokens.subtitleText(context),
+          ),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  tooltip: 'Hapus pencarian',
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+          filled: true,
+          fillColor: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.white.withValues(alpha: 0.85),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 11,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : const Color(0xFFD5E3E0),
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : const Color(0xFFD5E3E0),
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: accent, width: 1.5),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      // Filter cepat status
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: filterItems.map((entry) {
+            final key = entry.$1;
+            final label = entry.$2;
+            final selected = _activeFilter == key;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected
+                        ? Colors.white
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.86)
+                            : DashboardV2Tokens.textPrimary),
+                  ),
+                ),
+                selected: selected,
+                showCheckmark: false,
+                selectedColor: const Color(0xFF00796B),
+                backgroundColor: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.82),
+                side: BorderSide(
+                  color: selected
+                      ? const Color(0xFF00796B)
+                      : (isDark
+                          ? Colors.white.withValues(alpha: 0.14)
+                          : const Color(0xFFD5E3E0)),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                onSelected: (_) {
+                  LiquidHaptics.selection();
+                  setState(() => _activeFilter = key);
+                },
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+      const SizedBox(height: 14),
       if (_isLoading)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 48),
           child: Center(
             child: CircularProgressIndicator(
-              color: DashboardV2Tokens.primaryIcon(context),
+              color: accent,
             ),
           ),
         )
@@ -1110,7 +1324,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
             ),
           ],
         )
-      else if (tickets.isEmpty)
+      else if (allTickets.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 48),
           child: Text(
@@ -1121,8 +1335,80 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
             ),
           ),
         )
-      else
-        ...tickets.map(_buildTicketCard),
+      else if (filteredTickets.isEmpty)
+        GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.simulated,
+          borderRadius: BorderRadius.circular(18),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 28),
+          child: Column(
+            children: [
+              Icon(
+                Icons.filter_list_off_rounded,
+                size: 32,
+                color: DashboardV2Tokens.subtitleText(context),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Tidak ada tiket yang cocok dengan filter saat ini.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: DashboardV2Tokens.subtitleText(context),
+                ),
+              ),
+              if (hasActiveFilter) ...[
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _activeFilter = 'all';
+                      _searchQuery = '';
+                    });
+                  },
+                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                  label: const Text('Reset Filter'),
+                ),
+              ],
+            ],
+          ),
+        )
+      else ...[
+        ...filteredTickets.map(_buildTicketCard),
+        if (_currentPage < _lastPage)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: Center(
+              child: OutlinedButton.icon(
+                onPressed: _isLoadingMore ? null : _loadMore,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 11,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: _isLoadingMore
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.expand_more_rounded, size: 18),
+                label: Text(
+                  _isLoadingMore
+                      ? 'Memuat...'
+                      : 'Muat Lebih Banyak ($_currentPage/$_lastPage)',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+      ],
     ];
 
     if (widget.embedded) {
@@ -1159,54 +1445,72 @@ class _SummaryChip extends StatelessWidget {
     required this.label,
     required this.value,
     this.iconColor,
+    this.isActive = false,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final Color? iconColor;
+  final bool isActive;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GlassSurface(
-      variant: GlassSurfaceVariant.frosted,
-      tier: GlassSurfaceTier.simulated,
-      borderRadius: BorderRadius.circular(16),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: iconColor ?? DashboardV2Tokens.primaryIcon(context),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+    final activeAccent = iconColor ?? DashboardV2Tokens.primaryIcon(context);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(
+          color: isActive ? activeAccent : Colors.transparent,
+          width: 1.5,
+        ),
+      ),
+      child: GlassSurface(
+        variant: GlassSurfaceVariant.frosted,
+        tier: GlassSurfaceTier.simulated,
+        borderRadius: BorderRadius.circular(16),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: activeAccent,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: DashboardV2Tokens.subtitleText(context),
+                const SizedBox(width: 6),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color:
+                        isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                color: isActive
+                    ? activeAccent
+                    : DashboardV2Tokens.subtitleText(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

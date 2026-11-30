@@ -623,8 +623,13 @@ class ApiService {
 
   /// v3: daftar tiket milik pengguna yang login, lengkap dengan flag
   /// `can_review` / `can_reopen` untuk banner di halaman Tiket Saya.
-  Future<MyTicketsResult> getMyTickets({String? statusId}) async {
-    final query = <String, dynamic>{};
+  Future<MyTicketsResult> getMyTickets({
+    String? statusId,
+    int page = 1,
+  }) async {
+    final query = <String, dynamic>{
+      if (page > 1) 'page': page,
+    };
     if (statusId != null) query['status_id'] = statusId;
 
     final res = await _api.get('my/tickets', query: query);

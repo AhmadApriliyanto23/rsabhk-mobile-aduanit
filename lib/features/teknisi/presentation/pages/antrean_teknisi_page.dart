@@ -584,24 +584,27 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
             Row(
               children: [
                 Expanded(
-                  child: GlassButton(
-                    variant: GlassButtonVariant.glass,
+                  child: _ActionTileButton(
+                    icon: Icons.info_outline_rounded,
+                    label: 'Detail',
+                    height: 44,
                     onPressed: () => _openTicketDetail(
                       ticket,
                       isAvailable: true,
                       isTeamActive: false,
                     ),
-                    label: 'Detail',
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 2,
-                  child: GlassButton(
-                    variant: GlassButtonVariant.primary,
+                  child: _ActionTileButton(
+                    icon: Icons.handyman_rounded,
+                    label: isExpired ? 'Hangus (24j)' : 'Klaim Tiket',
+                    height: 44,
+                    isPrimary: true,
                     isLoading: busy,
                     onPressed: busy || isExpired ? null : () => _claim(ticket),
-                    label: isExpired ? 'Hangus (24j)' : 'Klaim Tiket',
                   ),
                 ),
               ],
@@ -610,25 +613,27 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
             Row(
               children: [
                 Expanded(
-                  child: GlassButton(
-                    variant: GlassButtonVariant.glass,
+                  child: _ActionTileButton(
+                    icon: Icons.info_outline_rounded,
+                    label: 'Detail',
+                    height: 44,
                     onPressed: () => _openTicketDetail(
                       ticket,
                       isAvailable: false,
                       isTeamActive: true,
                     ),
-                    label: 'Detail',
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 2,
-                  child: GlassButton(
-                    variant: GlassButtonVariant.primary,
+                  child: _ActionTileButton(
                     icon: Icons.group_add_rounded,
+                    label: isExpired ? 'Hangus (24j)' : 'Gabung Tangani',
+                    height: 44,
+                    isPrimary: true,
                     isLoading: busy,
                     onPressed: busy || isExpired ? null : () => _join(ticket),
-                    label: isExpired ? 'Hangus (24j)' : 'Gabung Tangani',
                   ),
                 ),
               ],
@@ -637,55 +642,59 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: GlassButton(
-                        variant: GlassButtonVariant.glass,
-                        onPressed: () => _openTicketDetail(
-                          ticket,
-                          isAvailable: false,
-                          isTeamActive: false,
-                        ),
-                        label: 'Detail',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: GlassButton(
-                        variant: GlassButtonVariant.primary,
-                        isLoading: busy,
-                        onPressed:
-                            busy || isExpired ? null : () => _complete(ticket),
-                        label: 'Selesai TL',
-                      ),
-                    ),
-                  ],
+                _ActionTileButton(
+                  icon: Icons.check_circle_outline_rounded,
+                  label: 'Selesai TL',
+                  height: 44,
+                  isPrimary: true,
+                  isLoading: busy,
+                  onPressed:
+                      busy || isExpired ? null : () => _complete(ticket),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
-                      child: GlassButton(
-                        variant: GlassButtonVariant.glass,
+                      child: _ActionTileButton(
+                        icon: Icons.info_outline_rounded,
+                        label: 'Detail',
+                        height: 40,
+                        onPressed: () => _openTicketDetail(
+                          ticket,
+                          isAvailable: false,
+                          isTeamActive: false,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ActionTileButton(
+                        icon: isPending
+                            ? Icons.play_arrow_rounded
+                            : Icons.pause_circle_outline_rounded,
+                        label: isPending ? 'Lanjutkan' : 'Pending',
+                        height: 40,
+                        accentColor: isPending
+                            ? const Color(0xFF00796B)
+                            : const Color(0xFFD97706),
                         isLoading: busy,
                         onPressed: busy || isExpired
                             ? null
                             : () => isPending
                                 ? _resume(ticket)
                                 : _pending(ticket),
-                        label: isPending ? 'Lanjutkan' : 'Pending',
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: GlassButton(
-                        variant: GlassButtonVariant.glass,
+                      child: _ActionTileButton(
+                        icon: Icons.close_rounded,
+                        label: 'Batal',
+                        height: 40,
+                        accentColor: const Color(0xFFDC2626),
                         isLoading: busy,
                         onPressed:
                             busy || isExpired ? null : () => _cancel(ticket),
-                        label: 'Batal',
                       ),
                     ),
                   ],
@@ -945,6 +954,117 @@ class _SummaryChip extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ActionTileButton extends StatelessWidget {
+  const _ActionTileButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.height = 42,
+    this.isPrimary = false,
+    this.isLoading = false,
+    this.accentColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final double height;
+  final bool isPrimary;
+  final bool isLoading;
+  final Color? accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryTeal = isDark
+        ? const Color(0xFF0D9488)
+        : const Color(0xFF00695C);
+    final semanticColor = accentColor ??
+        (isDark ? const Color(0xFF5EEAD4) : const Color(0xFF00695C));
+
+    final child = isLoading
+        ? SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: isPrimary ? Colors.white : semanticColor,
+            ),
+          )
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: isPrimary ? 17 : 15),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: isPrimary ? 13.5 : 12.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.1,
+                  ),
+                ),
+              ],
+            ),
+          );
+
+    if (isPrimary) {
+      return SizedBox(
+        height: height,
+        child: FilledButton(
+          onPressed: onPressed,
+          style: FilledButton.styleFrom(
+            backgroundColor: primaryTeal,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: primaryTeal.withValues(alpha: 0.35),
+            disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(13),
+            ),
+          ),
+          child: child,
+        ),
+      );
+    }
+
+    final bgColor = accentColor != null
+        ? semanticColor.withValues(alpha: isDark ? 0.14 : 0.08)
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.88));
+    final borderColor = accentColor != null
+        ? semanticColor.withValues(alpha: isDark ? 0.38 : 0.28)
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.16)
+            : const Color(0xFFCCE0DC));
+
+    return SizedBox(
+      height: height,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: bgColor,
+          foregroundColor: semanticColor,
+          disabledForegroundColor: semanticColor.withValues(alpha: 0.4),
+          side: BorderSide(color: borderColor, width: 1),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: child,
       ),
     );
   }

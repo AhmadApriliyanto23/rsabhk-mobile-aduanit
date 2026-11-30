@@ -581,6 +581,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         // 2. Kategori Komplain
                         buildLabel('Kategori Komplain'),
                         GridView.builder(
+                          padding: EdgeInsets.zero,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           gridDelegate:

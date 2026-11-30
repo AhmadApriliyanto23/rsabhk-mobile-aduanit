@@ -1007,9 +1007,11 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final summary = _result?.summary ?? const {};
-    final needsRating = (summary['needs_rating'] as num?)?.toInt() ?? 0;
-    final inProgress = (summary['in_progress'] as num?)?.toInt() ?? 0;
     final tickets = _result?.tickets ?? const [];
+    final needsRating = (summary['needs_rating'] as num?)?.toInt() ?? 0;
+    final ratedCount = (summary['rated'] as num?)?.toInt() ??
+        tickets.where((t) => t['rating'] != null).length;
+    final inProgress = (summary['in_progress'] as num?)?.toInt() ?? 0;
 
     final content = <Widget>[
       if (widget.embedded)
@@ -1055,16 +1057,26 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
         children: [
           Expanded(
             child: _SummaryChip(
-              icon: Icons.star_rate_rounded,
+              icon: Icons.star_outline_rounded,
+              iconColor: const Color(0xFFD97706),
               label: 'Perlu dinilai',
               value: '$needsRating',
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _SummaryChip(
+              icon: Icons.star_rounded,
+              iconColor: const Color(0xFF00796B),
+              label: 'Sudah dinilai',
+              value: '$ratedCount',
+            ),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: _SummaryChip(
               icon: Icons.timelapse_rounded,
-              label: 'Sedang diproses',
+              label: 'Diproses',
               value: '$inProgress',
             ),
           ),
@@ -1146,11 +1158,13 @@ class _SummaryChip extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.iconColor,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1159,32 +1173,37 @@ class _SummaryChip extends StatelessWidget {
       variant: GlassSurfaceVariant.frosted,
       tier: GlassSurfaceTier.simulated,
       borderRadius: BorderRadius.circular(16),
-      padding: const EdgeInsets.all(14),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: DashboardV2Tokens.primaryIcon(context)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: DashboardV2Tokens.subtitleText(context),
-                  ),
+          Row(
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: iconColor ?? DashboardV2Tokens.primaryIcon(context),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
-                  ),
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: DashboardV2Tokens.subtitleText(context),
             ),
           ),
         ],

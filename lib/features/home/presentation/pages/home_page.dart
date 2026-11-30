@@ -491,20 +491,28 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                   const SizedBox(height: 18),
 
                   // Render in-place untuk semua tab Teknisi & Unit Pelapor agar bottom bar selalu muncul.
-                  if (isTeknisiHome && _currentNavIndex == 1)
-                    const AntreanTeknisiPage(embedded: true)
-                  else if (isTeknisiHome && _currentNavIndex == 2)
-                    const QrPetugasPage(embedded: true)
-                  else if (isTeknisiHome && _currentNavIndex == 3)
-                    const RiwayatTeknisiPage(embedded: true)
-                  else if (!isTeknisiHome && !isAdminHome && _currentNavIndex == 1)
-                    const RequestFormPage(embedded: true)
-                  else if (!isTeknisiHome && !isAdminHome && _currentNavIndex == 2)
-                    const MyTicketsPage(embedded: true)
-                  else if (!isTeknisiHome && !isAdminHome && _currentNavIndex == 3)
-                    const CekStatusPage(embedded: true)
-                  else if (!isTeknisiHome && !isAdminHome && _currentNavIndex == 4)
-                    const KomplainFormPage(embedded: true)
+                  // Hapus MediaQuery top/bottom padding agar GridView/ListView di dalam tab embedded
+                  // tidak mewarisi ruang kosong dari status bar atau floating bottom bar (extendBody: true).
+                  if ((isTeknisiHome && _currentNavIndex >= 1 && _currentNavIndex <= 3) ||
+                      (!isTeknisiHome && !isAdminHome && _currentNavIndex >= 1 && _currentNavIndex <= 4))
+                    MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      removeBottom: true,
+                      child: isTeknisiHome
+                          ? (_currentNavIndex == 1
+                              ? const AntreanTeknisiPage(embedded: true)
+                              : _currentNavIndex == 2
+                                  ? const QrPetugasPage(embedded: true)
+                                  : const RiwayatTeknisiPage(embedded: true))
+                          : (_currentNavIndex == 1
+                              ? const RequestFormPage(embedded: true)
+                              : _currentNavIndex == 2
+                                  ? const MyTicketsPage(embedded: true)
+                                  : _currentNavIndex == 3
+                                      ? const CekStatusPage(embedded: true)
+                                      : const KomplainFormPage(embedded: true)),
+                    )
                   else ...[
                   // 2. Blok Judul
                   LiquidStaggeredEntrance(

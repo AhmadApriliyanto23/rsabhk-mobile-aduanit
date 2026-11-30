@@ -605,7 +605,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
 
     // Tidak ada nilai default agar user tidak memberikan rating tanpa sadar.
     int selectedStars = 0;
-    String selectedCategory = '';
+    final Set<String> selectedCategories = <String>{};
     final ulasanCtrl = TextEditingController();
     bool isSubmitting = false;
 
@@ -613,6 +613,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
       'Cepat & Tuntas',
       'Responsif',
       'Ramah & Profesional',
+      'Sesuai Permintaan',
       'Sesuai Estimasi',
       'Perlu Peningkatan',
     ];
@@ -628,24 +629,53 @@ class _CekStatusPageState extends State<CekStatusPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Teknisi yang Dinilai:',
+                  ratingTechs.length > 1
+                      ? 'Teknisi yang Dinilai (${ratingTechs.length} orang):'
+                      : 'Teknisi yang Dinilai:',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: DashboardV2Tokens.subtitleText(ctx),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  ratingTechs.isNotEmpty
-                      ? ratingTechs.join(', ')
-                      : 'Tim Helpdesk IT RSAB',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: DashboardV2Tokens.primaryIcon(ctx),
+                const SizedBox(height: 6),
+                if (ratingTechs.isEmpty)
+                  Text(
+                    'Tim Helpdesk IT RSAB',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryIcon(ctx),
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: ratingTechs
+                        .map(
+                          (name) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: DashboardV2Tokens.primaryIcon(ctx)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              name,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: DashboardV2Tokens.primaryIcon(ctx),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
                   ),
-                ),
                 const SizedBox(height: 14),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -668,11 +698,17 @@ class _CekStatusPageState extends State<CekStatusPage> {
                   spacing: 6,
                   runSpacing: 6,
                   children: categories.map((cat) {
+                    final isSelected = selectedCategories.contains(cat);
                     return GlassChip(
                       label: cat,
-                      selected: selectedCategory == cat,
-                      onSelected: (_) =>
-                          setModalState(() => selectedCategory = cat),
+                      selected: isSelected,
+                      onSelected: (_) => setModalState(() {
+                        if (isSelected) {
+                          selectedCategories.remove(cat);
+                        } else {
+                          selectedCategories.add(cat);
+                        }
+                      }),
                     );
                   }).toList(),
                 ),
@@ -715,10 +751,10 @@ class _CekStatusPageState extends State<CekStatusPage> {
                         );
                         return;
                       }
-                      if (selectedCategory.isEmpty) {
+                      if (selectedCategories.isEmpty) {
                         showGlassSnackBar(
                           context,
-                          message: 'Pilih kategori penilaian terlebih dahulu.',
+                          message: 'Pilih minimal 1 kategori penilaian.',
                           icon: Icons.error_outline_rounded,
                         );
                         return;
@@ -728,7 +764,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
                         await ApiService.instance.submitUlasan(
                           ticketNo: code,
                           rating: selectedStars,
-                          ulasanKategori: selectedCategory,
+                          ulasanKategori: selectedCategories.join(', '),
                           ulasan: ulasanCtrl.text.trim(),
                         );
                         if (ctx.mounted) Navigator.pop(ctx, true);
@@ -749,7 +785,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
         ),
       ],
     );
-    ulasanCtrl.dispose();
+    Future.delayed(const Duration(milliseconds: 300), ulasanCtrl.dispose);
 
     if (saved == true && mounted) {
       LiquidHaptics.confirm();

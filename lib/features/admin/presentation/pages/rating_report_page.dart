@@ -304,42 +304,73 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
                     ),
                   ),
                 ]
-              : recent
-                  .map(
-                    (row) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '#${row['ticket_no']} • ${row['rating']}/5 • '
-                            '${row['ulasan_kategori'] ?? '-'}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
+              : recent.map((row) {
+                  final techList = (row['teknisi'] as List? ?? [])
+                      .map((e) => e.toString().trim())
+                      .where((name) => name.isNotEmpty)
+                      .toList();
+                  final isDark =
+                      Theme.of(context).brightness == Brightness.dark;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '#${row['ticket_no']} • ${row['rating']}/5 • '
+                          '${row['ulasan_kategori'] ?? '-'}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(height: 2),
+                        ),
+                        if (techList.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 5,
+                            children: techList
+                                .map(
+                                  (name) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: DashboardV2Tokens.primaryIcon(
+                                        context,
+                                      ).withValues(alpha: isDark ? 0.18 : 0.10),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      name,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: DashboardV2Tokens.primaryIcon(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
+                        if ((row['ulasan']?.toString() ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 4),
                           Text(
-                            (row['teknisi'] as List? ?? []).join(', '),
+                            row['ulasan'].toString(),
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: DashboardV2Tokens.subtitleText(context),
                             ),
                           ),
-                          if ((row['ulasan']?.toString() ?? '').isNotEmpty)
-                            Text(
-                              row['ulasan'].toString(),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: DashboardV2Tokens.subtitleText(context),
-                              ),
-                            ),
                         ],
-                      ),
+                      ],
                     ),
-                  )
-                  .toList(),
+                  );
+                }).toList(),
         ),
       ],
     ];

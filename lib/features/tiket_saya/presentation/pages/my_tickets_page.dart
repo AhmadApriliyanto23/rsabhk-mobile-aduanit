@@ -330,24 +330,63 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              'Teknisi yang Dinilai',
+                                              technicians.length > 1
+                                                  ? 'Teknisi yang Dinilai (${technicians.length} orang)'
+                                                  : 'Teknisi yang Dinilai',
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
                                                 color: textMuted,
                                               ),
                                             ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              technicians.isEmpty
-                                                  ? 'Tim Helpdesk IT RSAB'
-                                                  : technicians.join(', '),
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w800,
-                                                color: textPrimary,
+                                            const SizedBox(height: 6),
+                                            if (technicians.isEmpty)
+                                              Text(
+                                                'Tim Helpdesk IT RSAB',
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: textPrimary,
+                                                ),
+                                              )
+                                            else
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 6,
+                                                children: technicians
+                                                    .map(
+                                                      (name) => Container(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          horizontal: 9,
+                                                          vertical: 4,
+                                                        ),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: accentTeal
+                                                              .withValues(
+                                                            alpha: isDark
+                                                                ? 0.22
+                                                                : 0.11,
+                                                          ),
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(10),
+                                                        ),
+                                                        child: Text(
+                                                          name,
+                                                          style: TextStyle(
+                                                            fontSize: 12.5,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: textPrimary,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    )
+                                                    .toList(),
                                               ),
-                                            ),
                                           ],
                                         ),
                                       ),

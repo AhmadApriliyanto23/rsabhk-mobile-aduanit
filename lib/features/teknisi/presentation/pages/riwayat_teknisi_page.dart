@@ -454,6 +454,37 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
                 ],
               ),
             )
+          else if (ticket['rating'] != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 15,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Rating tiket hanya diberikan ke teknisi yang gabung ≤ 10 menit awal.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: DashboardV2Tokens.subtitleText(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
           else
             Text(
               'Belum dinilai pelapor.',

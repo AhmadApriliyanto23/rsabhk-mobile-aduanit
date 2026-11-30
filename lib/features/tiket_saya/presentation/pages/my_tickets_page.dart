@@ -769,7 +769,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
         ),
       ],
     );
-    alasanController.dispose();
+    // Tunda dispose agar tidak bentrok dengan animasi tutup dialog (180ms).
+    Future.delayed(const Duration(milliseconds: 300), alasanController.dispose);
 
     if (saved == true && mounted) {
       LiquidHaptics.confirm();

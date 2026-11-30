@@ -98,9 +98,10 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
       );
     } catch (e) {
       if (!mounted) return;
+      final message = e is ApiException ? e.message : '$e';
       showGlassSnackBar(
         context,
-        message: 'Aksi gagal: $e',
+        message: 'Aksi gagal: $message',
         icon: Icons.error_outline_rounded,
       );
     } finally {
@@ -143,54 +144,17 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     required String hint,
     required String label,
     int minLength = 5,
-  }) async {
-    final controller = TextEditingController();
-    final result = await showGlassDialog<String>(
+  }) {
+    return showDialog<String>(
       context: context,
-      title: Text(title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GlassTextFormField(
-            controller: controller,
-            minLines: 3,
-            maxLines: 5,
-            decoration: InputDecoration(labelText: label, hintText: hint),
-          ),
-        ],
+      barrierDismissible: true,
+      builder: (_) => _NoteInputDialog(
+        title: title,
+        hint: hint,
+        label: label,
+        minLength: minLength,
       ),
-      actions: [
-        Expanded(
-          child: GlassButton(
-            variant: GlassButtonVariant.glass,
-            onPressed: () => Navigator.pop(context),
-            label: 'Batal',
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: GlassButton(
-            variant: GlassButtonVariant.primary,
-            onPressed: () {
-              final text = controller.text.trim();
-              if (text.length < minLength) {
-                showGlassSnackBar(
-                  context,
-                  message: '$label minimal $minLength karakter.',
-                  icon: Icons.error_outline_rounded,
-                );
-                return;
-              }
-              Navigator.pop(context, text);
-            },
-            label: 'Kirim',
-          ),
-        ),
-      ],
     );
-    controller.dispose();
-    return result;
   }
 
   Future<void> _claim(Map<String, dynamic> ticket) async {
@@ -1065,6 +1029,165 @@ class _ActionTileButton extends StatelessWidget {
           ),
         ),
         child: child,
+      ),
+    );
+  }
+}
+
+class _NoteInputDialog extends StatefulWidget {
+  const _NoteInputDialog({
+    required this.title,
+    required this.hint,
+    required this.label,
+    required this.minLength,
+  });
+
+  final String title;
+  final String hint;
+  final String label;
+  final int minLength;
+
+  @override
+  State<_NoteInputDialog> createState() => _NoteInputDialogState();
+}
+
+class _NoteInputDialogState extends State<_NoteInputDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.length < widget.minLength) {
+      setState(() {
+        _errorText = '${widget.label} minimal ${widget.minLength} karakter.';
+      });
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF13222A) : Colors.white;
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final borderColor =
+        isDark ? const Color(0xFF28414C) : const Color(0xFFCBD5E1);
+    final primaryTeal =
+        isDark ? const Color(0xFF0D9488) : const Color(0xFF00695C);
+
+    return Dialog(
+      backgroundColor: bgColor,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: borderColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.title,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: textPrimary,
+                letterSpacing: -0.2,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 5,
+              onChanged: (_) {
+                if (_errorText != null) setState(() => _errorText = null);
+              },
+              style: TextStyle(fontSize: 14, color: textPrimary),
+              decoration: InputDecoration(
+                labelText: widget.label,
+                hintText: widget.hint,
+                errorText: _errorText,
+                labelStyle: TextStyle(color: textMuted),
+                hintStyle: TextStyle(color: textMuted.withValues(alpha: 0.7)),
+                filled: true,
+                fillColor: isDark
+                    ? const Color(0xFF0B161C)
+                    : const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: primaryTeal, width: 1.5),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: textMuted,
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      child: const Text(
+                        'Batal',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: FilledButton(
+                      onPressed: _submit,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: primaryTeal,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      child: const Text(
+                        'Kirim',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

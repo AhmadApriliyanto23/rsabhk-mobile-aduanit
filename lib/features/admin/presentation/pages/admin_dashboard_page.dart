@@ -23,6 +23,7 @@ import 'package:req_rsab/features/admin/presentation/widgets/admin_reliability_s
 import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_performance_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_ticket_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
+import 'package:req_rsab/features/notifications/presentation/widgets/notification_bell_button.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
@@ -1459,6 +1460,18 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          NotificationBellButton(
+                            onNotificationTap: (notif) {
+                              final type = notif['type']?.toString() ?? '';
+                              _refreshAdminData(showFeedback: false);
+                              if (type == 'ticket_rated') {
+                                setState(() => _currentTabIndex = 3);
+                              } else {
+                                setState(() => _currentTabIndex = 1);
+                              }
+                            },
+                          ),
+                          const SizedBox(width: 8),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,

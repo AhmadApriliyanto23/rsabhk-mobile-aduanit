@@ -356,7 +356,7 @@ void main() {
       expect(find.text('Tampilkan'), findsOneWidget);
       expect(find.text('Menunggu Ulasan'), findsOneWidget);
       expect(find.text('Total Periode'), findsOneWidget);
-      expect(find.text('Performa Teknisi - November 2026'), findsOneWidget);
+      expect(find.textContaining('Performa Teknisi -'), findsOneWidget);
     },
   );
 

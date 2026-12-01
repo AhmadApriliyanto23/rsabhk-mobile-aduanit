@@ -13,6 +13,7 @@ import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
+import 'package:req_rsab/features/notifications/presentation/widgets/notification_bell_button.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/pages/qr_petugas_page.dart';
@@ -440,6 +441,22 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                                       : DashboardV2Tokens.textPrimary,
                                 ),
                               ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          if (session.isAuthenticated) ...[
+                            NotificationBellButton(
+                              onNotificationTap: (notif) {
+                                final type = notif['type']?.toString() ?? '';
+                                if (isTeknisiHome) {
+                                  setState(() {
+                                    _currentNavIndex =
+                                        type == 'ticket_rated' ? 3 : 1;
+                                  });
+                                } else if (!isAdminHome) {
+                                  setState(() => _currentNavIndex = 2);
+                                }
+                              },
                             ),
                             const SizedBox(width: 8),
                           ],

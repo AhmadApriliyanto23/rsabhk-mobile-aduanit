@@ -301,43 +301,58 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                     ),
                     if (_primaryOfficer != null) ...[
                       const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: accent.withValues(alpha: 0.22),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Data Tersemat pada QR (Standar Sistem):',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: accent,
+                      Builder(
+                        builder: (ctx) {
+                          final primaryOnDuty =
+                              _primaryOfficer!['is_on_duty'] is bool
+                                  ? _primaryOfficer!['is_on_duty'] == true
+                                  : session.isOnDuty;
+                          final ruangan =
+                              (_primaryOfficer!['ruangan']?.toString() ?? '')
+                                  .trim();
+                          final boxColor = primaryOnDuty
+                              ? accent
+                              : const Color(0xFFD97706);
+                          return Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: boxColor.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: boxColor.withValues(alpha: 0.25),
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '• Nama Petugas: ${_primaryOfficer!['name'] ?? '-'}\n'
-                              '• ID Petugas: #${_primaryOfficer!['id'] ?? '-'}\n'
-                              '• Status: Aktif Bertugas (Terverifikasi Server)',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                height: 1.45,
-                                color: DashboardV2Tokens.primaryText(context),
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Data Tersemat pada QR (Standar Sistem):',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: boxColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '• Nama Petugas: ${_primaryOfficer!['name'] ?? '-'}\n'
+                                  '• ID Petugas: #${_primaryOfficer!['id'] ?? '-'}\n'
+                                  '${ruangan.isNotEmpty ? '• Lokasi Tugas: $ruangan\n' : ''}'
+                                  '• Status: ${primaryOnDuty ? 'Aktif Bertugas (Terverifikasi Server)' : 'Tidak Bertugas / Off-Duty (aktifkan toggle di atas agar QR dapat di-scan)'}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.45,
+                                    color: DashboardV2Tokens.primaryText(ctx),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                     ],
                   ],
@@ -370,7 +385,7 @@ class _QrPetugasViewState extends ConsumerState<_QrPetugasView> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  u['name']?.toString() ?? '-',
+                                  '${u['name'] ?? '-'}${u['id'] == session.userId ? ' (Saya)' : ''}',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,

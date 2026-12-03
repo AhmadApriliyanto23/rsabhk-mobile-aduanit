@@ -1148,14 +1148,9 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                                                 ),
                                               ),
                                             ),
-                                            Text(
-                                              status,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: DashboardV2Tokens
-                                                    .subtitleText(context),
-                                              ),
+                                            TicketStatusBadge(
+                                              status: status,
+                                              compact: true,
                                             ),
                                           ],
                                         ),

@@ -11,3 +11,4 @@ export 'glass_sheet.dart';
 export 'glass_snackbar.dart';
 export 'glass_text_field.dart';
 export 'ticket_countdown_badge.dart';
+export 'ticket_status_badge.dart';

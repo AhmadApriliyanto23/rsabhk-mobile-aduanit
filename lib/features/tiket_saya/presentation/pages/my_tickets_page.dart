@@ -952,20 +952,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: DashboardV2Tokens.primaryIcon(context).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  ticket['status']?.toString() ?? '-',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: DashboardV2Tokens.primaryIcon(context),
-                  ),
-                ),
+              TicketStatusBadge(
+                status: ticket['status']?.toString() ?? '-',
               ),
             ],
           ),

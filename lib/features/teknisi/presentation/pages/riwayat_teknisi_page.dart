@@ -349,21 +349,7 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: stBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: stFg,
-                  ),
-                ),
-              ),
+              TicketStatusBadge(status: status),
             ],
           ),
           const SizedBox(height: 8),

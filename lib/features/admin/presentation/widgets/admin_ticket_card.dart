@@ -77,36 +77,8 @@ class AdminTicketCard extends StatelessWidget {
                   color: DashboardV2Tokens.primaryText(context),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: priorityBgColor,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  ticket.prioritas,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: priorityTextColor,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusBgColor,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  ticket.status,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: statusTextColor,
-                  ),
-                ),
-              ),
+              TicketPriorityBadge(priority: ticket.prioritas),
+              TicketStatusBadge(status: ticket.status),
             ],
           ),
           const SizedBox(height: 10),

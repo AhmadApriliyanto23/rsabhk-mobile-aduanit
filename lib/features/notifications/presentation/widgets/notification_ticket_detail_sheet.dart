@@ -80,17 +80,17 @@ class _NotificationTicketDetailSheetState
 
     final api = ref.read(apiServiceProvider);
     final jenis =
-        widget.notification['ticket_jenis']?.toString().toLowerCase() ?? '';
+        widget.notification['ticket_jenis']?.toString().trim().toLowerCase() ??
+            '';
     final isPermintaan = jenis.contains('permintaan');
+    final isKomplain = jenis.contains('komplain');
 
     try {
       TicketDetail result;
       if (isPermintaan) {
-        try {
-          result = await api.getPermintaanStatus(widget.ticketNo);
-        } catch (_) {
-          result = await api.getKomplainStatus(widget.ticketNo);
-        }
+        result = await api.getPermintaanStatus(widget.ticketNo);
+      } else if (isKomplain) {
+        result = await api.getKomplainStatus(widget.ticketNo);
       } else {
         try {
           result = await api.getKomplainStatus(widget.ticketNo);
@@ -101,6 +101,14 @@ class _NotificationTicketDetailSheetState
       if (!mounted) return;
       setState(() {
         _ticketDetail = result;
+        _isLoading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.statusCode == 404
+            ? 'Tiket #${widget.ticketNo} sudah tidak tersedia atau telah dihapus.'
+            : 'Detail tiket #${widget.ticketNo} belum dapat dimuat: ${e.message}';
         _isLoading = false;
       });
     } catch (e) {

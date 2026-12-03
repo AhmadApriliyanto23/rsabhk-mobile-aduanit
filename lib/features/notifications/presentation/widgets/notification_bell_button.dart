@@ -23,6 +23,7 @@ class NotificationBellButton extends ConsumerStatefulWidget {
   const NotificationBellButton({
     super.key,
     this.onNotificationTap,
+    this.onNewNotification,
     this.showTicketDetailOnTap = true,
     this.primaryActionLabelBuilder,
     this.onOpenTicketPage,
@@ -30,6 +31,9 @@ class NotificationBellButton extends ConsumerStatefulWidget {
 
   /// Callback opsional ketika user mengetuk salah satu notifikasi (misal navigasi tab / filter).
   final void Function(Map<String, dynamic> notification)? onNotificationTap;
+
+  /// Callback opsional ketika polling mendeteksi notifikasi baru masuk (untuk refresh dashboard live).
+  final VoidCallback? onNewNotification;
 
   /// Bila true (default), mengetuk notifikasi yang memiliki `ticket_no` langsung
   /// menampilkan bottom sheet detail & riwayat tiket tersebut.
@@ -96,6 +100,7 @@ class _NotificationBellButtonState
           message: body.isEmpty ? title : '$title — $body',
           icon: Icons.notifications_active_rounded,
         );
+        widget.onNewNotification?.call();
       }
 
       setState(() {
@@ -141,6 +146,22 @@ class _NotificationBellButtonState
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthSession>(authSessionProvider, (prev, next) {
+      final accountChanged = prev?.userId != next.userId ||
+          prev?.token != next.token ||
+          prev?.isAuthenticated != next.isAuthenticated;
+      if (accountChanged) {
+        setState(() {
+          _unreadCount = 0;
+          _lastAlertId = null;
+          _initialized = false;
+        });
+        if (next.isAuthenticated) {
+          Future.microtask(_pollUnread);
+        }
+      }
+    });
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final badgeLabel = _unreadCount > 99 ? '99+' : '$_unreadCount';
 

@@ -48,6 +48,7 @@ class _HomePageState extends ConsumerState<_HomePageView> {
   int _queueAvailable = 0;
   int _queueActive = 0;
   int _queuePending = 0;
+  int _teknisiRefreshTick = 0;
   bool _isTogglingDuty = false;
   List<Map<String, dynamic>> _techHighlightTickets = const [];
   bool _summarySynced = false;
@@ -80,12 +81,14 @@ class _HomePageState extends ConsumerState<_HomePageView> {
     final role = _homeRole(ref.read(authSessionProvider));
     final api = ref.read(apiServiceProvider);
 
-    // Jalankan pemuatan antrean teknisi secara independen agar tidak pernah terblokir
-    // oleh kegagalan / keterlambatan endpoint dashboard umum.
-    if (role == _HomeRole.teknisi) {
-      _loadQueueSummary();
-    }
     _loadActiveAnnouncements();
+
+    // Khusus Teknisi IT, ringkasan dashboard berasal langsung dari antrean teknisi
+    // (tidak perlu memanggil /dashboard umum agar pull-to-refresh menunggu data antrean).
+    if (role == _HomeRole.teknisi) {
+      await _loadQueueSummary();
+      return;
+    }
 
     try {
       final dash = await api.getDashboard();
@@ -446,13 +449,21 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                           ],
                           if (session.isAuthenticated) ...[
                             NotificationBellButton(
+                              onNewNotification: () {
+                                _loadLiveSummary();
+                                if (isTeknisiHome && mounted) {
+                                  setState(() => _teknisiRefreshTick++);
+                                }
+                              },
                               onNotificationTap: (notif) {
                                 final type = notif['type']?.toString() ?? '';
                                 if (isTeknisiHome) {
                                   setState(() {
+                                    _teknisiRefreshTick++;
                                     _currentNavIndex =
                                         type == 'ticket_rated' ? 3 : 1;
                                   });
+                                  _loadQueueSummary();
                                 } else if (!isAdminHome) {
                                   setState(() => _currentNavIndex = 2);
                                 }
@@ -541,10 +552,18 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                       removeBottom: true,
                       child: isTeknisiHome
                           ? (_currentNavIndex == 1
-                              ? const AntreanTeknisiPage(embedded: true)
+                              ? AntreanTeknisiPage(
+                                  key: ValueKey('antrean-$_teknisiRefreshTick'),
+                                  embedded: true,
+                                )
                               : _currentNavIndex == 2
                                   ? const QrPetugasPage(embedded: true)
-                                  : const RiwayatTeknisiPage(embedded: true))
+                                  : RiwayatTeknisiPage(
+                                      key: ValueKey(
+                                        'riwayat-$_teknisiRefreshTick',
+                                      ),
+                                      embedded: true,
+                                    ))
                           : (_currentNavIndex == 1
                               ? const RequestFormPage(embedded: true)
                               : _currentNavIndex == 2
@@ -914,10 +933,10 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                               Expanded(
                                 child: _LiveCounterTile(
                                   label: isTeknisiHome
-                                      ? 'Aktif / Pending'
+                                      ? 'Proses / Pending'
                                       : 'Komplain IT',
                                   value: isTeknisiHome
-                                      ? '$_queueActive / $_queuePending'
+                                      ? '${(_queueActive - _queuePending).clamp(0, _queueActive)} / $_queuePending'
                                       : '$_komplainTotal',
                                   color: LiquidGlassTokens.accentOrange,
                                 ),

@@ -62,7 +62,7 @@ class _AdminMasterUserSectionState extends State<AdminMasterUserSection> {
   }
 
   Color _roleBadgeColor(String role) => switch (role) {
-        'Admin IT' => const Color(0xFF6A32AA),
+        'Admin IT' => const Color(0xFF0E7490),
         'Teknisi IT' => const Color(0xFF00796B),
         _ => const Color(0xFF0284C7),
       };
@@ -352,7 +352,7 @@ class _AdminMasterUserSectionState extends State<AdminMasterUserSection> {
                                 widget.onResetPassword!(uid, name, email),
                             style: TextButton.styleFrom(
                               visualDensity: VisualDensity.compact,
-                              foregroundColor: const Color(0xFF6A32AA),
+                              foregroundColor: const Color(0xFF0E7490),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 6,

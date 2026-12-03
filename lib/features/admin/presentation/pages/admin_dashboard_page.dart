@@ -1866,7 +1866,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               (
                 label: 'Proses',
                 value: '${adminState.prosesCount}',
-                color: const Color(0xFF7C3AED),
+                color: const Color(0xFF0E7490),
                 icon: Icons.settings_rounded,
                 filter: 'Proses',
               ),

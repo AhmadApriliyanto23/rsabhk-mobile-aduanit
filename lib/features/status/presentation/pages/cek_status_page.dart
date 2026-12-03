@@ -682,6 +682,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
                   children: List.generate(5, (i) {
                     final star = i + 1;
                     return IconButton(
+                      tooltip: '$star bintang',
                       onPressed: () => setModalState(() => selectedStars = star),
                       icon: Icon(
                         star <= selectedStars

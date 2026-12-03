@@ -289,6 +289,9 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                       hintText: 'Minimal 6 karakter',
                       prefixIcon: const Icon(Icons.lock_outline_rounded),
                       suffixIcon: IconButton(
+                        tooltip: _obscurePassword
+                            ? 'Tampilkan password'
+                            : 'Sembunyikan password',
                         icon: Icon(
                           _obscurePassword
                               ? Icons.visibility_outlined

@@ -55,7 +55,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
         label: 'Shift Teknisi',
         sub: 'Atur On-Duty',
         icon: Icons.manage_accounts_outlined,
-        color: const Color(0xFF6A32AA),
+        color: const Color(0xFF0E7490),
         badge: null,
         onTap: onOpenShiftTeknisi,
       ),
@@ -819,7 +819,7 @@ Future<void> showTeknisiShiftSheet(
           return _buildSolidSheetShell(
             context: sheetCtx,
             icon: Icons.manage_accounts_outlined,
-            iconColor: const Color(0xFF6A32AA),
+            iconColor: const Color(0xFF0E7490),
             title: 'Manajemen Shift Teknisi',
             subtitle: items == null
                 ? 'Memuat daftar teknisi IT...'
@@ -1351,7 +1351,7 @@ Future<void> showResetPasswordSheet(
           return _buildSolidSheetShell(
             context: sheetCtx,
             icon: Icons.lock_reset_rounded,
-            iconColor: const Color(0xFF6A32AA),
+            iconColor: const Color(0xFF0E7490),
             title: 'Reset Password Akun',
             subtitle: '$userName ($userEmail)',
             body: SingleChildScrollView(
@@ -1383,6 +1383,9 @@ Future<void> showResetPasswordSheet(
                         prefixIcon: Icons.key_rounded,
                       ).copyWith(
                         suffixIcon: IconButton(
+                          tooltip: obscure
+                              ? 'Tampilkan password'
+                              : 'Sembunyikan password',
                           icon: Icon(
                             obscure
                                 ? Icons.visibility_outlined

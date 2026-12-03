@@ -67,16 +67,16 @@ class DashboardV2Tokens {
       left: -110,
       top: 460,
     ),
-    // 5. Web Ungu Lavender (#DCCCFC) & Ungu Tua (#6A32AA) kanan bawah
+    // 5. Kemenkes Cyan-Teal lembut (#0E7490) kanan bawah (menggantikan ungu agar konsisten klinis RSAB)
     AuroraOrbSpec(
-      color: Color.fromRGBO(220, 204, 252, 0.65),
+      color: Color.fromRGBO(14, 116, 144, 0.24),
       diameter: 260,
       left: 220,
       top: 630,
     ),
-    // 6. Web Peach (#FCCCB4 — R:252 G:204 B:180) bawah tengah
+    // 6. Warm Sand lembut (#FCCCB4 — R:252 G:204 B:180) bawah tengah
     AuroraOrbSpec(
-      color: Color.fromRGBO(252, 204, 180, 0.50),
+      color: Color.fromRGBO(252, 204, 180, 0.42),
       diameter: 300,
       left: 50,
       top: 680,
@@ -84,10 +84,10 @@ class DashboardV2Tokens {
   ];
 
   // ---------------------------------------------------------------------------
-  // 2. TIPOGRAFI & IKON — KEMENKES (#00B9AD, #686969) & WEB (#041434, #6A32AA)
+  // 2. TIPOGRAFI & IKON — KEMENKES RI (#00B9AD, #0E7490) & NAVY RSAB (#041434)
   // ---------------------------------------------------------------------------
-  static const Color eyebrowBlue = Color(0xFF6A32AA); // Web Ungu Tua (#6A32AA — 7.05:1 on white)
-  static const Color eyebrowBlueDark = Color(0xFFDCCCFC); // Web Ungu Lavender (#DCCCFC)
+  static const Color eyebrowBlue = Color(0xFF0C647D); // Clinical Cyan-Teal (6.5:1 on white, >= 4.5:1 WCAG AA)
+  static const Color eyebrowBlueDark = Color(0xFF67E8F9); // Cyan Cerah untuk Dark Mode (>12:1 on #041434)
 
   static const Color textPrimary = Color(0xFF041434); // Web Navy Gelap (#041434 — 18.1:1 on white)
   static const Color textPrimaryDark = Color(0xFFFFFFFF); // Putih (#FFFFFF)

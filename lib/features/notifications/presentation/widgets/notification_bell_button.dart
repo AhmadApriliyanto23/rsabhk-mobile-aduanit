@@ -311,7 +311,7 @@ class _NotificationsInboxSheetState
         'ticket_cancelled' => (Icons.cancel_rounded, const Color(0xFFDC2626)),
         'ticket_reopened' => (
             Icons.replay_circle_filled_rounded,
-            const Color(0xFF7C3AED),
+            const Color(0xFFB45309),
           ),
         'ticket_assigned' || 'ticket_claimed' || 'ticket_joined' => (
             Icons.engineering_rounded,

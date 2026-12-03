@@ -82,4 +82,117 @@ class AdminRepository {
     );
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
+
+  /// Laporan rating admin (ringkasan, distribusi & per teknisi).
+  Future<Map<String, dynamic>> getRatingReport({String? bulan}) async {
+    final query = <String, dynamic>{};
+    if (bulan != null && bulan.isNotEmpty) query['bulan'] = bulan;
+    final res = await _api.get('admin/laporan-rating', query: query);
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  /// Hak penuh Admin IT untuk mengedit seluruh data laporan komplain.
+  Future<Map<String, dynamic>> updateKomplain({
+    required String ticketNo,
+    required String unitKerja,
+    required String pic,
+    String? noTelepon,
+    required String kerusakan,
+    required String keterangan,
+    String? alasanEdit,
+  }) async {
+    final res = await _api.putJson(
+      'admin/komplain/${Uri.encodeComponent(ticketNo)}',
+      {
+        'unit_kerja': unitKerja.trim(),
+        'pic': pic.trim(),
+        if (noTelepon != null && noTelepon.trim().isNotEmpty)
+          'no_telepon': noTelepon.trim(),
+        'kerusakan': kerusakan.trim(),
+        'keterangan': keterangan.trim(),
+        if (alasanEdit != null && alasanEdit.trim().isNotEmpty)
+          'alasan_edit': alasanEdit.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<List<Map<String, dynamic>>> getAnnouncements() async {
+    final res = await _api.get('admin/announcements');
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> createAnnouncement({
+    required String title,
+    required String message,
+    String severity = 'warning',
+    int? durationHours,
+  }) async {
+    final res = await _api.postJson('admin/announcements', {
+      'title': title.trim(),
+      'message': message.trim(),
+      'severity': severity,
+      if (durationHours != null) 'duration_hours': durationHours,
+    });
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> toggleAnnouncement(int id) async {
+    final res = await _api.patchJson('admin/announcements/$id/toggle');
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<void> deleteAnnouncement(int id) async {
+    await _api.deleteJson('admin/announcements/$id');
+  }
+
+  Future<Map<String, dynamic>> getSlaAlerts({
+    int thresholdMinutes = 240,
+  }) async {
+    final res = await _api.get(
+      'admin/sla-alerts',
+      query: {'threshold_minutes': thresholdMinutes},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> getTeknisiShift() async {
+    final res = await _api.get('admin/teknisi-shift');
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> exportMonthlyReport({
+    required String bulan,
+  }) async {
+    final res = await _api.get(
+      'admin/reports/export',
+      query: {'bulan': bulan},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<List<Map<String, dynamic>>> getAuditLogs({int limit = 50}) async {
+    final res = await _api.get(
+      'admin/audit-logs',
+      query: {'limit': limit},
+    );
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> resetUserPassword({
+    required int userId,
+    required String newPassword,
+  }) async {
+    final res = await _api.postJson(
+      'admin/users/$userId/reset-password',
+      {'new_password': newPassword},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
 }

@@ -62,32 +62,29 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 350));
 
-      // 1. Tab Permintaan -> RequestFormPage -> Kembali
+      // 1. Tab Permintaan -> RequestFormPage (embedded) -> Beranda
       await tester.tap(find.text('Permintaan'));
       await tester.pumpAndSettle();
       expect(find.text('Form Permintaan Layanan IT'), findsOneWidget);
-      await tester.ensureVisible(find.text('Kembali'));
-      await tester.tap(find.text('Kembali'));
+      await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(find.text('Portal Layanan IT'), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 
-      // 2. Tab Status -> CekStatusPage -> Kembali
+      // 2. Tab Status -> CekStatusPage (embedded) -> Beranda
       await tester.tap(find.text('Status'));
       await tester.pumpAndSettle();
       expect(find.text('Cek Status Tiket'), findsOneWidget);
-      await tester.ensureVisible(find.text('Kembali'));
-      await tester.tap(find.text('Kembali'));
+      await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(find.text('Portal Layanan IT'), findsOneWidget);
 
-      // 3. Tab Komplain -> KomplainFormPage -> Kembali
+      // 3. Tab Komplain -> KomplainFormPage (embedded) -> Beranda
       await tester.tap(find.text('Komplain'));
       await tester.pumpAndSettle();
       expect(find.text('Form Komplain IT'), findsOneWidget);
-      await tester.ensureVisible(find.text('Kembali'));
-      await tester.tap(find.text('Kembali'));
+      await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(find.text('Portal Layanan IT'), findsOneWidget);
 

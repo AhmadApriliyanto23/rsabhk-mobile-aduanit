@@ -84,26 +84,6 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
     };
   }
 
-  (Color bg, Color fg) _statusColors(String status, bool isDark) {
-    final s = status.toLowerCase();
-    if (s.contains('selesai')) {
-      return (
-        const Color(0xFFDCFCE7).withValues(alpha: isDark ? 0.20 : 1.0),
-        isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D),
-      );
-    }
-    if (s.contains('hangus') || s.contains('expired') || s.contains('batal')) {
-      return (
-        const Color(0xFFFEE2E2).withValues(alpha: isDark ? 0.20 : 1.0),
-        isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
-      );
-    }
-    return (
-      const Color(0xFFE0F2FE).withValues(alpha: isDark ? 0.20 : 1.0),
-      isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -322,7 +302,6 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final no = ticket['ticket_no']?.toString() ?? '-';
     final status = ticket['status']?.toString() ?? '-';
-    final (stBg, stFg) = _statusColors(status, isDark);
     final rating = (ticket['my_rating'] as num?)?.toInt();
     final kategori = ticket['my_ulasan_kategori']?.toString() ?? '';
     final ulasan = ticket['my_ulasan']?.toString() ?? '';

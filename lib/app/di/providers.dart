@@ -250,6 +250,18 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(ref.watch(apiClientProvider));
 });
 
+final ticketRepositoryProvider = Provider<TicketRepository>((ref) {
+  return TicketRepository(ref.watch(apiClientProvider));
+});
+
+final technicianRepositoryProvider = Provider<TechnicianRepository>((ref) {
+  return TechnicianRepository(ref.watch(apiClientProvider));
+});
+
+final qrRepositoryProvider = Provider<QrRepository>((ref) {
+  return QrRepository(ref.watch(apiClientProvider));
+});
+
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
   return AdminRepository(ref.watch(apiClientProvider));
 });
@@ -259,6 +271,10 @@ final adminMonitoringRepositoryProvider = Provider<AdminMonitoringRepository>(
     return AdminMonitoringRepository(ref.watch(apiClientProvider));
   },
 );
+
+final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
+  return NotificationRepository(ref.watch(apiClientProvider));
+});
 
 final authSessionProvider =
     NotifierProvider<AuthSessionNotifier, AuthSession>(

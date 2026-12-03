@@ -262,6 +262,6 @@ void main() {
       isTrue,
     );
     expect(find.text('Tiket #K009 berhasil diklaim.'), findsOneWidget);
-    expect(find.text('Tiket Saya (1)'), findsOneWidget);
+    expect(find.text('Saya (1)'), findsOneWidget);
   });
 }

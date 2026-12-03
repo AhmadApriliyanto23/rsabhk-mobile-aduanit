@@ -250,7 +250,8 @@ void main() {
     await tester.tap(find.text('Beri Rating'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Nilai Tiket #K007'), findsOneWidget);
+    expect(find.text('Beri Penilaian Layanan'), findsOneWidget);
+    expect(find.text('Tiket #K007'), findsOneWidget);
     expect(find.text('Teknisi A'), findsOneWidget);
     expect(find.text('Cepat & Tuntas'), findsOneWidget);
   });

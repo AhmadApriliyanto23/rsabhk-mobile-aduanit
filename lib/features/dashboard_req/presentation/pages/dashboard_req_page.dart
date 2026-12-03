@@ -113,44 +113,89 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
   }
 
   String formatDate(DateTime? dt) {
-    if (dt == null) return 'mm/dd/yyyy';
-    final m = dt.month.toString().padLeft(2, '0');
-    final d = dt.day.toString().padLeft(2, '0');
-    return '$m/$d/${dt.year}';
+    if (dt == null) return 'Pilih Tanggal';
+    return formatIndonesianDate(dt);
   }
 
   Future<void> pickDate({
     required bool isStart,
     required DashboardReqState reqState,
   }) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: isStart
-          ? (reqState.tanggalAwal ?? DateTime.now())
-          : (reqState.tanggalAkhir ?? DateTime.now()),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: LiquidGlassTokens.primaryBlue,
-              onPrimary: Colors.white,
-              onSurface: Color(0xFF1E293B),
-            ),
-          ),
-          child: child!,
-        );
-      },
+    final now = DateTime.now();
+    final initial = isStart
+        ? (reqState.tanggalAwal ?? now)
+        : (reqState.tanggalAkhir ?? reqState.tanggalAwal ?? now);
+    final firstDate =
+        isStart ? DateTime(2020, 1, 1) : (reqState.tanggalAwal ?? DateTime(2020, 1, 1));
+
+    final picked = await showCalendarDatePicker(
+      context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: DateTime(now.year + 2, 12, 31),
+      helpText: isStart ? 'Pilih Tanggal Awal' : 'Pilih Tanggal Akhir',
     );
 
     if (picked != null && mounted) {
       if (isStart) {
         _controller.setTanggalAwal(picked);
+        if (reqState.tanggalAkhir != null &&
+            reqState.tanggalAkhir!.isBefore(picked)) {
+          _controller.setTanggalAkhir(picked);
+        }
       } else {
         _controller.setTanggalAkhir(picked);
       }
+      _applyFilter();
     }
+  }
+
+  void _applyDatePreset(DateTime start, DateTime end) {
+    LiquidHaptics.selection();
+    _controller.setTanggalAwal(start);
+    _controller.setTanggalAkhir(end);
+    _applyFilter();
+  }
+
+  void _clearDateRange() {
+    LiquidHaptics.selection();
+    _controller.setTanggalAwal(null);
+    _controller.setTanggalAkhir(null);
+    _applyFilter();
+  }
+
+  Widget _buildDatePresetChip({
+    required String label,
+    required VoidCallback onTap,
+    bool isDestructive = false,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDestructive
+        ? (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C))
+        : DashboardV2Tokens.primaryIcon(context);
+
+    return ActionChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: accent,
+        ),
+      ),
+      onPressed: onTap,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.compact,
+      backgroundColor: isDestructive
+          ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
+          : accent.withValues(alpha: isDark ? 0.14 : 0.07),
+      side: BorderSide(
+        color: accent.withValues(alpha: isDark ? 0.36 : 0.25),
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+    );
   }
 
   Color getStatusBgColor(String status) {
@@ -693,6 +738,51 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                   ],
                 ),
               ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // Pintasan rentang kalender 1-tap (Hari Ini, 7 Hari, Bulan Ini)
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _buildDatePresetChip(
+                label: 'Hari Ini',
+                onTap: () {
+                  final now = DateTime.now();
+                  final today = DateTime(now.year, now.month, now.day);
+                  _applyDatePreset(today, today);
+                },
+              ),
+              _buildDatePresetChip(
+                label: '7 Hari',
+                onTap: () {
+                  final now = DateTime.now();
+                  final today = DateTime(now.year, now.month, now.day);
+                  _applyDatePreset(
+                    today.subtract(const Duration(days: 6)),
+                    today,
+                  );
+                },
+              ),
+              _buildDatePresetChip(
+                label: 'Bulan Ini',
+                onTap: () {
+                  final now = DateTime.now();
+                  _applyDatePreset(
+                    DateTime(now.year, now.month, 1),
+                    DateTime(now.year, now.month, now.day),
+                  );
+                },
+              ),
+              if (reqState.tanggalAwal != null || reqState.tanggalAkhir != null)
+                _buildDatePresetChip(
+                  label: 'Hapus Tanggal',
+                  isDestructive: true,
+                  onTap: _clearDateRange,
+                ),
             ],
           ),
 

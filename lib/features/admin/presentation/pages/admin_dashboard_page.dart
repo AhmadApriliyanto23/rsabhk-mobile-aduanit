@@ -1132,88 +1132,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   }
 
   Future<void> _showMonthPickerSheet(DateTime draftMonth) async {
-    final months = List<DateTime>.generate(
-      12,
-      (i) => DateTime(2026, i + 1),
-    );
-    final picked = await showGlassBottomSheet<DateTime>(
-      context: context,
-      builder: (ctx) {
-        final accent = DashboardV2Tokens.primaryIcon(ctx);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 16, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Pilih Periode Bulan',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: DashboardV2Tokens.primaryText(ctx),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Tutup',
-                    icon: Icon(
-                      Icons.close_rounded,
-                      color: DashboardV2Tokens.primaryText(ctx),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                itemCount: months.length,
-                itemBuilder: (context, index) {
-                  final m = months[index];
-                  final isSelected =
-                      m.year == draftMonth.year && m.month == draftMonth.month;
-                  return ListTile(
-                    minTileHeight: 50,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    tileColor:
-                        isSelected ? accent.withValues(alpha: 0.12) : null,
-                    title: Text(
-                      _formatMonthYear(m),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected
-                            ? accent
-                            : DashboardV2Tokens.primaryText(ctx),
-                      ),
-                    ),
-                    trailing: isSelected
-                        ? Icon(
-                            Icons.check_circle_rounded,
-                            color: accent,
-                            size: 20,
-                          )
-                        : null,
-                    onTap: () => Navigator.pop(ctx, m),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
+    final picked = await showCalendarMonthPicker(
+      context,
+      initialMonth: draftMonth,
+      title: 'Pilih Periode Bulan',
     );
 
     if (picked != null && mounted) {
       LiquidHaptics.selection();
       _controller.setDraftMonth(picked);
+      await _controller.applyDraftMonth();
     }
   }
 

@@ -30,9 +30,7 @@ class _RatingReportView extends ConsumerStatefulWidget {
 }
 
 class _RatingReportViewState extends ConsumerState<_RatingReportView> {
-  final TextEditingController _bulanController = TextEditingController(
-    text: DateTime.now().toString().substring(0, 7),
-  );
+  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
 
   bool _isLoading = true;
   String? _error;
@@ -44,10 +42,26 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
     Future.microtask(_load);
   }
 
-  @override
-  void dispose() {
-    _bulanController.dispose();
-    super.dispose();
+  Future<void> _selectMonth(DateTime month) async {
+    final normalized = DateTime(month.year, month.month);
+    if (normalized.year == _selectedMonth.year &&
+        normalized.month == _selectedMonth.month) {
+      return;
+    }
+    LiquidHaptics.selection();
+    setState(() => _selectedMonth = normalized);
+    await _load();
+  }
+
+  Future<void> _openMonthCalendar() async {
+    final picked = await showCalendarMonthPicker(
+      context,
+      initialMonth: _selectedMonth,
+      title: 'Pilih Periode Laporan',
+    );
+    if (picked != null && mounted) {
+      await _selectMonth(picked);
+    }
   }
 
   Future<void> _load() async {
@@ -59,7 +73,7 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
     try {
       final report = await ref
           .read(apiServiceProvider)
-          .getRatingReport(bulan: _bulanController.text.trim());
+          .getRatingReport(bulan: formatApiMonth(_selectedMonth));
       if (!mounted) return;
       setState(() {
         _report = report;
@@ -97,28 +111,91 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
 
+    final accent = DashboardV2Tokens.primaryIcon(context);
     final children = <Widget>[
       GlassSurface(
         variant: GlassSurfaceVariant.frosted,
         tier: GlassSurfaceTier.simulated,
         borderRadius: BorderRadius.circular(18),
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: Row(
           children: [
+            IconButton(
+              tooltip: 'Bulan sebelumnya',
+              onPressed: () => _selectMonth(
+                DateTime(_selectedMonth.year, _selectedMonth.month - 1),
+              ),
+              icon: Icon(
+                Icons.chevron_left_rounded,
+                color: DashboardV2Tokens.primaryText(context),
+              ),
+            ),
             Expanded(
-              child: GlassTextFormField(
-                controller: _bulanController,
-                decoration: const InputDecoration(
-                  labelText: 'Bulan (YYYY-MM)',
-                  prefixIcon: Icon(Icons.calendar_month_outlined),
+              child: Semantics(
+                button: true,
+                label: 'Pilih periode bulan dari kalender',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _openMonthCalendar,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.18)
+                            : accent.withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.calendar_month_rounded,
+                          size: 18,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            formatIndonesianMonthYear(_selectedMonth),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: DashboardV2Tokens.primaryText(context),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: accent,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            GlassButton(
-              variant: GlassButtonVariant.primary,
-              onPressed: _load,
-              label: 'Muat',
+            IconButton(
+              tooltip: 'Bulan berikutnya',
+              onPressed: () => _selectMonth(
+                DateTime(_selectedMonth.year, _selectedMonth.month + 1),
+              ),
+              icon: Icon(
+                Icons.chevron_right_rounded,
+                color: DashboardV2Tokens.primaryText(context),
+              ),
             ),
           ],
         ),

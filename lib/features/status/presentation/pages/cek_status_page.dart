@@ -296,7 +296,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
     return GlassTextFormField(
       controller: trackingController,
       decoration: InputDecoration(
-        hintText: 'Masukkan Kode Tracking',
+        hintText: 'Masukkan nomor tiket (contoh: A00000004)',
         prefixIcon: Icon(
           Icons.qr_code_scanner_rounded,
           color: DashboardV2Tokens.primaryIcon(context),

@@ -302,7 +302,7 @@ class _LoginPageState extends State<LoginPage> {
                                 controller: unitController,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  hintText: 'Masukkan Username / Nama Unit',
+                                  hintText: 'Masukkan username atau nama unit',
                                   prefixIcon: Icon(
                                     Icons.person_outline_rounded,
                                     size: 20,

@@ -1343,7 +1343,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     final pageTitle = switch (_activeSection) {
       AdminSection.dashboardKomplain || AdminSection.laporanKomplain =>
         'Dashboard Komplain',
-      AdminSection.listPermintaan => 'List Permintaan',
+      AdminSection.listPermintaan => 'Daftar Permintaan',
       AdminSection.laporanRating => 'Laporan Rating',
       AdminSection.monitoringSmart => 'Monitoring Smart',
       AdminSection.monitoringSerenic => 'Monitoring Serenic',

@@ -7,7 +7,9 @@ import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
 /// Konfigurasi ThemeData Liquid Glass (v2) untuk Light & Dark Mode
-/// dengan tipografi enterprise klinis (IBM Plex Sans).
+/// dengan pasangan tipografi standar profesional rumah sakit & Kemenkes RI:
+/// - Display & Headings: Plus Jakarta Sans (tegas, modern, institusional)
+/// - Body, Form & KPI: Source Sans 3 (keterbacaan klinis tinggi + angka tabular)
 class LiquidGlassTheme {
   LiquidGlassTheme._();
 
@@ -15,63 +17,68 @@ class LiquidGlassTheme {
     FontFeature.tabularFigures(),
   ];
 
-  /// Membangun skala tipografi profesional berbasis IBM Plex Sans
-  /// dengan tracking optik, line-height lega, dan angka tabular untuk KPI/tabel.
+  /// Membangun skala tipografi profesional RSAB Harapan Kita (Kemenkes RI)
+  /// berbasis Plus Jakarta Sans (heading) + Source Sans 3 (body/data)
+  /// dengan 3 bobot utama (400 / 600 / 700) dan angka tabular untuk KPI/tiket.
   static TextTheme _buildTextTheme(
     TextTheme base, {
     required Color primaryColor,
     required Color secondaryColor,
   }) {
-    final plex = GoogleFonts.ibmPlexSansTextTheme(base).apply(
+    final display = GoogleFonts.plusJakartaSansTextTheme(base).apply(
+      bodyColor: primaryColor,
+      displayColor: primaryColor,
+    );
+    final body = GoogleFonts.sourceSans3TextTheme(base).apply(
       bodyColor: primaryColor,
       displayColor: primaryColor,
     );
 
-    return plex.copyWith(
-      displayLarge: plex.displayLarge?.copyWith(
+    return body.copyWith(
+      displayLarge: display.displayLarge?.copyWith(
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.8,
-        height: 1.12,
+        letterSpacing: -0.7,
+        height: 1.14,
         color: primaryColor,
       ),
-      displayMedium: plex.displayMedium?.copyWith(
+      displayMedium: display.displayMedium?.copyWith(
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.6,
-        height: 1.15,
-        color: primaryColor,
-      ),
-      displaySmall: plex.displaySmall?.copyWith(
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
+        letterSpacing: -0.55,
         height: 1.16,
         color: primaryColor,
       ),
-      headlineLarge: plex.headlineLarge?.copyWith(
+      displaySmall: display.displaySmall?.copyWith(
         fontWeight: FontWeight.w700,
         letterSpacing: -0.45,
         height: 1.18,
         color: primaryColor,
       ),
-      headlineMedium: plex.headlineMedium?.copyWith(
+      headlineLarge: display.headlineLarge?.copyWith(
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.35,
+        letterSpacing: -0.4,
         height: 1.2,
         color: primaryColor,
       ),
-      headlineSmall: plex.headlineSmall?.copyWith(
+      headlineMedium: display.headlineMedium?.copyWith(
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.25,
+        letterSpacing: -0.3,
         height: 1.22,
         color: primaryColor,
       ),
-      titleLarge: plex.titleLarge?.copyWith(
-        fontSize: 20,
+      headlineSmall: display.headlineSmall?.copyWith(
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.25,
-        height: 1.25,
+        letterSpacing: -0.2,
+        height: 1.24,
         color: primaryColor,
       ),
-      titleMedium: plex.titleMedium?.copyWith(
+      titleLarge: display.titleLarge?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+        height: 1.26,
+        color: primaryColor,
+      ),
+      titleMedium: display.titleMedium?.copyWith(
         fontSize: 16,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.1,
@@ -79,53 +86,53 @@ class LiquidGlassTheme {
         color: primaryColor,
         fontFeatures: _tabularNumbers,
       ),
-      titleSmall: plex.titleSmall?.copyWith(
+      titleSmall: display.titleSmall?.copyWith(
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.0,
         height: 1.35,
         color: primaryColor,
       ),
-      bodyLarge: plex.bodyLarge?.copyWith(
+      bodyLarge: body.bodyLarge?.copyWith(
         fontSize: 15,
         fontWeight: FontWeight.w400,
         letterSpacing: 0.0,
         height: 1.5,
         color: primaryColor,
       ),
-      bodyMedium: plex.bodyMedium?.copyWith(
-        fontSize: 13.5,
+      bodyMedium: body.bodyMedium?.copyWith(
+        fontSize: 14,
         fontWeight: FontWeight.w400,
         letterSpacing: 0.05,
         height: 1.46,
         color: primaryColor,
         fontFeatures: _tabularNumbers,
       ),
-      bodySmall: plex.bodySmall?.copyWith(
-        fontSize: 12,
+      bodySmall: body.bodySmall?.copyWith(
+        fontSize: 12.5,
         fontWeight: FontWeight.w400,
         letterSpacing: 0.1,
         height: 1.42,
         color: secondaryColor,
         fontFeatures: _tabularNumbers,
       ),
-      labelLarge: plex.labelLarge?.copyWith(
+      labelLarge: body.labelLarge?.copyWith(
         fontSize: 14,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.1,
         height: 1.3,
         color: primaryColor,
       ),
-      labelMedium: plex.labelMedium?.copyWith(
-        fontSize: 12,
+      labelMedium: body.labelMedium?.copyWith(
+        fontSize: 12.5,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.2,
         height: 1.3,
         color: primaryColor,
         fontFeatures: _tabularNumbers,
       ),
-      labelSmall: plex.labelSmall?.copyWith(
-        fontSize: 11,
+      labelSmall: body.labelSmall?.copyWith(
+        fontSize: 11.5,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.35,
         height: 1.28,

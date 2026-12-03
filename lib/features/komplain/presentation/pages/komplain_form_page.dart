@@ -776,7 +776,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(13),
                             ],
-                            decoration: inputDecoration('Masukkan no HP'),
+                            decoration: inputDecoration('Masukkan nomor telepon aktif'),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Nomor telepon wajib diisi';
@@ -833,13 +833,14 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         const SizedBox(height: 20),
                         ],
 
-                        // 5. Judul kerusakan
-                        buildLabel('Judul kerusakan'),
+                        // 5. Judul Kerusakan
+                        buildLabel('Judul Kerusakan'),
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: judulKerusakanController,
-                            decoration:
-                                inputDecoration('masukan judul kerusakan'),
+                            decoration: inputDecoration(
+                              'Masukkan ringkasan kendala (contoh: Printer macet)',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Judul kerusakan wajib diisi';
@@ -850,11 +851,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Contoh: Komputer, Printer, Jaringan internet, Monitor, dan lain-lain.',
+                          'Contoh: Komputer tidak menyala, printer macet, atau koneksi internet terputus.',
                           style: TextStyle(
                             color: DashboardV2Tokens.chevronColor(context),
-                            fontSize: 11,
-                            fontStyle: FontStyle.italic,
+                            fontSize: 11.5,
                           ),
                         ),
 
@@ -867,7 +867,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                             controller: keteranganController,
                             minLines: 3,
                             maxLines: 5,
-                            decoration: inputDecoration('Masukkan Keterangan'),
+                            decoration: inputDecoration(
+                              'Jelaskan detail kendala dan lokasi perangkat',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Keterangan wajib diisi';
@@ -878,11 +880,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Contoh: Komputer tidak dapat menyala, Printer tidak bisa mencetak, Jaringan internet lambat, Monitor berkedip, dan lain-lain.',
+                          'Sertakan gejala kerusakan atau pesan error yang tampil agar teknisi lebih cepat menangani.',
                           style: TextStyle(
                             color: DashboardV2Tokens.chevronColor(context),
-                            fontSize: 11,
-                            fontStyle: FontStyle.italic,
+                            fontSize: 11.5,
                           ),
                         ),
 

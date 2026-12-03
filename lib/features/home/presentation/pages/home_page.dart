@@ -457,6 +457,29 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                                   setState(() => _currentNavIndex = 2);
                                 }
                               },
+                              primaryActionLabelBuilder: (notif) {
+                                final type = notif['type']?.toString() ?? '';
+                                if (isTeknisiHome) {
+                                  return type == 'ticket_rated'
+                                      ? 'Buka Riwayat'
+                                      : 'Buka Antrean';
+                                }
+                                if (!isAdminHome) return 'Buka Tiket Saya';
+                                return null;
+                              },
+                              onOpenTicketPage: (notif) {
+                                final type = notif['type']?.toString() ?? '';
+                                if (isTeknisiHome) {
+                                  setState(() {
+                                    _currentNavIndex =
+                                        type == 'ticket_rated' ? 3 : 1;
+                                  });
+                                  return;
+                                }
+                                if (!isAdminHome) {
+                                  setState(() => _currentNavIndex = 2);
+                                }
+                              },
                             ),
                             const SizedBox(width: 8),
                           ],

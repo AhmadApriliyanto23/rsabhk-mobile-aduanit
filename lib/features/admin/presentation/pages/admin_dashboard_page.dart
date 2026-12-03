@@ -1391,10 +1391,36 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                           NotificationBellButton(
                             onNotificationTap: (notif) {
                               final type = notif['type']?.toString() ?? '';
+                              final ticketNo =
+                                  notif['ticket_no']?.toString().trim() ?? '';
                               _refreshAdminData(showFeedback: false);
                               if (type == 'ticket_rated') {
                                 setState(() => _currentTabIndex = 3);
                               } else {
+                                if (ticketNo.isNotEmpty) {
+                                  _searchController.text = ticketNo;
+                                  _controller.setSearchQuery(ticketNo);
+                                }
+                                setState(() => _currentTabIndex = 1);
+                              }
+                            },
+                            primaryActionLabelBuilder: (notif) {
+                              final type = notif['type']?.toString() ?? '';
+                              return type == 'ticket_rated'
+                                  ? 'Buka Laporan Rating'
+                                  : 'Kelola di Daftar Tiket';
+                            },
+                            onOpenTicketPage: (notif) {
+                              final type = notif['type']?.toString() ?? '';
+                              final ticketNo =
+                                  notif['ticket_no']?.toString().trim() ?? '';
+                              if (type == 'ticket_rated') {
+                                setState(() => _currentTabIndex = 3);
+                              } else {
+                                if (ticketNo.isNotEmpty) {
+                                  _searchController.text = ticketNo;
+                                  _controller.setSearchQuery(ticketNo);
+                                }
                                 setState(() => _currentTabIndex = 1);
                               }
                             },

@@ -5,14 +5,42 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
+import 'package:req_rsab/features/notifications/presentation/widgets/notification_ticket_detail_sheet.dart';
+
+class _InboxSheetResult {
+  const _InboxSheetResult({
+    required this.unreadCount,
+    this.tappedNotification,
+  });
+
+  final int unreadCount;
+  final Map<String, dynamic>? tappedNotification;
+}
 
 /// Tombol lonceng notifikasi dengan badge unread & polling ringan (30 detik)
 /// untuk header semua role (Unit/Pelapor, Teknisi IT, Admin IT).
 class NotificationBellButton extends ConsumerStatefulWidget {
-  const NotificationBellButton({super.key, this.onNotificationTap});
+  const NotificationBellButton({
+    super.key,
+    this.onNotificationTap,
+    this.showTicketDetailOnTap = true,
+    this.primaryActionLabelBuilder,
+    this.onOpenTicketPage,
+  });
 
-  /// Callback opsional ketika user mengetuk salah satu notifikasi (misal navigasi).
+  /// Callback opsional ketika user mengetuk salah satu notifikasi (misal navigasi tab / filter).
   final void Function(Map<String, dynamic> notification)? onNotificationTap;
+
+  /// Bila true (default), mengetuk notifikasi yang memiliki `ticket_no` langsung
+  /// menampilkan bottom sheet detail & riwayat tiket tersebut.
+  final bool showTicketDetailOnTap;
+
+  /// Label tombol pintasan opsional di dalam sheet detail tiket (misal "Buka Tiket Saya").
+  final String? Function(Map<String, dynamic> notification)?
+      primaryActionLabelBuilder;
+
+  /// Aksi tombol pintasan di dalam sheet detail tiket.
+  final void Function(Map<String, dynamic> notification)? onOpenTicketPage;
 
   @override
   ConsumerState<NotificationBellButton> createState() =>
@@ -82,17 +110,30 @@ class _NotificationBellButtonState
 
   Future<void> _openSheet() async {
     LiquidHaptics.tap();
-    final updatedUnread = await showModalBottomSheet<int>(
+    final result = await showModalBottomSheet<_InboxSheetResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _NotificationsInboxSheet(
-        onNotificationTap: widget.onNotificationTap,
-      ),
+      builder: (_) => const _NotificationsInboxSheet(),
     );
     if (!mounted) return;
-    if (updatedUnread != null) {
-      setState(() => _unreadCount = updatedUnread);
+    if (result != null) {
+      setState(() => _unreadCount = result.unreadCount);
+      final tapped = result.tappedNotification;
+      if (tapped != null) {
+        widget.onNotificationTap?.call(tapped);
+        final ticketNo = extractNotificationTicketNo(tapped);
+        if (widget.showTicketDetailOnTap && ticketNo.isNotEmpty && mounted) {
+          await showNotificationTicketDetailSheet(
+            context,
+            notification: tapped,
+            primaryActionLabel: widget.primaryActionLabelBuilder?.call(tapped),
+            onPrimaryAction: widget.onOpenTicketPage == null
+                ? null
+                : () => widget.onOpenTicketPage!(tapped),
+          );
+        }
+      }
     } else {
       await _pollUnread();
     }
@@ -166,9 +207,7 @@ class _NotificationBellButtonState
 }
 
 class _NotificationsInboxSheet extends ConsumerStatefulWidget {
-  const _NotificationsInboxSheet({this.onNotificationTap});
-
-  final void Function(Map<String, dynamic> notification)? onNotificationTap;
+  const _NotificationsInboxSheet();
 
   @override
   ConsumerState<_NotificationsInboxSheet> createState() =>
@@ -267,9 +306,13 @@ class _NotificationsInboxSheetState
         }
       } catch (_) {}
     }
-    if (widget.onNotificationTap != null && mounted) {
-      Navigator.of(context).pop(_unreadCount);
-      widget.onNotificationTap!(item);
+    if (mounted) {
+      Navigator.of(context).pop(
+        _InboxSheetResult(
+          unreadCount: _unreadCount,
+          tappedNotification: Map<String, dynamic>.from(item),
+        ),
+      );
     }
   }
 
@@ -346,7 +389,11 @@ class _NotificationsInboxSheetState
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(_unreadCount);
+        if (!didPop) {
+          Navigator.of(context).pop(
+            _InboxSheetResult(unreadCount: _unreadCount),
+          );
+        }
       },
       child: SafeArea(
         top: false,
@@ -427,7 +474,9 @@ class _NotificationsInboxSheetState
                       ),
                     IconButton(
                       tooltip: 'Tutup',
-                      onPressed: () => Navigator.of(context).pop(_unreadCount),
+                      onPressed: () => Navigator.of(context).pop(
+                        _InboxSheetResult(unreadCount: _unreadCount),
+                      ),
                       icon: Icon(Icons.close_rounded, color: textMuted),
                     ),
                   ],
@@ -543,7 +592,7 @@ class _NotificationsInboxSheetState
                                   ),
                                   itemCount: _items.length +
                                       (_currentPage < _lastPage ? 1 : 0),
-                                  separatorBuilder: (_, __) =>
+                                  separatorBuilder: (_, _) =>
                                       const SizedBox(height: 8),
                                   itemBuilder: (context, index) {
                                     if (index == _items.length) {
@@ -565,6 +614,8 @@ class _NotificationsInboxSheetState
                                     }
                                     final item = _items[index];
                                     final isRead = item['is_read'] == true;
+                                    final ticketNo =
+                                        extractNotificationTicketNo(item);
                                     final (icon, iconColor) = _styleForType(
                                       item['type']?.toString() ?? '',
                                     );
@@ -655,6 +706,56 @@ class _NotificationsInboxSheetState
                                                       color: textMuted,
                                                     ),
                                                   ),
+                                                  if (ticketNo.isNotEmpty) ...[
+                                                    const SizedBox(height: 6),
+                                                    Row(
+                                                      children: [
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 8,
+                                                            vertical: 3,
+                                                          ),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: accentTeal
+                                                                .withValues(
+                                                              alpha: isDark
+                                                                  ? 0.22
+                                                                  : 0.10,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                              8,
+                                                            ),
+                                                          ),
+                                                          child: Text(
+                                                            'Lihat Detail #$ticketNo',
+                                                            style: TextStyle(
+                                                              fontSize: 11,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color: isDark
+                                                                  ? const Color(
+                                                                      0xFF5EEAD4,
+                                                                    )
+                                                                  : accentTeal,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(width: 4),
+                                                        Icon(
+                                                          Icons
+                                                              .chevron_right_rounded,
+                                                          size: 16,
+                                                          color: textMuted,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ],
                                                 ],
                                               ),
                                             ),

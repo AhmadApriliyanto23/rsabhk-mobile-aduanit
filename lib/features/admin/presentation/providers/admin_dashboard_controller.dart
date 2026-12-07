@@ -636,6 +636,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
             keterangan: result.catatan.isEmpty
                 ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
                 : result.catatan,
+            files: result.resultFiles,
           );
           final serverMsg = res['message']?.toString().trim() ?? '';
           if (serverMsg.isNotEmpty) {

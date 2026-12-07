@@ -96,6 +96,9 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getActiveAnnouncements() =>
       tickets.getActiveAnnouncements();
 
+  Future<List<Map<String, dynamic>>> getPublicAplikasi({String? search}) =>
+      tickets.getPublicAplikasi(search: search);
+
   Future<TicketResult> submitPermintaan({
     required String unitKerja,
     String? unitKerjaLainnya,
@@ -381,6 +384,7 @@ class ApiService {
     String? tanggalEstimasi,
     String? keterangan,
     bool sendEmail = true,
+    List<PlatformFile> files = const [],
   }) =>
       admin.updatePermintaanStatus(
         ticketNo: ticketNo,
@@ -388,12 +392,16 @@ class ApiService {
         tanggalEstimasi: tanggalEstimasi,
         keterangan: keterangan,
         sendEmail: sendEmail,
+        files: files,
       );
 
   Future<Map<String, dynamic>> resendAdminPermintaanEmail({
     required String ticketNo,
   }) =>
       admin.resendPermintaanEmail(ticketNo: ticketNo);
+
+  Future<Map<String, dynamic>> importAdminKomplainExcel(PlatformFile file) =>
+      admin.importKomplainExcel(file);
 
   Future<Map<String, dynamic>> getRatingReport({String? bulan}) =>
       admin.getRatingReport(bulan: bulan);
@@ -480,10 +488,46 @@ class ApiService {
   Future<Map<String, dynamic>> sendAdminSerenicAction(String action) =>
       monitoring.sendSerenicAction(action);
 
+  Future<Map<String, dynamic>> postAdminSerenicEncounter(
+    List<String> noregistrasi,
+  ) =>
+      monitoring.postSerenicEncounter(noregistrasi);
+
+  Future<Map<String, dynamic>> updateAdminSerenicEncounter(
+    List<String> noregistrasi,
+  ) =>
+      monitoring.updateSerenicEncounter(noregistrasi);
+
   Future<List<Map<String, dynamic>>> getAdminUsers() => monitoring.getUsers();
 
   Future<List<Map<String, dynamic>>> getAdminAplikasi() =>
       monitoring.getAplikasi();
+
+  Future<Map<String, dynamic>> createAdminAplikasi({
+    required String namaAplikasi,
+    required String url,
+    String? keterangan,
+  }) =>
+      monitoring.createAplikasi(
+        namaAplikasi: namaAplikasi,
+        url: url,
+        keterangan: keterangan,
+      );
+
+  Future<Map<String, dynamic>> updateAdminAplikasi({
+    required int id,
+    required String namaAplikasi,
+    required String url,
+    String? keterangan,
+  }) =>
+      monitoring.updateAplikasi(
+        id: id,
+        namaAplikasi: namaAplikasi,
+        url: url,
+        keterangan: keterangan,
+      );
+
+  Future<void> deleteAdminAplikasi(int id) => monitoring.deleteAplikasi(id);
 
   // ----------------------------------------------------------------
   // NOTIFICATIONS

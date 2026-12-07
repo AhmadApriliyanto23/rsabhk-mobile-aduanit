@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,6 +18,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
     required this.slaAlertCount,
     required this.onOpenSlaAlerts,
     required this.onOpenExportCsv,
+    this.onOpenImportExcel,
     required this.onOpenShiftTeknisi,
     required this.onOpenBroadcast,
     required this.onOpenAuditLogs,
@@ -26,6 +28,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
   final int slaAlertCount;
   final VoidCallback onOpenSlaAlerts;
   final VoidCallback onOpenExportCsv;
+  final VoidCallback? onOpenImportExcel;
   final VoidCallback onOpenShiftTeknisi;
   final VoidCallback onOpenBroadcast;
   final VoidCallback onOpenAuditLogs;
@@ -51,6 +54,15 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
         badge: null,
         onTap: onOpenExportCsv,
       ),
+      if (onOpenImportExcel != null)
+        (
+          label: 'Import Excel',
+          sub: 'Upload Komplain',
+          icon: Icons.upload_file_rounded,
+          color: const Color(0xFF0D9488),
+          badge: null,
+          onTap: onOpenImportExcel!,
+        ),
       (
         label: 'Shift Teknisi',
         sub: 'Atur On-Duty',
@@ -1474,6 +1486,208 @@ Future<void> showResetPasswordSheet(
     showGlassSnackBar(
       context,
       message: 'Password $userName berhasil direset.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+    );
+  }
+}
+
+/// Sheet Import Komplain Massal (Excel / CSV) — selaras dengan Web /upload_komplain.
+Future<void> showImportKomplainExcelSheet(
+  BuildContext context, {
+  required ApiService api,
+  required VoidCallback onImported,
+}) async {
+  PlatformFile? selectedFile;
+  bool uploading = false;
+
+  final importedMsg = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+          return _buildSolidSheetShell(
+            context: sheetCtx,
+            icon: Icons.upload_file_rounded,
+            iconColor: const Color(0xFF0D9488),
+            title: 'Import Komplain Excel',
+            subtitle: 'Upload data komplain massal (.xlsx, .xls, .csv)',
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Unggah file Excel (.xlsx / .xls) atau CSV untuk mengimpor data komplain secara massal, selaras dengan fitur Upload Komplain di Web SIMRS.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: DashboardV2Tokens.subtitleText(sheetCtx),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: uploading
+                        ? null
+                        : () async {
+                            final res = await FilePicker.platform.pickFiles(
+                              type: FileType.custom,
+                              allowedExtensions: const ['xlsx', 'xls', 'csv'],
+                              withData: true,
+                            );
+                            if (res != null && res.files.isNotEmpty) {
+                              setSheetState(
+                                () => selectedFile = res.files.first,
+                              );
+                            }
+                          },
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : const Color(0xFFF0FDFA),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _kAccentTeal.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.table_chart_outlined,
+                            color: _kAccentTeal,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  selectedFile?.name ??
+                                      'Pilih File Excel / CSV (.xlsx, .xls, .csv)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: DashboardV2Tokens.primaryText(
+                                      sheetCtx,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  selectedFile != null
+                                      ? '${(selectedFile!.size / 1024).toStringAsFixed(1)} KB • Ketuk untuk ganti'
+                                      : 'Maksimal 10 MB',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: DashboardV2Tokens.subtitleText(
+                                      sheetCtx,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.folder_open_rounded,
+                            color: _kAccentTeal,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            footer: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: uploading ? null : () => Navigator.pop(sheetCtx),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text('Batal'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: uploading || selectedFile == null
+                        ? null
+                        : () async {
+                            setSheetState(() => uploading = true);
+                            try {
+                              final res = await api
+                                  .importAdminKomplainExcel(selectedFile!);
+                              final msg = res['message']?.toString() ??
+                                  'Import komplain berhasil diproses.';
+                              if (sheetCtx.mounted) {
+                                Navigator.pop(sheetCtx, msg);
+                              }
+                            } catch (e) {
+                              setSheetState(() => uploading = false);
+                              if (context.mounted) {
+                                showGlassSnackBar(
+                                  context,
+                                  message: 'Gagal import Excel: $e',
+                                  backgroundColor: LiquidGlassTokens.accentRed,
+                                );
+                              }
+                            }
+                          },
+                    icon: uploading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.cloud_upload_outlined, size: 18),
+                    label: Text(
+                      uploading ? 'Mengimpor...' : 'Mulai Import',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      backgroundColor: _kAccentTeal,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+
+  if (importedMsg != null && context.mounted) {
+    onImported();
+    showGlassSnackBar(
+      context,
+      message: importedMsg,
       backgroundColor: LiquidGlassTokens.accentGreenAccessible,
       icon: Icons.check_circle_rounded,
     );

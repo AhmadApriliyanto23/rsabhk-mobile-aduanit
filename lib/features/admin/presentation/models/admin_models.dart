@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+
 /// Model presentasi terstruktur untuk modul Admin IT.
 enum AdminSection {
   dashboardKomplain,
@@ -123,6 +125,7 @@ class TindakLanjutResult {
     required this.prioritas,
     required this.catatan,
     this.tanggalEstimasi,
+    this.resultFiles = const [],
   });
 
   final String status;
@@ -130,4 +133,5 @@ class TindakLanjutResult {
   final String prioritas;
   final String catatan;
   final String? tanggalEstimasi;
+  final List<PlatformFile> resultFiles;
 }

@@ -2,16 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/ui/components/components.dart';
 
-/// Modul Monitoring Integrasi Serenic (Prerequisites, New/Completed Encounter).
+/// Modul Monitoring Integrasi Serenic (Prerequisites, New/Completed Encounter,
+/// serta daftar & aksi Post/Update Encounter satuan sesuai Web RSAB).
 class AdminMonitoringSerenicSection extends StatelessWidget {
   const AdminMonitoringSerenicSection({
     super.key,
     required this.unsentEncounters,
     required this.onSendAction,
+    this.onPostEncounter,
+    this.onUpdateEncounter,
   });
 
   final List<Map<String, dynamic>> unsentEncounters;
   final void Function(String action, String label) onSendAction;
+  final void Function(String noregistrasi)? onPostEncounter;
+  final void Function(String noregistrasi)? onUpdateEncounter;
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +133,86 @@ class AdminMonitoringSerenicSection extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (unsentEncounters.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  for (final enc in unsentEncounters.take(15))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.white.withValues(alpha: 0.84),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.20),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Reg: ${enc['noregistrasi'] ?? '-'}',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: DashboardV2Tokens.primaryText(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'SEP: ${enc['nosep'] ?? '-'} • ${enc['tglregistrasi'] ?? '-'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: DashboardV2Tokens.subtitleText(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (onPostEncounter != null)
+                            IconButton(
+                              tooltip: 'Post Encounter',
+                              onPressed: () {
+                                final reg =
+                                    enc['noregistrasi']?.toString().trim() ??
+                                        '';
+                                if (reg.isNotEmpty) onPostEncounter!(reg);
+                              },
+                              icon: Icon(
+                                Icons.cloud_upload_outlined,
+                                size: 20,
+                                color: accent,
+                              ),
+                            ),
+                          if (onUpdateEncounter != null)
+                            IconButton(
+                              tooltip: 'Update Encounter',
+                              onPressed: () {
+                                final reg =
+                                    enc['noregistrasi']?.toString().trim() ??
+                                        '';
+                                if (reg.isNotEmpty) onUpdateEncounter!(reg);
+                              },
+                              icon: const Icon(
+                                Icons.sync_rounded,
+                                size: 20,
+                                color: Color(0xFF0284C7),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
               ],
             ),
           ),

@@ -58,6 +58,21 @@ class TicketRepository {
         .toList();
   }
 
+  Future<List<Map<String, dynamic>>> getPublicAplikasi({String? search}) async {
+    final query = <String, String>{};
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+    final res = await _api.get(
+      'aplikasi',
+      query: query.isEmpty ? null : query,
+    );
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   Future<TicketResult> submitPermintaan({
     required String unitKerja,
     String? unitKerjaLainnya,

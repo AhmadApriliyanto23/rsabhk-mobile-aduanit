@@ -1,3 +1,6 @@
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+
 import '../../../core/network/api_client.dart';
 
 class AdminDashboardKomplainData {
@@ -84,30 +87,82 @@ class AdminRepository {
   }
 
   /// Workflow Permintaan IT sesuai Web RSAB:
-  /// Admin ubah status ke Proses / Selesai / Batal -> otomatis kirim email ke pemohon.
+  /// Admin ubah status ke Proses / Selesai / Batal (+ opsional upload file hasil) -> otomatis kirim email ke pemohon.
   Future<Map<String, dynamic>> updatePermintaanStatus({
     required String ticketNo,
     required String status,
     String? tanggalEstimasi,
     String? keterangan,
     bool sendEmail = true,
+    List<PlatformFile> files = const [],
   }) async {
-    final payload = <String, dynamic>{
+    final fields = <String, dynamic>{
       'status': status,
-      'send_email': sendEmail,
+      'send_email': sendEmail ? 1 : 0,
     };
     if (tanggalEstimasi != null && tanggalEstimasi.trim().isNotEmpty) {
-      payload['tanggal_estimasi'] = tanggalEstimasi.trim();
+      fields['tanggal_estimasi'] = tanggalEstimasi.trim();
     }
     if (keterangan != null && keterangan.trim().isNotEmpty) {
-      payload['keterangan'] = keterangan.trim();
+      fields['keterangan'] = keterangan.trim();
     }
-    final res = await _api.postJson(
-      'admin/permintaan/${Uri.encodeComponent(ticketNo)}/status',
-      payload,
-    );
+
+    Map<String, dynamic> res;
+    final endpoint =
+        'admin/permintaan/${Uri.encodeComponent(ticketNo)}/status';
+    if (files.isNotEmpty) {
+      final multipartFiles = <MapEntry<String, MultipartFile>>[];
+      for (final f in files) {
+        if (f.path != null) {
+          multipartFiles.add(
+            MapEntry(
+              'file_upload[]',
+              await MultipartFile.fromFile(f.path!, filename: f.name),
+            ),
+          );
+        } else if (f.bytes != null) {
+          multipartFiles.add(
+            MapEntry(
+              'file_upload[]',
+              MultipartFile.fromBytes(f.bytes!, filename: f.name),
+            ),
+          );
+        }
+      }
+      res = await _api.postMultipart(
+        endpoint,
+        fields: fields,
+        files: multipartFiles,
+      );
+    } else {
+      res = await _api.postJson(endpoint, {
+        ...fields,
+        'send_email': sendEmail,
+      });
+    }
+
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
     data['message'] = res['message']?.toString() ?? '';
+    return data;
+  }
+
+  /// Import data komplain massal dari file Excel/CSV (setara Web `/upload_komplain`).
+  Future<Map<String, dynamic>> importKomplainExcel(PlatformFile file) async {
+    MultipartFile mp;
+    if (file.path != null) {
+      mp = await MultipartFile.fromFile(file.path!, filename: file.name);
+    } else if (file.bytes != null) {
+      mp = MultipartFile.fromBytes(file.bytes!, filename: file.name);
+    } else {
+      throw const ApiException(0, 'Data file tidak dapat dibaca.');
+    }
+    final res = await _api.postMultipart(
+      'admin/komplain/import',
+      fields: const {},
+      files: [MapEntry('file', mp)],
+    );
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    data['message'] = res['message']?.toString() ?? 'Import selesai.';
     return data;
   }
 

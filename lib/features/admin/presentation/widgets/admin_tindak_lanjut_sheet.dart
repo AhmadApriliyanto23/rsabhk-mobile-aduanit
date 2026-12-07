@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/components/components.dart';
@@ -33,6 +34,7 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
   String? _draftTeknisi;
   late String _draftPrioritas;
   DateTime? _draftEstimasiDate;
+  final List<PlatformFile> _resultFiles = [];
   String? _validationError;
   final TextEditingController _catatanController = TextEditingController();
 
@@ -290,6 +292,75 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                 ),
               ),
             ],
+            if (_draftStatus == 'Selesai') ...[
+              const SizedBox(height: 12),
+              _buildFieldLabel(
+                context,
+                'Lampiran File Hasil Permintaan (Opsional)',
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final picked = await FilePicker.platform.pickFiles(
+                    allowMultiple: true,
+                    type: FileType.custom,
+                    allowedExtensions: const [
+                      'pdf',
+                      'jpg',
+                      'jpeg',
+                      'png',
+                      'xls',
+                      'xlsx',
+                      'ppt',
+                      'pptx',
+                    ],
+                  );
+                  if (picked != null && picked.files.isNotEmpty && mounted) {
+                    setState(() {
+                      for (final f in picked.files) {
+                        if (_resultFiles.length < 10 &&
+                            !_resultFiles.any((e) => e.name == f.name)) {
+                          _resultFiles.add(f);
+                        }
+                      }
+                    });
+                  }
+                },
+                icon: Icon(Icons.attach_file_rounded, size: 18, color: accent),
+                label: Text(
+                  _resultFiles.isEmpty
+                      ? 'Pilih File Hasil (PDF/Excel/Gambar)'
+                      : 'Tambah File (${_resultFiles.length}/10)',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: accent),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                  side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              if (_resultFiles.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final f in _resultFiles)
+                      Chip(
+                        label: Text(
+                          f.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                        onDeleted: () => setState(() => _resultFiles.remove(f)),
+                      ),
+                  ],
+                ),
+              ],
+            ],
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -437,6 +508,9 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                             !isKomplain && _draftStatus == 'Proses'
                                 ? formattedEst
                                 : null,
+                        resultFiles: !isKomplain && _draftStatus == 'Selesai'
+                            ? List<PlatformFile>.unmodifiable(_resultFiles)
+                            : const [],
                       ),
                     );
                   },

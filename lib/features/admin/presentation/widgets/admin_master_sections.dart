@@ -579,10 +579,16 @@ class AdminMasterAplikasiSection extends StatefulWidget {
     super.key,
     required this.isDark,
     required this.remoteAplikasi,
+    this.onCreateAplikasi,
+    this.onEditAplikasi,
+    this.onDeleteAplikasi,
   });
 
   final bool isDark;
   final List<Map<String, dynamic>> remoteAplikasi;
+  final VoidCallback? onCreateAplikasi;
+  final void Function(Map<String, dynamic> app)? onEditAplikasi;
+  final void Function(Map<String, dynamic> app)? onDeleteAplikasi;
 
   @override
   State<AdminMasterAplikasiSection> createState() =>
@@ -636,7 +642,9 @@ class _AdminMasterAplikasiSectionState
               (a) => (
                 nama: a['nama_aplikasi']?.toString() ?? 'Aplikasi SIMRS',
                 kategori: a['url']?.toString() ?? '-',
+                keterangan: a['keterangan']?.toString() ?? '',
                 status: 'Aktif',
+                raw: a as Map<String, dynamic>?,
               ),
             )
             .toList()
@@ -644,22 +652,30 @@ class _AdminMasterAplikasiSectionState
             (
               nama: 'SIMRS SmartV1',
               kategori: 'Core Hospital System',
+              keterangan: '',
               status: 'Aktif',
+              raw: null as Map<String, dynamic>?,
             ),
             (
               nama: 'Portal Permintaan & Komplain IT',
               kategori: 'Helpdesk & Ticketing',
+              keterangan: '',
               status: 'Aktif',
+              raw: null as Map<String, dynamic>?,
             ),
             (
               nama: 'DATOL RSAB Harapan Kita',
               kategori: 'Data Online & Integrasi',
+              keterangan: '',
               status: 'Aktif',
+              raw: null as Map<String, dynamic>?,
             ),
             (
               nama: 'Serenic SatuSehat Bridge',
               kategori: 'Interoperabilitas Kemenkes',
+              keterangan: '',
               status: 'Aktif',
+              raw: null as Map<String, dynamic>?,
             ),
           ];
 
@@ -701,6 +717,25 @@ class _AdminMasterAplikasiSectionState
                     ),
                   ),
                 ),
+                if (widget.onCreateAplikasi != null)
+                  FilledButton.icon(
+                    onPressed: widget.onCreateAplikasi,
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Tambah'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: Colors.white,
+                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -823,28 +858,74 @@ class _AdminMasterAplikasiSectionState
                                 color: DashboardV2Tokens.subtitleText(context),
                               ),
                             ),
+                            if (app.keterangan.trim().isNotEmpty)
+                              Text(
+                                app.keterangan,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: DashboardV2Tokens.subtitleText(context)
+                                      .withValues(alpha: 0.85),
+                                ),
+                              ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          app.status,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF15803D),
+                      if (app.raw != null &&
+                          (widget.onEditAplikasi != null ||
+                              widget.onDeleteAplikasi != null)) ...[
+                        if (widget.onEditAplikasi != null)
+                          IconButton(
+                            tooltip: 'Edit aplikasi',
+                            onPressed: () => widget.onEditAplikasi!(app.raw!),
+                            icon: Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: accent,
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        if (widget.onDeleteAplikasi != null)
+                          IconButton(
+                            tooltip: 'Hapus aplikasi',
+                            onPressed: () =>
+                                widget.onDeleteAplikasi!(app.raw!),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: Color(0xFFDC2626),
+                            ),
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                      ] else
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            app.status,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF15803D),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

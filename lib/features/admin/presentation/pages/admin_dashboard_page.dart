@@ -1233,6 +1233,239 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     }
   }
 
+  Future<void> _handleSerenicEncounterAction(
+    String noRegistrasi, {
+    required bool isUpdate,
+  }) async {
+    LiquidHaptics.tap();
+    final api = ref.read(apiServiceProvider);
+    final label = isUpdate ? 'Update Encounter' : 'Post Encounter';
+    try {
+      final res = isUpdate
+          ? await api.updateAdminSerenicEncounter([noRegistrasi])
+          : await api.postAdminSerenicEncounter([noRegistrasi]);
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: res['message']?.toString() ??
+            '$label ($noRegistrasi) berhasil diproses.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+      _controller.loadSectionData(AdminSection.monitoringSerenic);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: e.message,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: '$label gagal: layanan Serenic tidak terjangkau.',
+        icon: Icons.cloud_off_rounded,
+      );
+    }
+  }
+
+  Future<void> _showAplikasiFormDialog({Map<String, dynamic>? existing}) async {
+    final isEdit = existing != null;
+    final namaCtrl = TextEditingController(
+      text: existing?['nama_aplikasi']?.toString() ?? '',
+    );
+    final urlCtrl = TextEditingController(
+      text: existing?['url']?.toString() ?? '',
+    );
+    final ketCtrl = TextEditingController(
+      text: existing?['keterangan']?.toString() ?? '',
+    );
+    final formKey = GlobalKey<FormState>();
+    bool saving = false;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (innerCtx, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: Text(
+                isEdit ? 'Edit Aplikasi SIMRS' : 'Tambah Aplikasi SIMRS',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              content: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        controller: namaCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama Aplikasi *',
+                          hintText: 'Contoh: SIMRS SmartV1',
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Nama aplikasi wajib diisi'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: urlCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'URL / Alamat Aplikasi',
+                          hintText: 'https://...',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: ketCtrl,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Keterangan',
+                          hintText: 'Deskripsi singkat aplikasi...',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      saving ? null : () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!(formKey.currentState?.validate() ?? false)) {
+                            return;
+                          }
+                          setDialogState(() => saving = true);
+                          final api = ref.read(apiServiceProvider);
+                          try {
+                            if (isEdit) {
+                              final id = int.tryParse(
+                                    existing['id']?.toString() ?? '',
+                                  ) ??
+                                  0;
+                              await api.updateAdminAplikasi(
+                                id: id,
+                                namaAplikasi: namaCtrl.text.trim(),
+                                url: urlCtrl.text.trim(),
+                                keterangan: ketCtrl.text.trim(),
+                              );
+                            } else {
+                              await api.createAdminAplikasi(
+                                namaAplikasi: namaCtrl.text.trim(),
+                                url: urlCtrl.text.trim(),
+                                keterangan: ketCtrl.text.trim(),
+                              );
+                            }
+                            if (dialogCtx.mounted) {
+                              Navigator.pop(dialogCtx, true);
+                            }
+                          } catch (e) {
+                            setDialogState(() => saving = false);
+                            if (mounted) {
+                              showGlassSnackBar(
+                                context,
+                                message: 'Gagal menyimpan aplikasi: $e',
+                                backgroundColor: LiquidGlassTokens.accentRed,
+                              );
+                            }
+                          }
+                        },
+                  child: Text(saving ? 'Menyimpan...' : 'Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    namaCtrl.dispose();
+    urlCtrl.dispose();
+    ketCtrl.dispose();
+
+    if (saved == true && mounted) {
+      _controller.loadSectionData(AdminSection.masterAplikasi);
+      showGlassSnackBar(
+        context,
+        message: isEdit
+            ? 'Aplikasi SIMRS berhasil diperbarui.'
+            : 'Aplikasi SIMRS berhasil ditambahkan.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteAplikasi(Map<String, dynamic> app) async {
+    final id = int.tryParse(app['id']?.toString() ?? '') ?? 0;
+    final nama = app['nama_aplikasi']?.toString() ?? 'Aplikasi ini';
+    if (id <= 0) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Hapus Aplikasi SIMRS?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'Aplikasi "$nama" akan dihapus dari daftar Master Aplikasi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(apiServiceProvider).deleteAdminAplikasi(id);
+      if (!mounted) return;
+      _controller.loadSectionData(AdminSection.masterAplikasi);
+      showGlassSnackBar(
+        context,
+        message: 'Aplikasi "$nama" berhasil dihapus.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Gagal menghapus aplikasi: $e',
+        backgroundColor: LiquidGlassTokens.accentRed,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final adminState = ref.watch(adminDashboardControllerProvider);
@@ -1690,6 +1923,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             unsentEncounters:
                                 adminState.remoteSerenicEncounters,
                             onSendAction: _handleSerenicSend,
+                            onPostEncounter: (noreg) =>
+                                _handleSerenicEncounterAction(
+                              noreg,
+                              isUpdate: false,
+                            ),
+                            onUpdateEncounter: (noreg) =>
+                                _handleSerenicEncounterAction(
+                              noreg,
+                              isUpdate: true,
+                            ),
                           )
                         else if (_activeSection == AdminSection.masterUser)
                           AdminMasterUserSection(
@@ -1712,6 +1955,10 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                           AdminMasterAplikasiSection(
                             isDark: isDark,
                             remoteAplikasi: adminState.remoteAplikasi,
+                            onCreateAplikasi: () => _showAplikasiFormDialog(),
+                            onEditAplikasi: (app) =>
+                                _showAplikasiFormDialog(existing: app),
+                            onDeleteAplikasi: _confirmDeleteAplikasi,
                           ),
                       ],
                     ),
@@ -1911,6 +2158,15 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               api: ref.read(apiServiceProvider),
               bulan: ym,
               bulanLabel: bulanLabel,
+            );
+          },
+          onOpenImportExcel: () {
+            LiquidHaptics.tap();
+            showImportKomplainExcelSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+              onImported: () =>
+                  _controller.loadAdminData(showFeedback: false),
             );
           },
           onOpenShiftTeknisi: () {

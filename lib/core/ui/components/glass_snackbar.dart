@@ -23,11 +23,16 @@ void showGlassSnackBar(
       Overlay.maybeOf(context);
   if (overlay == null) return;
 
-  // Tutup toast sebelumnya secara langsung agar tidak menumpuk
-  _activeTopToastDismiss?.call();
-  _activeTopToastEntry?.remove();
-  _activeTopToastEntry = null;
+  // Tutup toast sebelumnya secara aman agar tidak menumpuk atau melepas
+  // OverlayEntry yang sudah tidak terpasang.
+  final prevDismiss = _activeTopToastDismiss;
+  final prevEntry = _activeTopToastEntry;
   _activeTopToastDismiss = null;
+  _activeTopToastEntry = null;
+  prevDismiss?.call();
+  if (prevEntry != null && prevEntry.mounted) {
+    prevEntry.remove();
+  }
 
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;

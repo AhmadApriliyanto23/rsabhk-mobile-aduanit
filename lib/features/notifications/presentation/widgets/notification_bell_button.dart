@@ -129,6 +129,9 @@ class _NotificationBellButtonState
         widget.onNotificationTap?.call(tapped);
         final ticketNo = extractNotificationTicketNo(tapped);
         if (widget.showTicketDetailOnTap && ticketNo.isNotEmpty && mounted) {
+          // Beri 1 frame agar perubahan tab/state selesai bersih sebelum modal baru dibuka.
+          await Future<void>.delayed(Duration.zero);
+          if (!mounted) return;
           await showNotificationTicketDetailSheet(
             context,
             notification: tapped,

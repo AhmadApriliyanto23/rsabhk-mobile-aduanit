@@ -107,7 +107,14 @@ class _AppBootSplashGateState extends ConsumerState<AppBootSplashGate>
 
   @override
   Widget build(BuildContext context) {
-    if (_isDismissed) return widget.child;
+    // Pertahankan struktur Stack konstan agar Element subtree `widget.child`
+    // (GoRouter/Navigator/Overlay) tidak pernah di-unmount saat splash selesai
+    // (mencegah assertion `_dependents.isEmpty` pada InheritedElement).
+    if (_isDismissed) {
+      return Stack(
+        children: [widget.child],
+      );
+    }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = LiquidMotion.reduceMotion(context);

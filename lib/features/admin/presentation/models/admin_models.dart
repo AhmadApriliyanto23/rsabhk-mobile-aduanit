@@ -122,10 +122,12 @@ class TindakLanjutResult {
     required this.teknisi,
     required this.prioritas,
     required this.catatan,
+    this.tanggalEstimasi,
   });
 
   final String status;
   final String? teknisi;
   final String prioritas;
   final String catatan;
+  final String? tanggalEstimasi;
 }

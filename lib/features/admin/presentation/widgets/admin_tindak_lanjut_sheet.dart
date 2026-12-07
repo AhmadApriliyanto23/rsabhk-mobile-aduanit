@@ -32,15 +32,23 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
   late String _draftStatus;
   String? _draftTeknisi;
   late String _draftPrioritas;
+  DateTime? _draftEstimasiDate;
+  String? _validationError;
   final TextEditingController _catatanController = TextEditingController();
+
+  bool get _isKomplain =>
+      widget.ticket.jenis.trim().toLowerCase() != 'permintaan';
 
   @override
   void initState() {
     super.initState();
-    _statusItems = widget.statusOptions.toSet().toList();
+    _statusItems = _isKomplain
+        ? widget.statusOptions.toSet().toList()
+        : ['Proses', 'Selesai', 'Batal'];
     final currentLower = widget.ticket.status.trim().toLowerCase();
-    // Jika tiket masih berstatus Dibuat, langsung arahkan default ke Proses saat Admin menindaklanjuti.
-    if (currentLower == 'dibuat' && _statusItems.contains('Proses')) {
+    // Jika tiket masih berstatus Dibuat/Open, langsung arahkan default ke Proses saat Admin menindaklanjuti.
+    if ((currentLower == 'dibuat' || currentLower == 'open') &&
+        _statusItems.contains('Proses')) {
       _draftStatus = 'Proses';
     } else {
       _draftStatus = _statusItems.contains(widget.ticket.status)
@@ -196,6 +204,92 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
               onChanged: (val) => setState(() => _draftTeknisi = val),
             ),
           ] else if (!isKomplain) ...[
+            if (_draftStatus == 'Proses') ...[
+              const SizedBox(height: 12),
+              _buildFieldLabel(context, 'Estimasi Tanggal Selesai (Opsional)'),
+              Semantics(
+                button: true,
+                label: 'Pilih Estimasi Tanggal Selesai',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () async {
+                    final now = DateTime.now();
+                    final picked = await showCalendarDatePicker(
+                      context,
+                      initialDate: _draftEstimasiDate ??
+                          now.add(const Duration(days: 3)),
+                      firstDate: DateTime(now.year, now.month, now.day),
+                      lastDate: DateTime(now.year + 2, 12, 31),
+                      helpText: 'Estimasi Tanggal Selesai',
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _draftEstimasiDate = picked);
+                    }
+                  },
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.90),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.20)
+                            : const Color(0xFFCBD5E1),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_month_rounded,
+                          size: 18,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _draftEstimasiDate == null
+                                ? 'Pilih tanggal estimasi dari kalender'
+                                : formatIndonesianDate(_draftEstimasiDate!),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: _draftEstimasiDate == null
+                                  ? FontWeight.w500
+                                  : FontWeight.w700,
+                              color: _draftEstimasiDate == null
+                                  ? DashboardV2Tokens.subtitleText(context)
+                                  : DashboardV2Tokens.primaryText(context),
+                            ),
+                          ),
+                        ),
+                        if (_draftEstimasiDate != null)
+                          IconButton(
+                            tooltip: 'Hapus tanggal estimasi',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: DashboardV2Tokens.subtitleText(context),
+                            ),
+                            onPressed: () =>
+                                setState(() => _draftEstimasiDate = null),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -209,11 +303,11 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 17, color: accent),
+                  Icon(Icons.mark_email_read_outlined, size: 17, color: accent),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Tiket Permintaan Aplikasi dikelola langsung oleh Admin / Tim Aplikasi (sesuai alur Web, tanpa assign teknisi lapangan).',
+                      'Sesuai alur Web RSAB: perubahan status Permintaan IT (Proses, Selesai, Batal) akan otomatis mengirimkan notifikasi email ke pemohon.',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -226,49 +320,63 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          _buildFieldLabel(context, 'Prioritas Tiket'),
-          _buildDropdown(
-            context: context,
-            fieldKey: const ValueKey('tindak-lanjut-prioritas-dropdown'),
-            value: _draftPrioritas,
-            items: _prioritasItems,
-            icon: Icons.priority_high_rounded,
-            hint: 'Pilih prioritas tiket',
-            onChanged: (val) => setState(() => _draftPrioritas = val!),
-            itemBuilder: (prio) => Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: prio == 'Urgent'
-                        ? LiquidGlassTokens.accentRed
-                        : prio == 'Tinggi'
-                            ? LiquidGlassTokens.accentOrange
-                            : LiquidGlassTokens.primaryBlue,
+          if (isKomplain) ...[
+            const SizedBox(height: 12),
+            _buildFieldLabel(context, 'Prioritas Tiket'),
+            _buildDropdown(
+              context: context,
+              fieldKey: const ValueKey('tindak-lanjut-prioritas-dropdown'),
+              value: _draftPrioritas,
+              items: _prioritasItems,
+              icon: Icons.priority_high_rounded,
+              hint: 'Pilih prioritas tiket',
+              onChanged: (val) => setState(() => _draftPrioritas = val!),
+              itemBuilder: (prio) => Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: prio == 'Urgent'
+                          ? LiquidGlassTokens.accentRed
+                          : prio == 'Tinggi'
+                              ? LiquidGlassTokens.accentOrange
+                              : LiquidGlassTokens.primaryBlue,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    prio,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      prio,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 12),
-          _buildFieldLabel(context, 'Catatan Pengerjaan / Solusi'),
+          _buildFieldLabel(
+            context,
+            !isKomplain && _draftStatus == 'Batal'
+                ? 'Alasan Pembatalan *'
+                : 'Catatan Pengerjaan / Solusi',
+          ),
           GlassTextFormField(
             controller: _catatanController,
             minLines: 2,
             maxLines: 4,
+            onChanged: (_) {
+              if (_validationError != null) {
+                setState(() => _validationError = null);
+              }
+            },
             decoration: InputDecoration(
-              hintText: 'Tulis catatan pemeriksaan atau solusi pengerjaan...',
+              hintText: !isKomplain && _draftStatus == 'Batal'
+                  ? 'Tuliskan alasan pembatalan (akan dikirim ke email pemohon)...'
+                  : 'Tulis catatan pemeriksaan atau solusi pengerjaan...',
               prefixIcon: Icon(
                 Icons.note_alt_outlined,
                 size: 20,
@@ -276,6 +384,17 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
               ),
             ),
           ),
+          if (_validationError != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              _validationError!,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: LiquidGlassTokens.accentRed,
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           Row(
             children: [
@@ -292,16 +411,38 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                 child: GlassButton(
                   variant: GlassButtonVariant.primary,
                   icon: Icons.check_circle_outline_rounded,
-                  onPressed: () => Navigator.pop(
-                    context,
-                    TindakLanjutResult(
-                      status: _draftStatus,
-                      teknisi: isKomplain ? _draftTeknisi : null,
-                      prioritas: _draftPrioritas,
-                      catatan: _catatanController.text.trim(),
-                    ),
-                  ),
-                  label: 'Simpan Tindak Lanjut',
+                  onPressed: () {
+                    final note = _catatanController.text.trim();
+                    if (!isKomplain &&
+                        _draftStatus == 'Batal' &&
+                        note.length < 3) {
+                      setState(() {
+                        _validationError =
+                            'Alasan pembatalan wajib diisi minimal 3 karakter.';
+                      });
+                      return;
+                    }
+                    final est = _draftEstimasiDate;
+                    final formattedEst = est == null
+                        ? null
+                        : '${est.year}-${est.month.toString().padLeft(2, '0')}-${est.day.toString().padLeft(2, '0')}';
+                    Navigator.pop(
+                      context,
+                      TindakLanjutResult(
+                        status: _draftStatus,
+                        teknisi: isKomplain ? _draftTeknisi : null,
+                        prioritas: _draftPrioritas,
+                        catatan: note,
+                        tanggalEstimasi:
+                            !isKomplain && _draftStatus == 'Proses'
+                                ? formattedEst
+                                : null,
+                      ),
+                    );
+                  },
+                  label: isKomplain
+                      ? 'Simpan Tindak Lanjut'
+                      : 'Simpan & Kirim Email',
                 ),
               ),
             ],

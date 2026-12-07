@@ -83,6 +83,46 @@ class AdminRepository {
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
+  /// Workflow Permintaan IT sesuai Web RSAB:
+  /// Admin ubah status ke Proses / Selesai / Batal -> otomatis kirim email ke pemohon.
+  Future<Map<String, dynamic>> updatePermintaanStatus({
+    required String ticketNo,
+    required String status,
+    String? tanggalEstimasi,
+    String? keterangan,
+    bool sendEmail = true,
+  }) async {
+    final payload = <String, dynamic>{
+      'status': status,
+      'send_email': sendEmail,
+    };
+    if (tanggalEstimasi != null && tanggalEstimasi.trim().isNotEmpty) {
+      payload['tanggal_estimasi'] = tanggalEstimasi.trim();
+    }
+    if (keterangan != null && keterangan.trim().isNotEmpty) {
+      payload['keterangan'] = keterangan.trim();
+    }
+    final res = await _api.postJson(
+      'admin/permintaan/${Uri.encodeComponent(ticketNo)}/status',
+      payload,
+    );
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    data['message'] = res['message']?.toString() ?? '';
+    return data;
+  }
+
+  Future<Map<String, dynamic>> resendPermintaanEmail({
+    required String ticketNo,
+  }) async {
+    final res = await _api.postJson(
+      'admin/permintaan/${Uri.encodeComponent(ticketNo)}/send-email',
+      const {},
+    );
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    data['message'] = res['message']?.toString() ?? '';
+    return data;
+  }
+
   /// Laporan rating admin (ringkasan, distribusi & per teknisi).
   Future<Map<String, dynamic>> getRatingReport({String? bulan}) async {
     final query = <String, dynamic>{};

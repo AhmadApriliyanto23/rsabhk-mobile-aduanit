@@ -615,21 +615,42 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     }
   }
 
+  String? _lastSubmitSuccessMessage;
+  String? get lastSubmitSuccessMessage => _lastSubmitSuccessMessage;
+
   Future<String?> submitTindakLanjut({
     required AdminTicket ticket,
     required TindakLanjutResult result,
     required String formattedNowTime,
   }) async {
+    _lastSubmitSuccessMessage = null;
+    final isPermintaan = ticket.jenis.trim().toLowerCase() == 'permintaan';
+
     if (state.syncedFromApi) {
       try {
-        await _api.submitAdminTindakLanjut(
-          ticketNo: ticket.ticketNo,
-          statusId: _resolveStatusId(result.status),
-          teknisiIds: _resolveTeknisiIds(result.teknisi),
-          catatan: result.catatan.isEmpty
-              ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
-              : result.catatan,
-        );
+        if (isPermintaan) {
+          final res = await _api.updateAdminPermintaanStatus(
+            ticketNo: ticket.ticketNo,
+            status: result.status,
+            tanggalEstimasi: result.tanggalEstimasi,
+            keterangan: result.catatan.isEmpty
+                ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
+                : result.catatan,
+          );
+          final serverMsg = res['message']?.toString().trim() ?? '';
+          if (serverMsg.isNotEmpty) {
+            _lastSubmitSuccessMessage = serverMsg;
+          }
+        } else {
+          await _api.submitAdminTindakLanjut(
+            ticketNo: ticket.ticketNo,
+            statusId: _resolveStatusId(result.status),
+            teknisiIds: _resolveTeknisiIds(result.teknisi),
+            catatan: result.catatan.isEmpty
+                ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
+                : result.catatan,
+          );
+        }
       } on ApiException catch (e) {
         return 'Gagal menyimpan ke server: ${e.message}';
       } catch (_) {

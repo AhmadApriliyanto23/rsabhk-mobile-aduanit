@@ -375,6 +375,26 @@ class ApiService {
     return KomplainItem(raw: data);
   }
 
+  Future<Map<String, dynamic>> updateAdminPermintaanStatus({
+    required String ticketNo,
+    required String status,
+    String? tanggalEstimasi,
+    String? keterangan,
+    bool sendEmail = true,
+  }) =>
+      admin.updatePermintaanStatus(
+        ticketNo: ticketNo,
+        status: status,
+        tanggalEstimasi: tanggalEstimasi,
+        keterangan: keterangan,
+        sendEmail: sendEmail,
+      );
+
+  Future<Map<String, dynamic>> resendAdminPermintaanEmail({
+    required String ticketNo,
+  }) =>
+      admin.resendPermintaanEmail(ticketNo: ticketNo);
+
   Future<Map<String, dynamic>> getRatingReport({String? bulan}) =>
       admin.getRatingReport(bulan: bulan);
 

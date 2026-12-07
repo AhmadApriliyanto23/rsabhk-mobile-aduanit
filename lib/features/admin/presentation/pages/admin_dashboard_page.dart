@@ -433,9 +433,11 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     }
 
     LiquidHaptics.confirm();
+    final successMessage = _controller.lastSubmitSuccessMessage ??
+        'Tindak lanjut tiket #${ticket.ticketNo} berhasil disimpan.';
     showGlassSnackBar(
       context,
-      message: 'Tindak lanjut tiket #${ticket.ticketNo} berhasil disimpan.',
+      message: successMessage,
       backgroundColor: LiquidGlassTokens.accentGreenAccessible,
       icon: Icons.check_circle_rounded,
     );

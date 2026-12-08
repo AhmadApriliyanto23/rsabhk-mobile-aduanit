@@ -77,6 +77,7 @@ class _LoginPageState extends State<LoginPage> {
     String email = '';
     String token = '';
     DateTime? expiresAt;
+    String? firebaseCustomToken;
 
     try {
       final user = await ApiService.instance.login(
@@ -93,6 +94,7 @@ class _LoginPageState extends State<LoginPage> {
       email = user.email;
       token = user.token;
       expiresAt = user.expiresAt;
+      firebaseCustomToken = user.firebaseCustomToken;
     } on ApiException catch (e) {
       if (!mounted) return;
       // Fallback hanya jika test menyuntik flag eksplisit; di produksi SEMUA
@@ -159,6 +161,7 @@ class _LoginPageState extends State<LoginPage> {
             token: token,
             expiresAt: expiresAt,
             rememberMe: _rememberMe,
+            firebaseCustomToken: firebaseCustomToken,
           );
       return;
     }

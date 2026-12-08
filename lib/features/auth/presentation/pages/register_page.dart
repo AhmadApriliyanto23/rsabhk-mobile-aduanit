@@ -105,6 +105,7 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
               token: user.token,
               expiresAt: user.expiresAt,
               rememberMe: true,
+              firebaseCustomToken: user.firebaseCustomToken,
             );
         router.go(AppRoutes.home);
         return;

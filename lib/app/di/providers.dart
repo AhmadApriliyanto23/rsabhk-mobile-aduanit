@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/session_storage.dart';
+import '../../core/firebase/firebase_bootstrap.dart';
+import '../../core/sync/app_sync_providers.dart';
 import '../../services/api_service.dart';
 
 /// State sesi autentikasi terpusat untuk Role Guard, Bearer Token, Profil, & UI.
@@ -157,6 +159,7 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     String token = '',
     DateTime? expiresAt,
     bool rememberMe = false,
+    String? firebaseCustomToken,
   }) {
     ApiService.instance.setAuthToken(token);
     state = AuthSession(
@@ -176,6 +179,28 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     );
 
     _persistSession(state);
+    _syncFirebaseSession(
+      userId: userId,
+      firebaseCustomToken: firebaseCustomToken,
+    );
+  }
+
+  void _syncFirebaseSession({
+    required int userId,
+    String? firebaseCustomToken,
+  }) {
+    if (!FirebaseBootstrap.isReady) return;
+    FirebaseBootstrap.signInWithCustomTokenSafely(firebaseCustomToken)
+        .then((signedIn) {
+      if (!signedIn) return;
+      ref.read(mobileAppConfigProvider.notifier).sync().catchError((_) {});
+      if (userId > 0) {
+        ref
+            .read(userPreferencesProvider.notifier)
+            .syncForUser(userId.toString())
+            .catchError((_) {});
+      }
+    }).catchError((_) {});
   }
 
   /// Simpan ulang data sesi agar profil/status on-duty tidak hilang setelah
@@ -226,6 +251,9 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     // Hapus sebelum state berubah agar ganti akun tidak memulihkan role lama.
     // sengaja fire-and-forget: platform channel tidak bisa di-await di widget test.
     ref.read(secureSessionStorageProvider).clear();
+    FirebaseBootstrap.signOutSafely().catchError((_) {});
+    ref.read(firestorePrefsRepositoryProvider).clearUserCache().catchError((_) => 0);
+    ref.read(userPreferencesProvider.notifier).resetInMemory();
     state = const AuthSession.unauthenticated();
   }
 }

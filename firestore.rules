@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Cloud Firestore Security Rules — SIMRS RSAB Helpdesk Mobile
+// Prinsip: Default Deny. Hanya user terautentikasi via Firebase Custom Token
+// dari server Laravel yang dapat membaca/menulis dokumen sesuai otorisasinya.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default Deny untuk seluruh dokumen lain
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.is_admin == true;
+    }
+
+    // 2. Konfigurasi aplikasi global (maintenance banner, min version, feature flags)
+    match /app_config/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // 3. Snapshot metadata operasional ringan (ditulis hanya oleh server / Admin SDK)
+    match /live_meta/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // 4. Preferensi per-user (tema, filter terakhir, unit default) — hanya pemilik akun
+    match /user_preferences/{userId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'theme_mode',
+          'default_unit_kerja',
+          'last_ticket_filter',
+          'notifications_enabled',
+          'schema_version',
+          'updated_at'
+        ]);
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}

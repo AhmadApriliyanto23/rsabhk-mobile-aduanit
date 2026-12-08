@@ -73,6 +73,7 @@ class LoginUserResult {
     this.profile,
     this.token = '',
     this.expiresAt,
+    this.firebaseCustomToken,
   });
 
   final int id;
@@ -86,6 +87,7 @@ class LoginUserResult {
   final UserProfile? profile;
   final String token;
   final DateTime? expiresAt;
+  final String? firebaseCustomToken;
 }
 
 class AuthRepository {
@@ -118,6 +120,7 @@ class AuthRepository {
           : null,
       token: data['token']?.toString() ?? '',
       expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
+      firebaseCustomToken: data['firebase_custom_token']?.toString(),
     );
   }
 
@@ -160,7 +163,24 @@ class AuthRepository {
           : null,
       token: data['token']?.toString() ?? '',
       expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
+      firebaseCustomToken: data['firebase_custom_token']?.toString(),
     );
+  }
+
+  /// Ambil ulang Firebase Custom Token dari server Laravel untuk sesi aktif.
+  /// Mengembalikan null secara aman jika Firebase belum dikonfigurasi di server.
+  Future<String?> fetchFirebaseCustomToken() async {
+    try {
+      final res = await _api.postJson('auth/firebase-token', const {});
+      final data = res['data'];
+      if (data is Map) {
+        final token = data['firebase_custom_token']?.toString();
+        if (token != null && token.isNotEmpty) return token;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<UserProfile> getProfile() async {

@@ -1,70 +1,20 @@
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
-/// Konfigurasi Firebase untuk environment **DEVELOPMENT**.
+import '../../firebase_options.dart';
+
+/// Konfigurasi Firebase untuk environment **DEVELOPMENT** (`simrs-rsab-dev`).
 ///
-/// Ganti isi file ini menggunakan FlutterFire CLI setelah project Firebase Dev dibuat:
-/// `flutterfire configure --project=simrs-rsab-dev --out=lib/core/firebase/firebase_options_dev.dart`
+/// Mengambil konfigurasi resmi hasil `flutterfire configure` dari
+/// `lib/firebase_options.dart`.
 class FirebaseOptionsDev {
   FirebaseOptionsDev._();
 
-  static FirebaseOptions get currentPlatform {
-    if (kIsWeb) return web;
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
-        return android;
-      case TargetPlatform.iOS:
-        return ios;
-      case TargetPlatform.macOS:
-        return macos;
-      case TargetPlatform.windows:
-        return windows;
-      default:
-        return android;
-    }
-  }
+  static FirebaseOptions get currentPlatform =>
+      DefaultFirebaseOptions.currentPlatform;
 
-  static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_DEV_WEB_API_KEY',
-    appId: 'REPLACE_WITH_DEV_WEB_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_DEV_SENDER_ID',
-    projectId: 'REPLACE_WITH_DEV_PROJECT_ID',
-    authDomain: 'REPLACE_WITH_DEV_PROJECT_ID.firebaseapp.com',
-    storageBucket: 'REPLACE_WITH_DEV_PROJECT_ID.firebasestorage.app',
-  );
-
-  static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDQHMvR1C_kNz2zAkvIwLy_rV2iRHNT9hY',
-    appId: '1:1014755930948:android:f351e8052bf2839d859d11',
-    messagingSenderId: '1014755930948',
-    projectId: 'rsabhk-mobile-dev',
-    storageBucket: 'rsabhk-mobile-dev.firebasestorage.app',
-  );
-
-  static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_DEV_IOS_API_KEY',
-    appId: 'REPLACE_WITH_DEV_IOS_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_DEV_SENDER_ID',
-    projectId: 'REPLACE_WITH_DEV_PROJECT_ID',
-    storageBucket: 'REPLACE_WITH_DEV_PROJECT_ID.firebasestorage.app',
-    iosBundleId: 'id.go.rsabhk.reqRsab.dev',
-  );
-
-  static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_DEV_MACOS_API_KEY',
-    appId: 'REPLACE_WITH_DEV_MACOS_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_DEV_SENDER_ID',
-    projectId: 'REPLACE_WITH_DEV_PROJECT_ID',
-    storageBucket: 'REPLACE_WITH_DEV_PROJECT_ID.firebasestorage.app',
-    iosBundleId: 'id.go.rsabhk.reqRsab.dev',
-  );
-
-  static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_DEV_WINDOWS_API_KEY',
-    appId: 'REPLACE_WITH_DEV_WINDOWS_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_DEV_SENDER_ID',
-    projectId: 'REPLACE_WITH_DEV_PROJECT_ID',
-    storageBucket: 'REPLACE_WITH_DEV_PROJECT_ID.firebasestorage.app',
-  );
+  static const FirebaseOptions web = DefaultFirebaseOptions.web;
+  static const FirebaseOptions android = DefaultFirebaseOptions.android;
+  static const FirebaseOptions ios = DefaultFirebaseOptions.ios;
+  static const FirebaseOptions macos = DefaultFirebaseOptions.macos;
+  static const FirebaseOptions windows = DefaultFirebaseOptions.windows;
 }

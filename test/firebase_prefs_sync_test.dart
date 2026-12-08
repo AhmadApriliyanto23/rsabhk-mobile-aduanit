@@ -53,22 +53,15 @@ class _FakeRemoteFirestoreSource implements RemoteFirestoreSource {
 
 void main() {
   group('FirebaseBootstrap & Env Config', () {
-    test('dev android options are configured and placeholder options skip gracefully', () async {
+    test('dev options are configured (simrs-rsab-dev) and prod placeholders skip gracefully', () async {
       FirebaseBootstrap.resetForTesting();
 
-      // Android Dev sudah terhubung ke project rsabhk-mobile-dev
+      // Dev sudah terhubung ke project simrs-rsab-dev lewat flutterfire configure
       expect(isPlaceholderFirebaseOptions(FirebaseOptionsDev.android), isFalse);
-      expect(FirebaseOptionsDev.android.projectId, 'rsabhk-mobile-dev');
+      expect(FirebaseOptionsDev.android.projectId, 'simrs-rsab-dev');
+      expect(isPlaceholderFirebaseOptions(FirebaseOptionsDev.web), isFalse);
 
-      // Platform yang belum diisi & Prod masih placeholder -> skip aman tanpa throw
-      final devPlaceholderResult = await FirebaseBootstrap.initialize(
-        envOverride: AppFirebaseEnv.dev,
-        optionsOverride: FirebaseOptionsDev.web,
-      );
-      expect(devPlaceholderResult.isReady, isFalse);
-      expect(devPlaceholderResult.env, AppFirebaseEnv.dev);
-      expect(devPlaceholderResult.skipReason, contains('placeholder'));
-
+      // Prod masih placeholder -> skip aman tanpa throw
       expect(isPlaceholderFirebaseOptions(FirebaseOptionsProd.android), isTrue);
       final prodResult = await FirebaseBootstrap.initialize(
         envOverride: AppFirebaseEnv.prod,

@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "1014755930948",
-    "project_id": "rsabhk-mobile-dev",
-    "storage_bucket": "rsabhk-mobile-dev.firebasestorage.app"
+    "project_number": "809735938090",
+    "project_id": "simrs-rsab-dev",
+    "storage_bucket": "simrs-rsab-dev.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1014755930948:android:f351e8052bf2839d859d11",
+        "mobilesdk_app_id": "1:809735938090:android:dd3b10c0d3d2f6c8956353",
         "android_client_info": {
           "package_name": "com.example.req_rsab"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDQHMvR1C_kNz2zAkvIwLy_rV2iRHNT9hY"
+          "current_key": "AIzaSyAfbogI0QME5wMN6PgWUo11T27-Uze_wZU"
         }
       ],
       "services": {

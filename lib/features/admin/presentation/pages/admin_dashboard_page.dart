@@ -2176,6 +2176,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               api: ref.read(apiServiceProvider),
             );
           },
+          onOpenQrPetugas: ref.watch(authSessionProvider).isTechnician
+              ? () {
+                  LiquidHaptics.tap();
+                  context.push(AppRoutes.qrPetugas);
+                }
+              : null,
+          onOpenQrRuangan: () {
+            LiquidHaptics.tap();
+            context.push(AppRoutes.qrRuangan);
+          },
           onOpenBroadcast: () {
             LiquidHaptics.tap();
             showBroadcastManagerSheet(

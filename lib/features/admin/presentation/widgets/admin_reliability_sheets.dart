@@ -20,6 +20,8 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
     required this.onOpenExportCsv,
     this.onOpenImportExcel,
     required this.onOpenShiftTeknisi,
+    this.onOpenQrPetugas,
+    this.onOpenQrRuangan,
     required this.onOpenBroadcast,
     required this.onOpenAuditLogs,
   });
@@ -30,6 +32,8 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
   final VoidCallback onOpenExportCsv;
   final VoidCallback? onOpenImportExcel;
   final VoidCallback onOpenShiftTeknisi;
+  final VoidCallback? onOpenQrPetugas;
+  final VoidCallback? onOpenQrRuangan;
   final VoidCallback onOpenBroadcast;
   final VoidCallback onOpenAuditLogs;
 
@@ -46,6 +50,24 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
         badge: slaAlertCount > 0 ? '$slaAlertCount' : null,
         onTap: onOpenSlaAlerts,
       ),
+      if (onOpenQrPetugas != null)
+        (
+          label: 'QR Saya',
+          sub: 'Petugas On-Duty',
+          icon: Icons.qr_code_2_rounded,
+          color: const Color(0xFF006B64),
+          badge: null,
+          onTap: onOpenQrPetugas!,
+        ),
+      if (onOpenQrRuangan != null)
+        (
+          label: 'QR Ruangan',
+          sub: 'Stiker Unit RS',
+          icon: Icons.qr_code_scanner_rounded,
+          color: const Color(0xFF0E7490),
+          badge: null,
+          onTap: onOpenQrRuangan!,
+        ),
       (
         label: 'Export CSV',
         sub: 'Rekap Bulanan',

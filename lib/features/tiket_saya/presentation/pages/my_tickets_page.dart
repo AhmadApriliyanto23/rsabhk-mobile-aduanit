@@ -1200,8 +1200,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               ),
               child: Text(
                 canReview
-                    ? 'Komplain sedang diproses teknisi. Silakan beri ulasan '
-                        'layanan agar teknisi dapat menandai komplain selesai.'
+                    ? 'Tiket selesai ditangani teknisi. Silakan beri ulasan agar '
+                        'tiket otomatis dinyatakan Selesai, atau nyatakan belum tuntas.'
                     : ticket['can_user_complete'] == true
                         ? 'Kendala sudah teratasi sebelum ditangani? Anda dapat '
                             'menyelesaikan komplain sendiri dengan 4 digit terakhir No. HP.'

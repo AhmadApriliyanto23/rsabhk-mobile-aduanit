@@ -2819,7 +2819,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       context: context,
       title: const Text('Tandai Tiket Selesai?'),
       content: Text(
-        'Anda akan menandai tiket #${ticket.ticketNo} sebagai Selesai. Pastikan pelapor sudah mengisi ulasan terlebih dahulu. Lanjutkan?',
+        'Tiket #${ticket.ticketNo} akan ditandai Menunggu Rating. Setelah pelapor memberikan rating, tiket otomatis dinyatakan Selesai. Lanjutkan?',
       ),
       actions: [
         Expanded(

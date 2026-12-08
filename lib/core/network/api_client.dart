@@ -17,14 +17,31 @@ class ApiConfig {
     defaultValue: '',
   );
 
+  /// Base URL dari Firestore (`mobile/mobile` → field `api_aduan`).
+  /// Di-set sekali saat aplikasi start, lihat [setRemoteBaseUrl].
+  static String? _remoteBaseUrl;
+
+  /// Dipanggil saat startup dengan nilai `api_aduan` dari Firestore.
+  static void setRemoteBaseUrl(String? url) {
+    final normalized = url?.trim();
+    _remoteBaseUrl = (normalized == null || normalized.isEmpty)
+        ? null
+        : normalized.replaceFirst(RegExp(r'/$'), '');
+  }
+
+  static String? get remoteBaseUrl => _remoteBaseUrl;
+
   /// Base URL harus diakhiri dengan /api/v1 (tanpa trailing slash).
-  /// Default lokal otomatis:
-  /// - Android Emulator  : http://10.0.2.2:8000/api/v1
-  /// - Web/iOS/Desktop   : http://127.0.0.1:8000/api/v1
-  /// Override untuk perangkat fisik / server staging:
-  ///   flutter run --dart-define=API_BASE_URL=http://172.16.111.242:8000/api/v1
+  ///
+  /// Prioritas:
+  /// 1. `--dart-define=API_BASE_URL=...` (menang untuk override manual)
+  /// 2. `api_aduan` dari Firestore (`mobile/mobile`)
+  /// 3. Default lokal:
+  ///    - Android Emulator : http://10.0.2.2:8000/api/v1
+  ///    - Web/iOS/Desktop  : http://127.0.0.1:8000/api/v1
   static String get baseUrl {
     if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+    if (_remoteBaseUrl != null) return _remoteBaseUrl!;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000/api/v1';
     }

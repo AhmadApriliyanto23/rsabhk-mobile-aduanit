@@ -2,10 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/router/app_router.dart';
+import 'core/network/api_client.dart';
 import 'core/ui/theme/liquid_glass_theme.dart';
+import 'services/firestore_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await initializeFirebase();
+  await _loadApiAduan();
+
   runApp(const MyApp());
+}
+
+/// Ambil `api_aduan` dari Firestore (`mobile/mobile`) sebagai base URL API.
+///
+/// Strategi: pakai cache dulu agar startup cepat & tetap jalan offline,
+/// lalu sinkronisasi terbaru di latar belakang (tidak memblokir [runApp]).
+Future<void> _loadApiAduan() async {
+  final firestore = FirestoreService();
+
+  ApiConfig.setRemoteBaseUrl(await firestore.getCachedApiAduan());
+
+  try {
+    final apiAduan = await firestore.getApiAduan();
+    if (apiAduan != null) {
+      ApiConfig.setRemoteBaseUrl(apiAduan);
+    }
+  } catch (error) {
+    debugPrint('Gagal sinkronisasi api_aduan dari Firestore: $error');
+  }
 }
 
 class MyApp extends StatelessWidget {

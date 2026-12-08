@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:req_rsab/core/firebase/firebase_bootstrap.dart';
 import 'package:req_rsab/core/firebase/firebase_env.dart';
+import 'package:req_rsab/core/firebase/firebase_options_dev.dart';
+import 'package:req_rsab/core/firebase/firebase_options_prod.dart';
 import 'package:req_rsab/core/storage/local_prefs_store.dart';
 import 'package:req_rsab/core/sync/app_sync_providers.dart';
 import 'package:req_rsab/core/sync/firestore_prefs_repository.dart';
@@ -51,16 +53,23 @@ class _FakeRemoteFirestoreSource implements RemoteFirestoreSource {
 
 void main() {
   group('FirebaseBootstrap & Env Config', () {
-    test('placeholder dev & prod options skip init gracefully without throwing', () async {
+    test('dev android options are configured and placeholder options skip gracefully', () async {
       FirebaseBootstrap.resetForTesting();
 
-      final devResult = await FirebaseBootstrap.initialize(
-        envOverride: AppFirebaseEnv.dev,
-      );
-      expect(devResult.isReady, isFalse);
-      expect(devResult.env, AppFirebaseEnv.dev);
-      expect(devResult.skipReason, contains('placeholder'));
+      // Android Dev sudah terhubung ke project rsabhk-mobile-dev
+      expect(isPlaceholderFirebaseOptions(FirebaseOptionsDev.android), isFalse);
+      expect(FirebaseOptionsDev.android.projectId, 'rsabhk-mobile-dev');
 
+      // Platform yang belum diisi & Prod masih placeholder -> skip aman tanpa throw
+      final devPlaceholderResult = await FirebaseBootstrap.initialize(
+        envOverride: AppFirebaseEnv.dev,
+        optionsOverride: FirebaseOptionsDev.web,
+      );
+      expect(devPlaceholderResult.isReady, isFalse);
+      expect(devPlaceholderResult.env, AppFirebaseEnv.dev);
+      expect(devPlaceholderResult.skipReason, contains('placeholder'));
+
+      expect(isPlaceholderFirebaseOptions(FirebaseOptionsProd.android), isTrue);
       final prodResult = await FirebaseBootstrap.initialize(
         envOverride: AppFirebaseEnv.prod,
       );

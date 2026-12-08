@@ -27,56 +27,61 @@ class DashboardV2Tokens {
   static const Size referenceCanvas = Size(390, 844);
 
   static const List<Color> auroraBaseLight = [
-    Color(0xFFF8FAFC), // Crisp clinical slate-white (AntiSlopUI surface)
-    Color(0xFFF2F9F8), // Soft Kemenkes mist
-    Color(0xFFFFFFFF), // Pure White (#FFFFFF)
+    Color(0xFFF4FBFA), // Kemenkes Turqoise mist lembut
+    Color(0xFFEEF8F7), // Kemenkes glass canvas
+    Color(0xFFFFFFFF), // Putih bersih (#FFFFFF)
   ];
 
   static const List<Color> auroraBaseDark = [
-    Color(0xFF041434), // Web Navy Gelap (#041434)
-    Color(0xFF071B2E),
-    Color(0xFF041026),
+    Color(0xFF05181C), // Deep Kemenkes Teal-Slate
+    Color(0xFF072328),
+    Color(0xFF041418),
   ];
 
+  /// 6 Orb Liquid Glass 100% berbasis 4 Warna Resmi Kemenkes RI:
+  /// - Turqoise Gelap (#00B9AD)
+  /// - Turqoise Medium (#60C0D0)
+  /// - Hijau Kuning (#CDDC29)
+  /// - Abu-Abu / Netral Klinis (#686969)
   static const List<AuroraOrbSpec> auroraOrbs = [
     // 1. Kemenkes Hijau Kuning (#CDDC29) lembut kanan atas
     AuroraOrbSpec(
-      color: Color.fromRGBO(205, 220, 41, 0.16),
+      color: Color.fromRGBO(205, 220, 41, 0.24),
       diameter: 280,
       left: 230,
       top: -50,
     ),
-    // 2. Kemenkes Turqoise Gelap (#00B9AD) lembut kiri atas
+    // 2. Kemenkes Turqoise Gelap (#00B9AD) kiri atas
     AuroraOrbSpec(
-      color: Color.fromRGBO(0, 185, 173, 0.20),
+      color: Color.fromRGBO(0, 185, 173, 0.30),
       diameter: 310,
       left: -100,
       top: 120,
     ),
-    // 3. Web Hijau Mint/Emerald (#22D48A) lembut tengah kanan
+    // 3. Kemenkes Turqoise Medium (#60C0D0) tengah kanan
     AuroraOrbSpec(
-      color: Color.fromRGBO(34, 212, 138, 0.16),
+      color: Color.fromRGBO(96, 192, 208, 0.26),
       diameter: 320,
       left: 190,
       top: 330,
     ),
-    // 4. Kemenkes Turqoise Medium (#60C0D0) lembut kiri tengah-bawah
+    // 4. Kemenkes Turqoise Gelap (#00B9AD) kiri tengah-bawah
     AuroraOrbSpec(
-      color: Color.fromRGBO(96, 192, 208, 0.22),
+      color: Color.fromRGBO(0, 185, 173, 0.24),
       diameter: 320,
       left: -110,
       top: 460,
     ),
-    // 5. Clinical Cyan-Teal (#0E7490) lembut kanan bawah
+    // 5. Kemenkes Turqoise Medium (#60C0D0) kanan bawah
     AuroraOrbSpec(
-      color: Color.fromRGBO(14, 116, 144, 0.14),
+      color: Color.fromRGBO(96, 192, 208, 0.22),
       diameter: 260,
       left: 220,
       top: 630,
     ),
-    // 6. Warm Sand lembut (#FCCCB4) bawah tengah
+    // 6. Kemenkes Hijau Kuning (#CDDC29) lembut bawah tengah
     AuroraOrbSpec(
-      color: Color.fromRGBO(252, 204, 180, 0.18),
+      color: Color.fromRGBO(205, 220, 41, 0.18),
       diameter: 300,
       left: 50,
       top: 680,
@@ -146,16 +151,16 @@ class DashboardV2Tokens {
 
   static const double blurStandard = 16.0;
 
-  static const Color tintedGradientStart = Color.fromRGBO(0, 118, 110, 0.92);
-  static const Color tintedGradientEnd = Color.fromRGBO(0, 82, 77, 0.95);
+  static const Color tintedGradientStart = Color.fromRGBO(0, 125, 117, 0.94);
+  static const Color tintedGradientEnd = Color.fromRGBO(0, 90, 84, 0.96);
 
-  static const Color fallbackWhite = Color.fromRGBO(255, 255, 255, 0.85);
-  static const Color fallbackDark = Color.fromRGBO(11, 29, 34, 0.90);
+  static const Color fallbackWhite = Color.fromRGBO(255, 255, 255, 0.88);
+  static const Color fallbackDark = Color.fromRGBO(11, 29, 34, 0.92);
 
   static const BoxShadow glassShadow = BoxShadow(
     offset: Offset(0, 10),
-    blurRadius: 28,
-    color: Color.fromRGBO(15, 23, 42, 0.08),
+    blurRadius: 26,
+    color: Color.fromRGBO(0, 107, 100, 0.10),
   );
 
   static const BoxShadow logoCapsuleShadow = BoxShadow(

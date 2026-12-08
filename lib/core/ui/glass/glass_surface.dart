@@ -183,8 +183,26 @@ class _GlassSurfaceState extends State<GlassSurface> {
       );
     }
 
-    final List<BoxShadow> effectiveShadows =
-        widget.shadows ?? const [DashboardV2Tokens.glassShadow];
+    final Color? interactiveBorderColor = _pressed
+        ? (widget.variant == GlassSurfaceVariant.tinted
+            ? Colors.white.withValues(alpha: 0.55)
+            : LiquidGlassTokens.kemenkesTurquoise.withValues(
+                alpha: isDark ? 0.55 : 0.48,
+              ))
+        : widget.borderColor;
+
+    final List<BoxShadow> effectiveShadows = widget.shadows ??
+        (_pressed
+            ? [
+                BoxShadow(
+                  offset: const Offset(0, 4),
+                  blurRadius: 14,
+                  color: LiquidGlassTokens.kemenkesTeal.withValues(
+                    alpha: isDark ? 0.28 : 0.14,
+                  ),
+                ),
+              ]
+            : const [DashboardV2Tokens.glassShadow]);
 
     Widget surface = GlassSurface.adapter.buildSurface(
       context,
@@ -200,19 +218,29 @@ class _GlassSurfaceState extends State<GlassSurface> {
         height: widget.height,
         shadows: effectiveShadows,
         clipBehavior: widget.clipBehavior,
-        borderColor: widget.borderColor,
+        borderColor: interactiveBorderColor,
         child: innerContent,
       ),
     );
 
+    // AntiSlopUI K3: feedback tekan berbasis border/shadow/tint (140ms) tanpa scaling kartu.
     if (widget.onTap != null) {
-      surface = AnimatedScale(
-        scale: _pressed ? 0.985 : 1.0,
+      surface = AnimatedContainer(
         duration: LiquidMotion.duration(
           context,
           LiquidGlassTokens.durationFast,
         ),
-        curve: LiquidGlassTokens.springCurve,
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          borderRadius: effectiveRadius,
+          color: _pressed
+              ? (widget.variant == GlassSurfaceVariant.tinted
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : LiquidGlassTokens.kemenkesTurquoise.withValues(
+                      alpha: isDark ? 0.08 : 0.05,
+                    ))
+              : Colors.transparent,
+        ),
         child: surface,
       );
     }

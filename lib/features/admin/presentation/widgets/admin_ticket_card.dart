@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/components/components.dart';
+import '../../../../core/ui/tokens/liquid_glass_tokens.dart';
 import '../models/admin_models.dart';
 
 /// Kartu tiket Permintaan / Komplain untuk daftar antrean Admin IT.
@@ -37,8 +38,12 @@ class AdminTicketCard extends StatelessWidget {
     return GlassSurface(
       variant: GlassSurfaceVariant.frosted,
       tier: GlassSurfaceTier.simulated,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(20),
+      borderColor: LiquidGlassTokens.kemenkesTurquoise.withValues(
+        alpha: isDark ? 0.24 : 0.20,
+      ),
       padding: const EdgeInsets.all(16),
+      onTap: onDetailHistori,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -51,10 +56,10 @@ class AdminTicketCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: (isPermintaan
-                          ? DashboardV2Tokens.iconPrimary
-                          : const Color(0xFF0D9488))
-                      .withValues(alpha: isDark ? 0.25 : 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                          ? LiquidGlassTokens.kemenkesTeal
+                          : LiquidGlassTokens.kemenkesTurquoise)
+                      .withValues(alpha: isDark ? 0.24 : 0.12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   ticket.jenis,
@@ -64,8 +69,8 @@ class AdminTicketCard extends StatelessWidget {
                     color: isPermintaan
                         ? accent
                         : (isDark
-                            ? const Color(0xFF5EEAD4)
-                            : const Color(0xFF0F766E)),
+                            ? LiquidGlassTokens.kemenkesTurquoiseMedium
+                            : LiquidGlassTokens.kemenkesTeal),
                   ),
                 ),
               ),
@@ -73,7 +78,8 @@ class AdminTicketCard extends StatelessWidget {
                 '#${ticket.ticketNo}',
                 style: TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   color: DashboardV2Tokens.primaryText(context),
                 ),
               ),
@@ -89,6 +95,7 @@ class AdminTicketCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: DashboardV2Tokens.primaryText(context),
               letterSpacing: -0.2,
+              height: 1.28,
             ),
           ),
           const SizedBox(height: 4),
@@ -99,30 +106,45 @@ class AdminTicketCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               color: DashboardV2Tokens.subtitleText(context),
-              height: 1.35,
+              height: 1.4,
             ),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            children: [
-              _MetaChip(icon: Icons.person_outline_rounded, text: ticket.pelapor),
-              _MetaChip(icon: Icons.apartment_rounded, text: ticket.unitKerja),
-              _MetaChip(icon: Icons.schedule_rounded, text: ticket.tanggal),
-              _MetaChip(
-                icon: Icons.engineering_outlined,
-                text: 'Teknisi: ${ticket.teknisi ?? 'Belum Ditugaskan'}',
-                highlighted: ticket.teknisi != null,
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : LiquidGlassTokens.kemenkesTurquoise.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : LiquidGlassTokens.kemenkesTurquoise.withValues(alpha: 0.12),
               ),
-              if (ticket.isExpired ||
-                  (!ticket.isClosedOrExpired && ticket.remainingSeconds > 0))
-                TicketCountdownBadge(
-                  remainingSeconds: ticket.remainingSeconds,
-                  isExpired: ticket.isExpired,
-                  isPaused: ticket.status.toLowerCase() == 'pending',
+            ),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                _MetaChip(icon: Icons.person_outline_rounded, text: ticket.pelapor),
+                _MetaChip(icon: Icons.apartment_rounded, text: ticket.unitKerja),
+                _MetaChip(icon: Icons.schedule_rounded, text: ticket.tanggal),
+                _MetaChip(
+                  icon: Icons.engineering_outlined,
+                  text: 'Teknisi: ${ticket.teknisi ?? 'Belum Ditugaskan'}',
+                  highlighted: ticket.teknisi != null,
                 ),
-            ],
+                if (ticket.isExpired ||
+                    (!ticket.isClosedOrExpired && ticket.remainingSeconds > 0))
+                  TicketCountdownBadge(
+                    remainingSeconds: ticket.remainingSeconds,
+                    isExpired: ticket.isExpired,
+                    isPaused: ticket.status.toLowerCase() == 'pending',
+                  ),
+              ],
+            ),
           ),
           if (ticket.pendingNote != null &&
               ticket.pendingNote!.trim().isNotEmpty) ...[

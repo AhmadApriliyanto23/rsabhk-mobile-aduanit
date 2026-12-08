@@ -117,6 +117,173 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
     super.dispose();
   }
 
+  Future<void> _openTeknisiSearchPicker() async {
+    final searchCtrl = TextEditingController();
+    final draftSelected = List<String>.from(_selectedTeknisi);
+
+    final picked = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogCtx) {
+        String query = '';
+        return StatefulBuilder(
+          builder: (innerCtx, setDialogState) {
+            final accent = DashboardV2Tokens.primaryIcon(innerCtx);
+            final q = query.trim().toLowerCase();
+            final filtered = q.isEmpty
+                ? _teknisiItems
+                : _teknisiItems
+                    .where((t) => t.toLowerCase().contains(q))
+                    .toList();
+
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Cari & Pilih Teknisi IT',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${draftSelected.length} teknisi dipilih',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: accent,
+                    ),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 420,
+                height: 360,
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: searchCtrl,
+                      autofocus: true,
+                      onChanged: (v) => setDialogState(() => query = v),
+                      decoration: InputDecoration(
+                        hintText: 'Cari nama atau email teknisi...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        suffixIcon: query.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Hapus pencarian',
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () {
+                                  searchCtrl.clear();
+                                  setDialogState(() => query = '');
+                                },
+                              )
+                            : null,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Text(
+                                'Teknisi tidak ditemukan.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: DashboardV2Tokens.subtitleText(
+                                    innerCtx,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: filtered.length,
+                              itemBuilder: (_, idx) {
+                                final item = filtered[idx];
+                                final parts = item.split(' — ');
+                                final title = parts.first.trim();
+                                final subtitle = parts.length > 1
+                                    ? parts.sublist(1).join(' — ').trim()
+                                    : null;
+                                final checked = draftSelected.contains(item);
+                                return CheckboxListTile(
+                                  value: checked,
+                                  activeColor: accent,
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  title: Text(
+                                    title,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: subtitle != null &&
+                                          subtitle.isNotEmpty
+                                      ? Text(
+                                          subtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 11.5),
+                                        )
+                                      : null,
+                                  onChanged: (val) {
+                                    setDialogState(() {
+                                      if (val == true) {
+                                        if (!draftSelected.contains(item)) {
+                                          draftSelected.add(item);
+                                        }
+                                      } else {
+                                        draftSelected.remove(item);
+                                      }
+                                    });
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: draftSelected.isEmpty
+                      ? null
+                      : () => Navigator.pop(
+                            dialogCtx,
+                            List<String>.from(draftSelected),
+                          ),
+                  child: Text('Terapkan (${draftSelected.length})'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    searchCtrl.dispose();
+    if (picked != null && picked.isNotEmpty && mounted) {
+      setState(() {
+        _multiTechMode = picked.length > 1;
+        _selectedTeknisi
+          ..clear()
+          ..addAll(picked);
+        _draftTeknisi = picked.first;
+      });
+    }
+  }
+
   Widget _buildFieldLabel(BuildContext context, String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -264,23 +431,9 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: 'Tambah teknisi ke daftar tugas',
-                  onPressed: () {
-                    final nextAvailable = _teknisiItems.firstWhere(
-                      (t) => !_selectedTeknisi.contains(t),
-                      orElse: () => _draftTeknisi!,
-                    );
-                    setState(() {
-                      _multiTechMode = true;
-                      if (!_selectedTeknisi.contains(_draftTeknisi!)) {
-                        _selectedTeknisi.add(_draftTeknisi!);
-                      } else if (!_selectedTeknisi.contains(nextAvailable)) {
-                        _selectedTeknisi.add(nextAvailable);
-                        _draftTeknisi = nextAvailable;
-                      }
-                    });
-                  },
-                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                  tooltip: 'Cari & pilih banyak teknisi',
+                  onPressed: _openTeknisiSearchPicker,
+                  icon: const Icon(Icons.person_search_rounded, size: 20),
                   constraints: const BoxConstraints(
                     minWidth: 48,
                     minHeight: 48,

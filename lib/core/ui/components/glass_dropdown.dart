@@ -211,7 +211,7 @@ class _GlassDropdownFieldState<T> extends State<GlassDropdownField<T>> {
     LiquidHaptics.selection();
     setState(() => _isOpen = true);
 
-    final selected = await Navigator.of(context, rootNavigator: false).push<T>(
+    final selected = await Navigator.of(context, rootNavigator: true).push<T>(
       _GlassDropdownPopupRoute<T>(
         anchorRect: rect,
         items: widget.items,

@@ -21,7 +21,7 @@ void showGlassSnackBar(
 }) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true) ??
       Overlay.maybeOf(context);
-  if (overlay == null) return;
+  if (overlay == null || !overlay.mounted) return;
 
   // Tutup toast sebelumnya secara aman agar tidak menumpuk atau melepas
   // OverlayEntry yang sudah tidak terpasang.

@@ -402,18 +402,6 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   }
 
   Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
-    final isKomplain = ticket.jenis.trim().toLowerCase() != 'permintaan';
-    final session = ref.read(authSessionProvider);
-    if (isKomplain && session.isAuthenticated && !session.isTechnician) {
-      showGlassSnackBar(
-        context,
-        message: 'Akses tindak lanjut komplain khusus akun Teknisi.',
-        backgroundColor: LiquidGlassTokens.accentRed,
-        icon: Icons.lock_outline_rounded,
-      );
-      return;
-    }
-
     final adminState = ref.read(adminDashboardControllerProvider);
     final result = await showGlassBottomSheet<TindakLanjutResult>(
       context: context,
@@ -2605,6 +2593,21 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     }),
                   ),
       ),
+      if (adminState.hasMoreKomplain && !adminState.isRefreshing) ...[
+        const SizedBox(height: 10),
+        Center(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            isLoading: adminState.isLoadingMoreTickets,
+            icon: Icons.expand_more_rounded,
+            label:
+                'Muat Tiket Lainnya (Hal. ${adminState.komplainPage}/${adminState.komplainLastPage})',
+            onPressed: adminState.isLoadingMoreTickets
+                ? null
+                : () => _controller.loadMoreTickets(),
+          ),
+        ),
+      ],
     ];
   }
 
@@ -2613,7 +2616,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       context: context,
       title: const Text('Tandai Tiket Selesai?'),
       content: Text(
-        'Anda akan mengklaim tiket #${ticket.ticketNo} telah selesai ditangani (status menjadi Selesai TL / Menunggu Ulasan). Lanjutkan?',
+        'Anda akan menandai tiket #${ticket.ticketNo} sebagai Selesai. Pastikan pelapor sudah mengisi ulasan terlebih dahulu. Lanjutkan?',
       ),
       actions: [
         Expanded(

@@ -24,6 +24,9 @@ class AdminDashboardState {
     this.remoteAplikasi = const [],
     this.remoteSerenicEncounters = const [],
     this.lastSyncedAt,
+    this.komplainPage = 1,
+    this.komplainLastPage = 1,
+    this.isLoadingMoreTickets = false,
   });
 
   final DateTime draftMonth;
@@ -43,6 +46,11 @@ class AdminDashboardState {
   final List<Map<String, dynamic>> remoteAplikasi;
   final List<Map<String, dynamic>> remoteSerenicEncounters;
   final DateTime? lastSyncedAt;
+  final int komplainPage;
+  final int komplainLastPage;
+  final bool isLoadingMoreTickets;
+
+  bool get hasMoreKomplain => komplainPage < komplainLastPage;
 
   static const List<String> fallbackTeknisi = [
     'Andi Pratama — Hardware & Jaringan',
@@ -233,6 +241,9 @@ class AdminDashboardState {
     List<Map<String, dynamic>>? remoteAplikasi,
     List<Map<String, dynamic>>? remoteSerenicEncounters,
     DateTime? lastSyncedAt,
+    int? komplainPage,
+    int? komplainLastPage,
+    bool? isLoadingMoreTickets,
   }) {
     return AdminDashboardState(
       draftMonth: draftMonth ?? this.draftMonth,
@@ -254,6 +265,9 @@ class AdminDashboardState {
       remoteSerenicEncounters:
           remoteSerenicEncounters ?? this.remoteSerenicEncounters,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      komplainPage: komplainPage ?? this.komplainPage,
+      komplainLastPage: komplainLastPage ?? this.komplainLastPage,
+      isLoadingMoreTickets: isLoadingMoreTickets ?? this.isLoadingMoreTickets,
     );
   }
 }
@@ -313,6 +327,97 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     final current = DateTime(now.year, now.month);
     state = state.copyWith(draftMonth: current, appliedMonth: current);
     return loadAdminData(showFeedback: false, force: true);
+  }
+
+  /// Muat halaman komplain berikutnya (skala ratusan-ribuan tiket per bulan).
+  Future<void> loadMoreTickets() async {
+    if (state.isLoadingMoreTickets || !state.hasMoreKomplain) return;
+    state = state.copyWith(isLoadingMoreTickets: true);
+    try {
+      final nextPage = state.komplainPage + 1;
+      final listResult = await _api.getKomplainList(
+        page: nextPage,
+        perPage: 50,
+      );
+      if (!ref.mounted) return;
+      final existingNos = state.tickets.map((t) => t.ticketNo).toSet();
+      final appended = <AdminTicket>[];
+      for (final item in listResult.items) {
+        final raw = item.raw;
+        final ticketNo = item.ticketNo.isNotEmpty
+            ? item.ticketNo
+            : _readRaw(raw, const ['no_tiket', 'ticketNo'], '-');
+        if (ticketNo == '-' || ticketNo.isEmpty || existingNos.contains(ticketNo)) {
+          continue;
+        }
+        existingNos.add(ticketNo);
+        final statusRaw = _statusNameFromId(
+          raw['status_id'],
+          _readRaw(raw, const ['status', 'status_name', 'nama_status'], ''),
+        );
+        final unitRaw = _readRaw(
+          raw,
+          const ['unit_kerja_internal', 'lokasi_external', 'unit_kerja', 'ruangan'],
+          'Unit Layanan RSAB',
+        );
+        final pelaporRaw = _readRaw(
+          raw,
+          const ['pic_internal', 'pic_eksternal', 'pic', 'nama_pengusul'],
+          'Pelapor RSAB',
+        );
+        final phoneRaw = _readRaw(raw, const ['no_telepon', 'no_telpon', 'telepon'], '-');
+        final judulRaw = _readRaw(raw, const ['kerusakan', 'judul_kerusakan', 'permintaan'], 'Tiket Komplain IT');
+        final ketRaw = _readRaw(raw, const ['keterangan', 'deskripsi'], 'Tidak ada keterangan tambahan.');
+        final tglRaw = _readRaw(raw, const ['created_at', 'tanggal', 'tanggal_dibuat'], 'Hari ini');
+        final teknisiRaw = _readRaw(raw, const ['teknisi', 'nama_teknisi'], '');
+        final assignedIds = (raw['assigned_teknisi_ids'] as List? ?? [])
+            .map((e) => int.tryParse(e.toString()) ?? 0)
+            .where((id) => id > 0)
+            .toList();
+        final expiresRaw = raw['expires_at']?.toString();
+        appended.add(
+          AdminTicket(
+            ticketNo: ticketNo,
+            jenis: 'Komplain',
+            judul: judulRaw,
+            unitKerja: unitRaw,
+            pelapor: pelaporRaw,
+            noTelepon: phoneRaw,
+            keterangan: ketRaw,
+            tanggal: tglRaw,
+            status: statusRaw,
+            teknisi: teknisiRaw.isEmpty ? null : teknisiRaw,
+            assignedTeknisiIds: assignedIds,
+            completedBy: raw['completed_by']?.toString(),
+            pendingNote: raw['pending_note']?.toString(),
+            pendingNoteBy: raw['pending_note_by']?.toString(),
+            expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
+            remainingSeconds: (raw['remaining_seconds'] as num?)?.toInt() ?? 0,
+            isExpired: raw['is_expired'] == true || statusRaw.toLowerCase().contains('hangus'),
+            prioritas: _localPrioritasByTicket[ticketNo] ?? 'Normal',
+            periodMonth: _parseTicketMonth(tglRaw),
+            logs: _localLogsByTicket[ticketNo] ??
+                [
+                  AdminLogEntry(
+                    status: statusRaw,
+                    teknisi: teknisiRaw.isEmpty ? 'Belum Ditugaskan' : teknisiRaw,
+                    catatan: 'Data komplain dimuat dari halaman $nextPage.',
+                    waktu: tglRaw,
+                  ),
+                ],
+          ),
+        );
+      }
+      state = state.copyWith(
+        tickets: [...state.tickets, ...appended],
+        komplainPage: listResult.currentPage,
+        komplainLastPage: listResult.lastPage,
+        isLoadingMoreTickets: false,
+      );
+    } catch (_) {
+      if (!ref.mounted) return;
+      state = state.copyWith(isLoadingMoreTickets: false);
+    }
   }
 
   /// Muat data Dashboard + List Permintaan + Options secara paralel via Riverpod DI.
@@ -541,6 +646,9 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
         syncedFromApi: true,
         isRefreshing: false,
         lastSyncedAt: _lastSyncAt,
+        komplainPage: listResult.currentPage,
+        komplainLastPage: listResult.lastPage,
+        isLoadingMoreTickets: false,
       );
       return true;
     } catch (_) {

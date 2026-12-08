@@ -19,17 +19,16 @@ class LiquidGlassTokens {
   static const Color kemenkesTurquoiseMedium = Color(0xFF60C0D0);
   static const Color kemenkesGrey = Color(0xFF686969);
 
-  /// 7 Warna Palet Web RSAB:
+  /// Palet Klinis RSAB (AntiSlopUI C1-compliant — tanpa aksen ungu/violet):
   /// - Hijau Mint/Emerald (#22D48A)
-  /// - Ungu Tua           (#6A32AA)
-  /// - Ungu Lavender      (#DCCCFC)
-  /// - Peach              (#FCCCB4)
+  /// - Clinical Cyan-Teal (#0E7490)
+  /// - Soft Ice Cyan      (#E0F2FE)
+  /// - Peach Sand         (#FCCCB4)
   /// - Navy Gelap         (#041434)
   /// - Abu Kebiruan       (#9CA4B4)
-  /// - Putih              (#FFFFFF)
   static const Color webMintEmerald = Color(0xFF22D48A);
-  static const Color webDeepPurple = Color(0xFF6A32AA);
-  static const Color webLavender = Color(0xFFDCCCFC);
+  static const Color webDeepPurple = Color(0xFF0E7490);
+  static const Color webLavender = Color(0xFFE0F2FE);
   static const Color webPeach = Color(0xFFFCCCB4);
   static const Color webDarkNavy = Color(0xFF041434);
   static const Color webBlueGrey = Color(0xFF9CA4B4);
@@ -40,11 +39,11 @@ class LiquidGlassTokens {
   static const Color primaryBlueDark = Color(0xFF00B9AD); // 8.70:1 on #061317
   static const Color primaryButtonDark = Color(0xFF007A72); // 5.15:1 w/ white
 
-  /// Status & Category Accents (Kemenkes + Web RSAB Harmonized)
+  /// Status & Category Accents (Kemenkes + Clinical RSAB Harmonized)
   static const Color accentGreen = Color(0xFF22D48A); // Web Mint/Emerald
   static const Color accentGreenAccessible = Color(0xFF006B64); // Kemenkes Turqoise Accessible
-  static const Color accentOrange = Color(0xFFF59E0B);
-  static const Color accentPurple = Color(0xFF6A32AA); // Web Ungu Tua
+  static const Color accentOrange = Color(0xFFB45309); // AntiSlopUI Safety/Alert Clay (5.0:1 w/ white)
+  static const Color accentPurple = Color(0xFF0E7490); // Clinical Cyan-Teal (menggantikan ungu)
   static const Color accentRed = Color(0xFFCC294E); // Web Tombol Kembali Coral Rose (5.12:1)
   static const Color accentCyan = Color(0xFF60C0D0); // Kemenkes Turqoise Medium
 
@@ -87,7 +86,7 @@ class LiquidGlassTokens {
   static const Color auroraBlue = Color(0xFF60C0D0); // Kemenkes Turqoise Medium
   static const Color auroraIndigo = Color(0xFF00B9AD); // Kemenkes Turqoise Gelap
   static const Color auroraCyan = Color(0xFF22D48A); // Web Hijau Mint/Emerald
-  static const Color auroraPurple = Color(0xFF6A32AA); // Web Ungu Tua
+  static const Color auroraPurple = Color(0xFF0E7490); // Clinical Cyan-Teal (bebas ungu)
   static const Color auroraPink = Color(0xFFCDDC29); // Kemenkes Hijau Kuning
 
   // ---------------------------------------------------------------------------
@@ -190,12 +189,12 @@ class LiquidGlassTokens {
   static const double space40 = 40.0;
 
   // ---------------------------------------------------------------------------
-  // 8. MOTION & SPRING CURVES (200 - 350 ms)
+  // 8. MOTION & SPRING CURVES (AntiSlopUI Motion Table: 100-300 ms)
   // ---------------------------------------------------------------------------
-  static const Duration durationFast = Duration(milliseconds: 180);
-  static const Duration durationSpring = Duration(milliseconds: 280);
-  static const Duration durationPage = Duration(milliseconds: 320);
-  static const Duration durationStaggerStep = Duration(milliseconds: 40);
+  static const Duration durationFast = Duration(milliseconds: 140);
+  static const Duration durationSpring = Duration(milliseconds: 220);
+  static const Duration durationPage = Duration(milliseconds: 260);
+  static const Duration durationStaggerStep = Duration(milliseconds: 30);
 
   /// Apple-style critically damped spring deceleration (strictly bounded [0, 1])
   static const Curve springCurve = Cubic(0.22, 1.0, 0.36, 1.0);

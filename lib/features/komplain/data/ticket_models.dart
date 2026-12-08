@@ -27,6 +27,9 @@ class KomplainListResult {
   const KomplainListResult({required this.items, required this.meta});
   final List<KomplainItem> items;
   final Map<String, dynamic> meta;
+
+  int get currentPage => (meta['current_page'] as num?)?.toInt() ?? 1;
+  int get lastPage => (meta['last_page'] as num?)?.toInt() ?? 1;
 }
 
 class TicketDetail {

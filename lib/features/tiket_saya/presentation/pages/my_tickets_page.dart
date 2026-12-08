@@ -35,12 +35,11 @@ class _MyTicketsView extends ConsumerStatefulWidget {
 
 class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   static const List<String> ratingCategories = [
-    'Cepat & Tuntas',
-    'Responsif',
-    'Ramah & Profesional',
-    'Sesuai Permintaan',
-    'Sesuai Estimasi',
-    'Perlu Peningkatan',
+    'Sangat Buruk',
+    'Buruk',
+    'Cukup',
+    'Baik',
+    'Baik Sekali',
   ];
 
   bool _isLoading = true;
@@ -186,6 +185,133 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
         5 => 'Sangat Memuaskan',
         _ => 'Ketuk bintang untuk memberi nilai (1–5)',
       };
+
+  Future<void> _showUserCompleteDialog(Map<String, dynamic> ticket) async {
+    final ticketNo = ticket['ticket_no']?.toString() ?? '';
+    final phoneCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool submitting = false;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (innerCtx, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: Text(
+                'Selesaikan Komplain #$ticketNo',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              content: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Masukkan 4 digit terakhir nomor telepon pelapor untuk memverifikasi penyelesaian mandiri.',
+                        style: TextStyle(fontSize: 12.5, height: 1.35),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: phoneCtrl,
+                        keyboardType: TextInputType.number,
+                        maxLength: 4,
+                        decoration: const InputDecoration(
+                          labelText: '4 Digit Terakhir No. HP *',
+                          hintText: 'Contoh: 7890',
+                        ),
+                        validator: (v) {
+                          final trimmed = (v ?? '').trim();
+                          if (trimmed.length != 4 ||
+                              int.tryParse(trimmed) == null) {
+                            return 'Masukkan tepat 4 angka terakhir No. HP';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: noteCtrl,
+                        minLines: 2,
+                        maxLines: 4,
+                        decoration: const InputDecoration(
+                          labelText: 'Keterangan Selesai *',
+                          hintText: 'Contoh: Sudah normal kembali setelah restart',
+                        ),
+                        validator: (v) => (v == null || v.trim().length < 3)
+                            ? 'Keterangan minimal 3 karakter'
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      submitting ? null : () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          if (!(formKey.currentState?.validate() ?? false)) {
+                            return;
+                          }
+                          setDialogState(() => submitting = true);
+                          try {
+                            await ref
+                                .read(apiServiceProvider)
+                                .userCompleteKomplain(
+                                  ticketNo: ticketNo,
+                                  validasiNohp: phoneCtrl.text.trim(),
+                                  keteranganSelesai: noteCtrl.text.trim(),
+                                );
+                            if (dialogCtx.mounted) {
+                              Navigator.pop(dialogCtx, true);
+                            }
+                          } catch (e) {
+                            setDialogState(() => submitting = false);
+                            if (mounted) {
+                              showGlassSnackBar(
+                                context,
+                                message: 'Gagal menyelesaikan komplain: $e',
+                                icon: Icons.error_outline_rounded,
+                              );
+                            }
+                          }
+                        },
+                  child: Text(submitting ? 'Menyimpan...' : 'Simpan Selesai'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    phoneCtrl.dispose();
+    noteCtrl.dispose();
+
+    if (saved == true && mounted) {
+      showGlassSnackBar(
+        context,
+        message: 'Komplain #$ticketNo berhasil diselesaikan.',
+        icon: Icons.check_circle_rounded,
+      );
+      await _load();
+    }
+  }
 
   Future<void> _showRatingDialog(Map<String, dynamic> ticket) async {
     final ticketNo = ticket['ticket_no']?.toString() ?? '';
@@ -1058,7 +1184,9 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               ],
             ),
           ],
-          if (canReview || canReopen) ...[
+          if (canReview ||
+              canReopen ||
+              ticket['can_user_complete'] == true) ...[
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -1072,10 +1200,13 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               ),
               child: Text(
                 canReview
-                    ? 'Tiket selesai ditindaklanjuti. Beri penilaian Anda '
-                        'atau nyatakan belum tuntas.'
-                    : 'Tiket ditutup otomatis tanpa ulasan. Anda masih dapat '
-                        'membuka ulang jika belum tuntas.',
+                    ? 'Komplain sedang diproses teknisi. Silakan beri ulasan '
+                        'layanan agar teknisi dapat menandai komplain selesai.'
+                    : ticket['can_user_complete'] == true
+                        ? 'Kendala sudah teratasi sebelum ditangani? Anda dapat '
+                            'menyelesaikan komplain sendiri dengan 4 digit terakhir No. HP.'
+                        : 'Tiket ditutup otomatis tanpa ulasan. Anda masih dapat '
+                            'membuka ulang jika belum tuntas.',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -1092,7 +1223,17 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                       variant: GlassButtonVariant.primary,
                       isLoading: busy,
                       onPressed: busy ? null : () => _showRatingDialog(ticket),
-                      label: 'Beri Rating',
+                      label: 'Beri Ulasan',
+                    ),
+                  ),
+                if (ticket['can_user_complete'] == true)
+                  Expanded(
+                    child: GlassButton(
+                      variant: GlassButtonVariant.primary,
+                      isLoading: busy,
+                      onPressed:
+                          busy ? null : () => _showUserCompleteDialog(ticket),
+                      label: 'Selesaikan Sendiri',
                     ),
                   ),
                 if (canReview && canReopen) const SizedBox(width: 8),

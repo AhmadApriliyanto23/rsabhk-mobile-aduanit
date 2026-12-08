@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/auth/session_storage.dart';
+import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/features/auth/data/auth_repository.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/riwayat_teknisi_page.dart';
@@ -210,22 +211,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Teknisi masuk langsung ke Dashboard Teknisi (HomePage), bukan langsung ke sub-menu.
-    expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('DASHBOARD TEKNISI IT'), findsOneWidget);
-    expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Permintaan'), findsNothing);
-
-    // Menu Riwayat membuka halaman riwayat teknisi.
-    await tester.tap(find.text('Riwayat'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(RiwayatTeknisiPage), findsOneWidget);
-    expect(find.text('Riwayat Teknisi'), findsOneWidget);
-    expect(
-      find.text('Belum ada tiket selesai yang Anda tangani.'),
-      findsOneWidget,
-    );
+    // Selaras Web RSAB: Teknisi (is_teknisi=1) masuk langsung ke Dashboard Admin terpadu.
+    expect(find.byType(AdminDashboardPage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
   });
 
   testWidgets('reporter and admin cannot open technician history route', (

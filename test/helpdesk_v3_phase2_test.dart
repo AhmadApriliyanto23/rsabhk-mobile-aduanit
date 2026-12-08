@@ -243,16 +243,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('#K007'), findsOneWidget);
-    expect(find.text('Beri Rating'), findsOneWidget);
+    expect(find.text('Beri Ulasan'), findsOneWidget);
     expect(find.text('Belum Tuntas'), findsOneWidget);
-    expect(find.textContaining('Beri penilaian Anda'), findsOneWidget);
+    expect(find.textContaining('beri ulasan'), findsOneWidget);
 
-    await tester.tap(find.text('Beri Rating'));
+    await tester.tap(find.text('Beri Ulasan'));
     await tester.pumpAndSettle();
 
     expect(find.text('Beri Penilaian Layanan'), findsOneWidget);
     expect(find.text('Tiket #K007'), findsOneWidget);
     expect(find.text('Teknisi A'), findsOneWidget);
-    expect(find.text('Cepat & Tuntas'), findsOneWidget);
+    expect(find.text('Baik Sekali'), findsOneWidget);
   });
 }

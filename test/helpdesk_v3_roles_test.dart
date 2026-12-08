@@ -216,9 +216,9 @@ void main() {
       router.go(route);
       await tester.pumpAndSettle();
       expect(
-        find.byType(AntreanTeknisiPage),
+        find.byType(AdminDashboardPage),
         findsOneWidget,
-        reason: '$route harus dialihkan ke antrean teknisi',
+        reason: '$route harus diarahkan ke Dashboard Admin terpadu (Web parity)',
       );
     }
   });

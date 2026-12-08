@@ -42,11 +42,11 @@ class AppRoutes {
 }
 
 /// Tujuan utama setiap peran setelah login / saat route publik diakses.
-/// - Admin IT -> Panel Admin (/admin)
-/// - Teknisi IT -> Dashboard Teknisi (/home, bukan langsung ke sub-menu antrean)
-/// - Unit Pelapor -> Beranda Unit (/home)
+/// Selaras Web RSAB:
+/// - Staf IT (Admin `role_id > 0` atau Teknisi `is_teknisi = 1`) -> Panel Admin (/admin)
+/// - Unit Pelapor (`role_id = 0, is_teknisi = 0`) -> Beranda Unit (/home)
 String _roleHome(AuthSession session) {
-  if (session.isAdmin) return AppRoutes.admin;
+  if (session.isAdmin || session.isTechnician) return AppRoutes.admin;
   return AppRoutes.home;
 }
 
@@ -91,35 +91,37 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.profileSetup;
       }
 
-      // QR Petugas On-Duty hanya untuk Teknisi IT (bukan Admin / Pelapor).
+      final isStaff = session.isAdmin || session.isTechnician;
+
+      // QR Petugas On-Duty hanya untuk Teknisi IT (is_teknisi = 1).
       if (location == AppRoutes.qrPetugas && !session.isTechnician) {
         return _roleHome(session);
       }
 
-      // Teknisi menjawab tiket, bukan mengajukan permintaan/komplain.
-      // Admin memakai panel admin untuk memantau, bukan form pengajuan.
+      // Staf IT (Admin & Teknisi) disatukan ke Panel Admin (/admin) seperti Web RSAB.
       const submissionRoutes = {
+        AppRoutes.home,
         AppRoutes.permintaan,
         AppRoutes.komplain,
         AppRoutes.dashboardReq,
+        AppRoutes.technicianQueue,
+        AppRoutes.technicianHistory,
       };
-      if (submissionRoutes.contains(location) &&
-          (session.isTechnician || session.isAdmin)) {
-        if (session.isAdmin) return AppRoutes.admin;
-        return AppRoutes.technicianQueue;
+      if (submissionRoutes.contains(location) && isStaff) {
+        return AppRoutes.admin;
       }
 
       if ((location == AppRoutes.admin ||
               location == AppRoutes.ratingReport ||
               location == AppRoutes.qrRuangan) &&
-          !session.isAdmin) {
-        return session.isTechnician ? AppRoutes.technicianQueue : AppRoutes.home;
+          !isStaff) {
+        return AppRoutes.home;
       }
 
       if ((location == AppRoutes.technicianQueue ||
               location == AppRoutes.technicianHistory) &&
-          !session.isTechnician) {
-        return session.isAdmin ? AppRoutes.admin : AppRoutes.home;
+          !isStaff) {
+        return AppRoutes.home;
       }
 
       return null;

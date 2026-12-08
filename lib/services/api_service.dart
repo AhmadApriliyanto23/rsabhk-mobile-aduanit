@@ -229,6 +229,17 @@ class ApiService {
         ulasan: ulasan,
       );
 
+  Future<Map<String, dynamic>> userCompleteKomplain({
+    required String ticketNo,
+    required String validasiNohp,
+    required String keteranganSelesai,
+  }) =>
+      tickets.userCompleteKomplain(
+        ticketNo: ticketNo,
+        validasiNohp: validasiNohp,
+        keteranganSelesai: keteranganSelesai,
+      );
+
   Future<MyTicketsResult> getMyTickets({String? statusId, int page = 1}) =>
       tickets.getMyTickets(statusId: statusId, page: page);
 

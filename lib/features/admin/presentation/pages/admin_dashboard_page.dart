@@ -402,6 +402,18 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   }
 
   Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
+    final isKomplain = ticket.jenis.trim().toLowerCase() != 'permintaan';
+    final session = ref.read(authSessionProvider);
+    if (isKomplain && session.isAuthenticated && !session.isTechnician) {
+      showGlassSnackBar(
+        context,
+        message: 'Akses tindak lanjut komplain khusus akun Teknisi.',
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.lock_outline_rounded,
+      );
+      return;
+    }
+
     final adminState = ref.read(adminDashboardControllerProvider);
     final result = await showGlassBottomSheet<TindakLanjutResult>(
       context: context,

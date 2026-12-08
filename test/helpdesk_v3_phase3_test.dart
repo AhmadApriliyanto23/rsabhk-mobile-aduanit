@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
+import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 import 'package:req_rsab/features/teknisi/presentation/pages/antrean_teknisi_page.dart';
@@ -176,7 +177,8 @@ void main() {
     await tester.pumpAndSettle();
     router.go(AppRoutes.technicianQueue);
     await tester.pumpAndSettle();
-    expect(find.byType(AntreanTeknisiPage), findsOneWidget);
+    // Selaras Web RSAB: Teknisi disatukan ke Dashboard Admin (/admin).
+    expect(find.byType(AdminDashboardPage), findsOneWidget);
   });
 
   testWidgets('technician page can claim a ticket from the queue', (

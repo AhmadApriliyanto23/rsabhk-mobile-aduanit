@@ -45,7 +45,7 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
   void initState() {
     super.initState();
     _statusItems = _isKomplain
-        ? widget.statusOptions.toSet().toList()
+        ? ['Proses', 'Pending', 'Selesai', 'Batal']
         : ['Proses', 'Selesai', 'Batal'];
     final currentLower = widget.ticket.status.trim().toLowerCase();
     // Jika tiket masih berstatus Dibuat/Open, langsung arahkan default ke Proses saat Admin menindaklanjuti.

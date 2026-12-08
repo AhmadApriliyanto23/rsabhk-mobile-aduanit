@@ -317,6 +317,23 @@ class TicketRepository {
     return true;
   }
 
+  /// Selaras Web RSAB (`/admin/update_user`): pelapor menyelesaikan sendiri
+  /// komplain berstatus Dibuat (1) dengan verifikasi 4 digit terakhir No. HP.
+  Future<Map<String, dynamic>> userCompleteKomplain({
+    required String ticketNo,
+    required String validasiNohp,
+    required String keteranganSelesai,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/selesai-user',
+      {
+        'validasi_nohp': validasiNohp.trim(),
+        'keterangan_selesai': keteranganSelesai.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
   Future<MyTicketsResult> getMyTickets({
     String? statusId,
     int page = 1,

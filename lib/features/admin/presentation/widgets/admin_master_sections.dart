@@ -12,12 +12,14 @@ class AdminMasterUserSection extends StatefulWidget {
     required this.units,
     this.remoteUsers = const [],
     this.onResetPassword,
+    this.onToggleActive,
   });
 
   final List<String> teknisiList;
   final List<String> units;
   final List<Map<String, dynamic>> remoteUsers;
   final void Function(int id, String name, String email)? onResetPassword;
+  final void Function(int id, String name, bool currentlyActive)? onToggleActive;
 
   @override
   State<AdminMasterUserSection> createState() => _AdminMasterUserSectionState();
@@ -346,6 +348,36 @@ class _AdminMasterUserSectionState extends State<AdminMasterUserSection> {
                             ],
                           ),
                         ),
+                        if (uid > 0 && widget.onToggleActive != null) ...[
+                          Builder(
+                            builder: (_) {
+                              final isActive =
+                                  u['is_active'] == true ||
+                                  (u['is_active'] as num?)?.toInt() == 1;
+                              return IconButton(
+                                tooltip: isActive
+                                    ? 'Nonaktifkan akun'
+                                    : 'Aktifkan akun',
+                                onPressed: () =>
+                                    widget.onToggleActive!(uid, name, isActive),
+                                icon: Icon(
+                                  isActive
+                                      ? Icons.toggle_on_rounded
+                                      : Icons.toggle_off_outlined,
+                                  size: 26,
+                                  color: isActive
+                                      ? const Color(0xFF00796B)
+                                      : const Color(0xFF94A3B8),
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 40,
+                                  minHeight: 40,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              );
+                            },
+                          ),
+                        ],
                         if (uid > 0 && widget.onResetPassword != null)
                           TextButton.icon(
                             onPressed: () =>

@@ -511,6 +511,9 @@ class ApiService {
 
   Future<List<Map<String, dynamic>>> getAdminUsers() => monitoring.getUsers();
 
+  Future<Map<String, dynamic>> toggleAdminUserActive(int id) =>
+      monitoring.toggleUserActive(id);
+
   Future<List<Map<String, dynamic>>> getAdminAplikasi() =>
       monitoring.getAplikasi();
 
@@ -518,11 +521,15 @@ class ApiService {
     required String namaAplikasi,
     required String url,
     String? keterangan,
+    PlatformFile? gambarFile,
+    PlatformFile? juknisFile,
   }) =>
       monitoring.createAplikasi(
         namaAplikasi: namaAplikasi,
         url: url,
         keterangan: keterangan,
+        gambarFile: gambarFile,
+        juknisFile: juknisFile,
       );
 
   Future<Map<String, dynamic>> updateAdminAplikasi({
@@ -530,12 +537,16 @@ class ApiService {
     required String namaAplikasi,
     required String url,
     String? keterangan,
+    PlatformFile? gambarFile,
+    PlatformFile? juknisFile,
   }) =>
       monitoring.updateAplikasi(
         id: id,
         namaAplikasi: namaAplikasi,
         url: url,
         keterangan: keterangan,
+        gambarFile: gambarFile,
+        juknisFile: juknisFile,
       );
 
   Future<void> deleteAdminAplikasi(int id) => monitoring.deleteAplikasi(id);

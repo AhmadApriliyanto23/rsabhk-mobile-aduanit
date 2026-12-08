@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -552,30 +554,106 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               FutureBuilder<TicketDetail?>(
                 future: remoteDetailFuture,
                 builder: (context, snapshot) {
+                  final remoteDetail = snapshot.data?.detail;
                   final remoteHistory = snapshot.data?.history;
-                  if (remoteHistory == null || remoteHistory.isEmpty) {
+                  final detailFiles = (remoteDetail?['file_dukung_urls'] as List? ?? [])
+                      .whereType<Map>()
+                      .map((e) => Map<String, dynamic>.from(e))
+                      .toList();
+                  if ((remoteHistory == null || remoteHistory.isEmpty) &&
+                      detailFiles.isEmpty) {
                     return const SizedBox.shrink();
                   }
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: remoteHistory.map((item) {
-                      final st = item['status'] ??
-                          item['status_name'] ??
-                          item['nama_status'] ??
-                          'Riwayat Server';
-                      final note = item['keterangan'] ?? item['catatan'] ?? '';
-                      final dt = item['created_at'] ?? item['tanggal'] ?? '';
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          '• $st ($dt) ${note.toString().isNotEmpty ? "- $note" : ""}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: DashboardV2Tokens.subtitleText(context),
-                          ),
+                    children: [
+                      if (detailFiles.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: detailFiles.map((f) {
+                            final name = f['name']?.toString() ?? 'Lampiran';
+                            final url = f['url']?.toString() ?? '';
+                            return ActionChip(
+                              avatar: const Icon(Icons.attach_file_rounded, size: 15),
+                              label: Text(name, style: const TextStyle(fontSize: 11.5)),
+                              onPressed: url.isEmpty
+                                  ? null
+                                  : () async {
+                                      await Clipboard.setData(ClipboardData(text: url));
+                                      if (context.mounted) {
+                                        showGlassSnackBar(
+                                          context,
+                                          message: 'Tautan unduh "$name" disalin.',
+                                          backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+                                          icon: Icons.download_rounded,
+                                        );
+                                      }
+                                    },
+                            );
+                          }).toList(),
                         ),
-                      );
-                    }).toList(),
+                      ],
+                      if (remoteHistory != null)
+                        ...remoteHistory.map((item) {
+                          final st = item['status'] ??
+                              item['status_name'] ??
+                              item['nama_status'] ??
+                              'Riwayat Server';
+                          final note = item['keterangan'] ?? item['catatan'] ?? '';
+                          final dt = item['created_at'] ?? item['tanggal'] ?? '';
+                          final histFiles = (item['file_urls'] as List? ?? [])
+                              .whereType<Map>()
+                              .map((e) => Map<String, dynamic>.from(e))
+                              .toList();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '• $st ($dt) ${note.toString().isNotEmpty ? "- $note" : ""}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: DashboardV2Tokens.subtitleText(context),
+                                  ),
+                                ),
+                                if (histFiles.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: histFiles.map((f) {
+                                        final name = f['name']?.toString() ?? 'Hasil';
+                                        final url = f['url']?.toString() ?? '';
+                                        return ActionChip(
+                                          avatar: const Icon(Icons.file_present_rounded, size: 14),
+                                          label: Text(name, style: const TextStyle(fontSize: 11)),
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: url.isEmpty
+                                              ? null
+                                              : () async {
+                                                  await Clipboard.setData(ClipboardData(text: url));
+                                                  if (context.mounted) {
+                                                    showGlassSnackBar(
+                                                      context,
+                                                      message: 'Tautan unduh "$name" disalin.',
+                                                      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+                                                      icon: Icons.download_rounded,
+                                                    );
+                                                  }
+                                                },
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
                   );
                 },
               ),
@@ -1283,6 +1361,8 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       text: existing?['keterangan']?.toString() ?? '',
     );
     final formKey = GlobalKey<FormState>();
+    PlatformFile? pickedGambar;
+    PlatformFile? pickedJuknis;
     bool saving = false;
 
     final saved = await showDialog<bool>(
@@ -1306,6 +1386,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TextFormField(
                         controller: namaCtrl,
@@ -1332,6 +1413,46 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                         decoration: const InputDecoration(
                           labelText: 'Keterangan',
                           hintText: 'Deskripsi singkat aplikasi...',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                final res = await FilePicker.platform.pickFiles(
+                                  type: FileType.custom,
+                                  allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+                                  withData: true,
+                                );
+                                if (res != null && res.files.isNotEmpty) {
+                                  setDialogState(() => pickedGambar = res.files.first);
+                                }
+                              },
+                        icon: const Icon(Icons.image_outlined, size: 18),
+                        label: Text(
+                          pickedGambar?.name ?? 'Pilih Gambar Thumbnail (Opsional)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                final res = await FilePicker.platform.pickFiles(
+                                  type: FileType.custom,
+                                  allowedExtensions: const ['pdf', 'doc', 'docx'],
+                                  withData: true,
+                                );
+                                if (res != null && res.files.isNotEmpty) {
+                                  setDialogState(() => pickedJuknis = res.files.first);
+                                }
+                              },
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
+                        label: Text(
+                          pickedJuknis?.name ?? 'Pilih File Juknis PDF (Opsional)',
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -1364,12 +1485,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                                 namaAplikasi: namaCtrl.text.trim(),
                                 url: urlCtrl.text.trim(),
                                 keterangan: ketCtrl.text.trim(),
+                                gambarFile: pickedGambar,
+                                juknisFile: pickedJuknis,
                               );
                             } else {
                               await api.createAdminAplikasi(
                                 namaAplikasi: namaCtrl.text.trim(),
                                 url: urlCtrl.text.trim(),
                                 keterangan: ketCtrl.text.trim(),
+                                gambarFile: pickedGambar,
+                                juknisFile: pickedJuknis,
                               );
                             }
                             if (dialogCtx.mounted) {
@@ -1408,6 +1533,73 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
             : 'Aplikasi SIMRS berhasil ditambahkan.',
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.check_circle_rounded,
+      );
+    }
+  }
+
+  Future<void> _confirmToggleUserActive(
+    int userId,
+    String name,
+    bool currentlyActive,
+  ) async {
+    final actionLabel = currentlyActive ? 'Nonaktifkan' : 'Aktifkan';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          '$actionLabel Akun?',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          currentlyActive
+              ? 'Akun "$name" akan dinonaktifkan dan sesi loginnya langsung dicabut.'
+              : 'Akun "$name" akan diaktifkan kembali.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: currentlyActive
+                  ? const Color(0xFFDC2626)
+                  : LiquidGlassTokens.kemenkesTeal,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      final res = await ref.read(apiServiceProvider).toggleAdminUserActive(userId);
+      if (!mounted) return;
+      _controller.loadSectionData(AdminSection.masterUser);
+      showGlassSnackBar(
+        context,
+        message: res['message']?.toString() ??
+            'Status akun "$name" berhasil diperbarui.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: e.message,
+        backgroundColor: LiquidGlassTokens.accentRed,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Gagal memperbarui status akun: $e',
+        backgroundColor: LiquidGlassTokens.accentRed,
       );
     }
   }
@@ -1941,6 +2133,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                                 .where((u) => u != 'Semua Unit')
                                 .toList(),
                             remoteUsers: adminState.remoteUsers,
+                            onToggleActive: _confirmToggleUserActive,
                             onResetPassword: (id, name, email) {
                               showResetPasswordSheet(
                                 context,

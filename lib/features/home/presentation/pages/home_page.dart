@@ -12,6 +12,7 @@ import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
+import 'package:req_rsab/features/home/presentation/widgets/public_aplikasi_sheet.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/notifications/presentation/widgets/notification_bell_button.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
@@ -1022,6 +1023,79 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                       ),
                     ),
                   ),
+                  if (!isTeknisiHome && !isAdminHome) ...[
+                    const SizedBox(height: 14),
+                    LiquidStaggeredEntrance(
+                      index: 3,
+                      child: GlassSurface(
+                        variant: GlassSurfaceVariant.frosted,
+                        tier: GlassSurfaceTier.simulated,
+                        borderRadius: BorderRadius.circular(20),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        onTap: () {
+                          LiquidHaptics.tap();
+                          showPublicAplikasiCatalogSheet(
+                            context,
+                            api: ref.read(apiServiceProvider),
+                          );
+                        },
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: LiquidGlassTokens.kemenkesTurquoise
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                Icons.apps_rounded,
+                                color: DashboardV2Tokens.primaryIcon(context),
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Daftar Aplikasi SIMRS',
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: DashboardV2Tokens.primaryText(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Lihat tautan portal & buku panduan (Juknis) RSAB',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: DashboardV2Tokens.subtitleText(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: DashboardV2Tokens.chevronColor(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   if (isTeknisiHome) ...[
                     const SizedBox(height: 14),
                     LiquidStaggeredEntrance(

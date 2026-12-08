@@ -1,3 +1,6 @@
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+
 import '../../../core/network/api_client.dart';
 
 /// Repository untuk modul Monitoring Smart, Monitoring Serenic,
@@ -74,6 +77,13 @@ class AdminMonitoringRepository {
         .toList();
   }
 
+  Future<Map<String, dynamic>> toggleUserActive(int id) async {
+    final res = await _api.patchJson('admin/users/$id/toggle-active');
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    data['message'] = res['message']?.toString() ?? '';
+    return data;
+  }
+
   Future<List<Map<String, dynamic>>> getAplikasi() async {
     final res = await _api.get('admin/aplikasi');
     return (res['data'] as List? ?? [])
@@ -81,11 +91,43 @@ class AdminMonitoringRepository {
         .toList();
   }
 
+  Future<MultipartFile?> _toMultipart(PlatformFile? file) async {
+    if (file == null) return null;
+    if (file.bytes != null) {
+      return MultipartFile.fromBytes(file.bytes!, filename: file.name);
+    }
+    if (file.path != null && file.path!.isNotEmpty) {
+      return MultipartFile.fromFile(file.path!, filename: file.name);
+    }
+    return null;
+  }
+
   Future<Map<String, dynamic>> createAplikasi({
     required String namaAplikasi,
     required String url,
     String? keterangan,
+    PlatformFile? gambarFile,
+    PlatformFile? juknisFile,
   }) async {
+    final img = await _toMultipart(gambarFile);
+    final juk = await _toMultipart(juknisFile);
+    if (img != null || juk != null) {
+      final files = <MapEntry<String, MultipartFile>>[
+        if (img != null) MapEntry('gambar', img),
+        if (juk != null) MapEntry('file_juknis', juk),
+      ];
+      final res = await _api.postMultipart(
+        'admin/aplikasi',
+        fields: {
+          'nama_aplikasi': namaAplikasi.trim(),
+          'url': url.trim(),
+          if (keterangan != null && keterangan.trim().isNotEmpty)
+            'keterangan': keterangan.trim(),
+        },
+        files: files,
+      );
+      return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    }
     final res = await _api.postJson('admin/aplikasi', {
       'nama_aplikasi': namaAplikasi.trim(),
       'url': url.trim(),
@@ -100,7 +142,27 @@ class AdminMonitoringRepository {
     required String namaAplikasi,
     required String url,
     String? keterangan,
+    PlatformFile? gambarFile,
+    PlatformFile? juknisFile,
   }) async {
+    final img = await _toMultipart(gambarFile);
+    final juk = await _toMultipart(juknisFile);
+    if (img != null || juk != null) {
+      final files = <MapEntry<String, MultipartFile>>[
+        if (img != null) MapEntry('gambar', img),
+        if (juk != null) MapEntry('file_juknis', juk),
+      ];
+      final res = await _api.postMultipart(
+        'admin/aplikasi/$id',
+        fields: {
+          'nama_aplikasi': namaAplikasi.trim(),
+          'url': url.trim(),
+          'keterangan': keterangan?.trim() ?? '',
+        },
+        files: files,
+      );
+      return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    }
     final res = await _api.putJson('admin/aplikasi/$id', {
       'nama_aplikasi': namaAplikasi.trim(),
       'url': url.trim(),

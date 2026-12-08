@@ -754,7 +754,11 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
           await _api.submitAdminTindakLanjut(
             ticketNo: ticket.ticketNo,
             statusId: _resolveStatusId(result.status),
-            teknisiIds: _resolveTeknisiIds(result.teknisi),
+            teknisiIds: _resolveTeknisiIds(
+              result.teknisiList.isNotEmpty
+                  ? result.teknisiList
+                  : (result.teknisi != null ? [result.teknisi!] : const []),
+            ),
             catatan: result.catatan.isEmpty
                 ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
                 : result.catatan,
@@ -890,41 +894,64 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     };
   }
 
-  List<int>? _resolveTeknisiIds(String? teknisiLabel) {
-    if (teknisiLabel == null || teknisiLabel.trim().isEmpty) return null;
-    final cleanName = teknisiLabel.split(' — ').first.trim().toLowerCase();
-    if (cleanName.isEmpty) return null;
+  List<int>? _resolveTeknisiIds(List<String> teknisiLabels) {
+    final expanded = <String>[];
+    for (final raw in teknisiLabels) {
+      for (final part in raw.split(',')) {
+        final clean = part.split(' — ').first.trim().toLowerCase();
+        if (clean.isNotEmpty && !expanded.contains(clean)) {
+          expanded.add(clean);
+        }
+      }
+    }
+    if (expanded.isEmpty) return null;
 
-    // 1. Cocokkan dari daftar teknisi pada remoteDashboard
-    for (final tech in state.remoteDashboard?.teknisiList ?? const []) {
-      final name = tech['name']?.toString().trim().toLowerCase() ?? '';
-      final id = (tech['id'] as num?)?.toInt();
-      if (id != null && id > 0 && name == cleanName) {
-        return [id];
+    final resolved = <int>[];
+    for (final cleanName in expanded) {
+      int? matchedId;
+
+      // 1. Cocokkan dari daftar teknisi pada remoteDashboard
+      for (final tech in state.remoteDashboard?.teknisiList ?? const []) {
+        final name = tech['name']?.toString().trim().toLowerCase() ?? '';
+        final id = (tech['id'] as num?)?.toInt();
+        if (id != null && id > 0 && name == cleanName) {
+          matchedId = id;
+          break;
+        }
+      }
+
+      // 2. Fallback: cocokkan dari remoteUsers (Master User)
+      if (matchedId == null) {
+        for (final u in state.remoteUsers) {
+          final name = u['name']?.toString().trim().toLowerCase() ?? '';
+          final id = (u['id'] as num?)?.toInt();
+          if (id != null && id > 0 && name == cleanName) {
+            matchedId = id;
+            break;
+          }
+        }
+      }
+
+      // 3. Fallback partial match jika nama memiliki gelar/tambahan
+      if (matchedId == null) {
+        for (final tech in state.remoteDashboard?.teknisiList ?? const []) {
+          final name = tech['name']?.toString().trim().toLowerCase() ?? '';
+          final id = (tech['id'] as num?)?.toInt();
+          if (id != null &&
+              id > 0 &&
+              (name.contains(cleanName) || cleanName.contains(name))) {
+            matchedId = id;
+            break;
+          }
+        }
+      }
+
+      if (matchedId != null && !resolved.contains(matchedId)) {
+        resolved.add(matchedId);
       }
     }
 
-    // 2. Fallback: cocokkan dari remoteUsers (Master User)
-    for (final u in state.remoteUsers) {
-      final name = u['name']?.toString().trim().toLowerCase() ?? '';
-      final id = (u['id'] as num?)?.toInt();
-      if (id != null && id > 0 && name == cleanName) {
-        return [id];
-      }
-    }
-
-    // 3. Fallback partial match jika nama memiliki gelar/tambahan
-    for (final tech in state.remoteDashboard?.teknisiList ?? const []) {
-      final name = tech['name']?.toString().trim().toLowerCase() ?? '';
-      final id = (tech['id'] as num?)?.toInt();
-      if (id != null &&
-          id > 0 &&
-          (name.contains(cleanName) || cleanName.contains(name))) {
-        return [id];
-      }
-    }
-
-    return null;
+    return resolved.isEmpty ? null : resolved;
   }
 
   String _statusNameFromId(dynamic statusId, dynamic rawStatus) {

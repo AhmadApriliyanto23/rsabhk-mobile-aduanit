@@ -122,6 +122,7 @@ class TindakLanjutResult {
   const TindakLanjutResult({
     required this.status,
     required this.teknisi,
+    this.teknisiList = const [],
     required this.prioritas,
     required this.catatan,
     this.tanggalEstimasi,
@@ -130,6 +131,7 @@ class TindakLanjutResult {
 
   final String status;
   final String? teknisi;
+  final List<String> teknisiList;
   final String prioritas;
   final String catatan;
   final String? tanggalEstimasi;

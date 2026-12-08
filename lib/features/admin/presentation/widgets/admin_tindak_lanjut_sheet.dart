@@ -32,6 +32,8 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
 
   late String _draftStatus;
   String? _draftTeknisi;
+  final List<String> _selectedTeknisi = [];
+  bool _multiTechMode = false;
   late String _draftPrioritas;
   DateTime? _draftEstimasiDate;
   final List<PlatformFile> _resultFiles = [];
@@ -64,12 +66,38 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
     }
 
     _teknisiItems = widget.daftarTeknisi.toSet().toList();
-    _draftTeknisi = widget.ticket.teknisi != null &&
-            widget.ticket.teknisi!.trim().isNotEmpty
-        ? widget.ticket.teknisi
-        : (_teknisiItems.isNotEmpty ? _teknisiItems.first : null);
-    if (_draftTeknisi != null && !_teknisiItems.contains(_draftTeknisi)) {
-      _teknisiItems.insert(0, _draftTeknisi!);
+    final rawAssigned = widget.ticket.teknisi?.trim() ?? '';
+    if (rawAssigned.isNotEmpty) {
+      final parts = rawAssigned
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      for (final p in parts) {
+        final matched = _teknisiItems.firstWhere(
+          (item) =>
+              item.toLowerCase() == p.toLowerCase() ||
+              item.split(' — ').first.trim().toLowerCase() == p.toLowerCase(),
+          orElse: () => p,
+        );
+        if (!_teknisiItems.contains(matched)) {
+          _teknisiItems.insert(0, matched);
+        }
+        if (!_selectedTeknisi.contains(matched)) {
+          _selectedTeknisi.add(matched);
+        }
+      }
+      _draftTeknisi = _selectedTeknisi.isNotEmpty
+          ? _selectedTeknisi.first
+          : (_teknisiItems.isNotEmpty ? _teknisiItems.first : null);
+      if (_selectedTeknisi.length > 1) {
+        _multiTechMode = true;
+      }
+    } else {
+      _draftTeknisi = _teknisiItems.isNotEmpty ? _teknisiItems.first : null;
+      if (_draftTeknisi != null) {
+        _selectedTeknisi.add(_draftTeknisi!);
+      }
     }
 
     _prioritasItems = widget.prioritasOptions.toSet().toList();
@@ -195,16 +223,107 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
           ),
           if (isKomplain && _teknisiItems.isNotEmpty && _draftTeknisi != null) ...[
             const SizedBox(height: 12),
-            _buildFieldLabel(context, 'Assign Teknisi IT'),
-            _buildDropdown(
-              context: context,
-              fieldKey: const ValueKey('tindak-lanjut-teknisi-dropdown'),
-              value: _draftTeknisi!,
-              items: _teknisiItems,
-              icon: Icons.engineering_outlined,
-              hint: 'Pilih teknisi IT',
-              onChanged: (val) => setState(() => _draftTeknisi = val),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildFieldLabel(context, 'Assign Teknisi IT'),
+                Text(
+                  '${_selectedTeknisi.length} dipilih • Bisa >1',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: accent,
+                  ),
+                ),
+              ],
             ),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildDropdown(
+                    context: context,
+                    fieldKey: const ValueKey('tindak-lanjut-teknisi-dropdown'),
+                    value: _draftTeknisi!,
+                    items: _teknisiItems,
+                    icon: Icons.engineering_outlined,
+                    hint: 'Pilih teknisi IT',
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() {
+                        _draftTeknisi = val;
+                        if (!_multiTechMode && _selectedTeknisi.length <= 1) {
+                          _selectedTeknisi
+                            ..clear()
+                            ..add(val);
+                        } else if (!_selectedTeknisi.contains(val)) {
+                          _selectedTeknisi.add(val);
+                        }
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Tambah teknisi ke daftar tugas',
+                  onPressed: () {
+                    final nextAvailable = _teknisiItems.firstWhere(
+                      (t) => !_selectedTeknisi.contains(t),
+                      orElse: () => _draftTeknisi!,
+                    );
+                    setState(() {
+                      _multiTechMode = true;
+                      if (!_selectedTeknisi.contains(_draftTeknisi!)) {
+                        _selectedTeknisi.add(_draftTeknisi!);
+                      } else if (!_selectedTeknisi.contains(nextAvailable)) {
+                        _selectedTeknisi.add(nextAvailable);
+                        _draftTeknisi = nextAvailable;
+                      }
+                    });
+                  },
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                ),
+              ],
+            ),
+            if (_selectedTeknisi.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _selectedTeknisi.map((tech) {
+                  final shortName = tech.split(' — ').first.trim();
+                  return InputChip(
+                    avatar: Icon(
+                      Icons.engineering_rounded,
+                      size: 15,
+                      color: accent,
+                    ),
+                    label: Text(
+                      shortName,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    deleteButtonTooltipMessage: 'Hapus $shortName',
+                    onDeleted: _selectedTeknisi.length > 1
+                        ? () {
+                            setState(() {
+                              _selectedTeknisi.remove(tech);
+                              if (_draftTeknisi == tech &&
+                                  _selectedTeknisi.isNotEmpty) {
+                                _draftTeknisi = _selectedTeknisi.first;
+                              }
+                            });
+                          }
+                        : null,
+                  );
+                }).toList(),
+              ),
+            ],
           ] else if (!isKomplain) ...[
             if (_draftStatus == 'Proses') ...[
               const SizedBox(height: 12),
@@ -497,11 +616,26 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                     final formattedEst = est == null
                         ? null
                         : '${est.year}-${est.month.toString().padLeft(2, '0')}-${est.day.toString().padLeft(2, '0')}';
+                    final chosenTechs = isKomplain
+                        ? (_selectedTeknisi.isNotEmpty
+                            ? List<String>.unmodifiable(_selectedTeknisi)
+                            : (_draftTeknisi != null
+                                ? [_draftTeknisi!]
+                                : const <String>[]))
+                        : const <String>[];
+                    final combinedTechLabel = chosenTechs.isEmpty
+                        ? null
+                        : chosenTechs.length == 1
+                            ? chosenTechs.first
+                            : chosenTechs
+                                .map((t) => t.split(' — ').first.trim())
+                                .join(', ');
                     Navigator.pop(
                       context,
                       TindakLanjutResult(
                         status: _draftStatus,
-                        teknisi: isKomplain ? _draftTeknisi : null,
+                        teknisi: combinedTechLabel,
+                        teknisiList: chosenTechs,
                         prioritas: _draftPrioritas,
                         catatan: note,
                         tanggalEstimasi:

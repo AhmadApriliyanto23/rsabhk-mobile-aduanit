@@ -1638,6 +1638,49 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     }
   }
 
+  /// Tombol "Kelola di Daftar Tiket" / "Buka Laporan Rating" dari notifikasi.
+  /// Berpindah section secara utuh (bukan hanya highlight nav), mereset filter
+  /// lama, lalu memilih tab yang memuat tiket tersebut agar tidak tampil kosong.
+  void _openNotificationTarget(Map<String, dynamic> notif) {
+    final type = notif['type']?.toString() ?? '';
+    final ticketNo = notif['ticket_no']?.toString().trim() ?? '';
+    if (!mounted) return;
+
+    if (type == 'ticket_rated') {
+      _selectSection(AdminSection.laporanRating);
+      return;
+    }
+
+    final session = ref.read(authSessionProvider);
+    final state = ref.read(adminDashboardControllerProvider);
+    AdminTicket? target;
+    for (final t in state.tickets) {
+      if (t.ticketNo == ticketNo) {
+        target = t;
+        break;
+      }
+    }
+
+    String tab;
+    if (target == null) {
+      tab = session.isAdmin ? 'semua' : 'proses';
+    } else if (target.isHistoryStatus) {
+      tab = session.isAdmin ? 'semua' : 'histori';
+    } else if (target.statusId == 1) {
+      tab = 'open';
+    } else if (target.statusId == 8 || target.canStartProcess) {
+      tab = 'ditugaskan';
+    } else {
+      tab = 'proses';
+    }
+
+    _controller.resetFilters();
+    _controller.setKomplainTab(tab);
+    _searchController.text = ticketNo;
+    _controller.setSearchQuery(ticketNo);
+    _selectSection(AdminSection.listPermintaan);
+  }
+
   void _openFilteredTicketsFromStat(String statusFilter) {
     LiquidHaptics.selection();
     final session = ref.read(authSessionProvider);
@@ -2256,19 +2299,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                               _loadSlaAlertBadge();
                             },
                             onNotificationTap: (notif) {
-                              final type = notif['type']?.toString() ?? '';
-                              final ticketNo =
-                                  notif['ticket_no']?.toString().trim() ?? '';
                               _refreshAdminData(showFeedback: false);
-                              if (type == 'ticket_rated') {
-                                setState(() => _currentTabIndex = 3);
-                              } else {
-                                if (ticketNo.isNotEmpty) {
-                                  _searchController.text = ticketNo;
-                                  _controller.setSearchQuery(ticketNo);
-                                }
-                                setState(() => _currentTabIndex = 1);
-                              }
                             },
                             primaryActionLabelBuilder: (notif) {
                               final type = notif['type']?.toString() ?? '';
@@ -2276,20 +2307,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                                   ? 'Buka Laporan Rating'
                                   : 'Kelola di Daftar Tiket';
                             },
-                            onOpenTicketPage: (notif) {
-                              final type = notif['type']?.toString() ?? '';
-                              final ticketNo =
-                                  notif['ticket_no']?.toString().trim() ?? '';
-                              if (type == 'ticket_rated') {
-                                setState(() => _currentTabIndex = 3);
-                              } else {
-                                if (ticketNo.isNotEmpty) {
-                                  _searchController.text = ticketNo;
-                                  _controller.setSearchQuery(ticketNo);
-                                }
-                                setState(() => _currentTabIndex = 1);
-                              }
-                            },
+                            onOpenTicketPage: _openNotificationTarget,
                           ),
                           const SizedBox(width: 8),
                           GlassSurface(

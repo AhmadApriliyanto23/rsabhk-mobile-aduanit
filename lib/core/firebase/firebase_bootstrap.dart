@@ -3,8 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../firebase_options.dart';
 import 'firebase_env.dart';
-import 'firebase_options_dev.dart';
 import 'firebase_options_prod.dart';
 
 /// Status hasil inisialisasi Firebase saat startup aplikasi.
@@ -41,7 +41,7 @@ class FirebaseBootstrap {
   static FirebaseOptions optionsFor(AppFirebaseEnv env) {
     return env.isProduction
         ? FirebaseOptionsProd.currentPlatform
-        : FirebaseOptionsDev.currentPlatform;
+        : DefaultFirebaseOptions.currentPlatform;
   }
 
   static Future<FirebaseBootstrapResult> initialize({

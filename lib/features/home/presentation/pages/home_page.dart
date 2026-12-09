@@ -7,7 +7,7 @@ import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
-import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
+import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
@@ -238,22 +238,22 @@ class _HomePageState extends ConsumerState<_HomePageView> {
     // - Pelapor: Beranda, Permintaan, Status, Komplain
     final navItems = isTeknisiHome
         ? const [
-            GlassNavItem(
+            AppGlassNavItem(
               icon: Icons.dashboard_outlined,
               selectedIcon: Icons.dashboard_rounded,
               label: 'Beranda',
             ),
-            GlassNavItem(
+            AppGlassNavItem(
               icon: Icons.engineering_outlined,
               selectedIcon: Icons.engineering_rounded,
               label: 'Antrean',
             ),
-            GlassNavItem(
+            AppGlassNavItem(
               icon: Icons.qr_code_2_rounded,
               selectedIcon: Icons.qr_code_2_rounded,
               label: 'QR Saya',
             ),
-            GlassNavItem(
+            AppGlassNavItem(
               icon: Icons.history_rounded,
               selectedIcon: Icons.history_rounded,
               label: 'Riwayat',
@@ -261,44 +261,44 @@ class _HomePageState extends ConsumerState<_HomePageView> {
           ]
         : isAdminHome
             ? const [
-                GlassNavItem(
+                AppGlassNavItem(
                   icon: Icons.dashboard_outlined,
                   selectedIcon: Icons.dashboard_rounded,
                   label: 'Beranda',
                 ),
-                GlassNavItem(
+                AppGlassNavItem(
                   icon: Icons.admin_panel_settings_outlined,
                   selectedIcon: Icons.admin_panel_settings_rounded,
                   label: 'Panel Admin',
                 ),
-                GlassNavItem(
+                AppGlassNavItem(
                   icon: Icons.pending_actions_outlined,
                   selectedIcon: Icons.pending_actions_rounded,
                   label: 'Status',
                 ),
               ]
             : const [
-                GlassNavItem(
+                AppGlassNavItem(
                   icon: Icons.dashboard_outlined,
                   selectedIcon: Icons.dashboard_rounded,
                   label: 'Beranda',
                 ),
-                GlassNavItem(
+                AppGlassNavItem(
                   icon: Icons.add_box_outlined,
                   selectedIcon: Icons.add_box_rounded,
                   label: 'Permintaan',
                 ),
-                GlassNavItem(
+                AppGlassNavItem(
                   icon: Icons.confirmation_number_outlined,
                   selectedIcon: Icons.confirmation_number_rounded,
                   label: 'Tiket Saya',
                 ),
-                GlassNavItem(
+                AppGlassNavItem(
                   icon: Icons.pending_actions_outlined,
                   selectedIcon: Icons.pending_actions_rounded,
                   label: 'Status',
                 ),
-                GlassNavItem(
+                AppGlassNavItem(
                   icon: Icons.build_circle_outlined,
                   selectedIcon: Icons.build_circle_rounded,
                   label: 'Komplain',
@@ -308,11 +308,11 @@ class _HomePageState extends ConsumerState<_HomePageView> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
-      bottomNavigationBar: GlassFloatingNavBar(
+      bottomNavigationBar: AppGlassNavBar(
         items: navItems,
         currentIndex: _currentNavIndex,
         visible: _isNavVisible,
-        onTap: (index) {
+        onChanged: (index) {
           if (isTeknisiHome || !isAdminHome) {
             LiquidHaptics.selection();
             setState(() {

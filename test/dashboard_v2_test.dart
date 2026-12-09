@@ -7,7 +7,7 @@ import 'package:req_rsab/core/ui/background/aurora_background.dart';
 import 'package:req_rsab/core/ui/components/glass_button.dart';
 import 'package:req_rsab/core/ui/glass/glass_surface.dart';
 import 'package:req_rsab/core/ui/motion/liquid_motion.dart';
-import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
+import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
 import 'package:req_rsab/core/ui/tokens/dashboard_v2_tokens.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
@@ -375,7 +375,7 @@ void main() {
       // Navigasi langsung lewat Bottom Bar ke Monitoring (Smart & Serenic)
       await tester.tap(
         find.descendant(
-          of: find.byType(GlassFloatingNavBar),
+          of: find.byType(AppGlassNavBar),
           matching: find.text('Monitoring'),
         ),
       );
@@ -392,7 +392,7 @@ void main() {
       // Pindah ke tab Master (User & Aplikasi SIMRS)
       await tester.tap(
         find.descendant(
-          of: find.byType(GlassFloatingNavBar),
+          of: find.byType(AppGlassNavBar),
           matching: find.text('Master'),
         ),
       );
@@ -403,7 +403,7 @@ void main() {
       // Pindah ke tab Permintaan (List Permintaan) dan buka sheet Tindak Lanjut
       await tester.tap(
         find.descendant(
-          of: find.byType(GlassFloatingNavBar),
+          of: find.byType(AppGlassNavBar),
           matching: find.text('Permintaan'),
         ),
       );

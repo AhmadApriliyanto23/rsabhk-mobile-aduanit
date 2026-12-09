@@ -4,6 +4,18 @@ import '../motion/liquid_motion.dart';
 import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 
+/// Tingkat kualitas rendering glass untuk komponen `GlassCard` / `GlassAppBar`.
+enum GlassQuality {
+  /// Elemen navigasi tetap (AppBar, Dialog, Header).
+  premium,
+
+  /// Card dalam scroll view moderat.
+  standard,
+
+  /// Translucent solid container tanpa BackdropFilter (fallback / list panjang).
+  fallback,
+}
+
 /// Varian visual permukaan [GlassSurface].
 enum GlassSurfaceVariant {
   /// Frosted glass jernih untuk tombol header dan kartu menu.

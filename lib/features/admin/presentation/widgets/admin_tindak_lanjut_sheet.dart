@@ -47,11 +47,16 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
   void initState() {
     super.initState();
     _statusItems = _isKomplain
-        ? ['Proses', 'Pending', 'Selesai', 'Batal']
+        ? ['Ditugaskan', 'Proses', 'Pending', 'Selesai', 'Batal']
         : ['Proses', 'Selesai', 'Batal'];
     final currentLower = widget.ticket.status.trim().toLowerCase();
-    // Jika tiket masih berstatus Dibuat/Open, langsung arahkan default ke Proses saat Admin menindaklanjuti.
+    // Selaras alur Web RSAB terbaru (`dde271b`):
+    // Dari status Dibuat/Open -> default Penugasan (`Ditugaskan`, status_id = 8)
+    // agar teknisi memulai perhitungan KPI < 15 menit saat klik "Mulai Proses".
     if ((currentLower == 'dibuat' || currentLower == 'open') &&
+        _statusItems.contains('Ditugaskan')) {
+      _draftStatus = 'Ditugaskan';
+    } else if ((currentLower == 'dibuat' || currentLower == 'open') &&
         _statusItems.contains('Proses')) {
       _draftStatus = 'Proses';
     } else {

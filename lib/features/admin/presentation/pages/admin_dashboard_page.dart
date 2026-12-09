@@ -13,7 +13,7 @@ import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/motion/glass_tab_transition.dart';
-import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
+import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
 import 'package:req_rsab/features/admin/presentation/pages/rating_report_page.dart';
@@ -1698,28 +1698,28 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     final openFollowUpCount = adminState.openFollowUpCount;
 
     final navItems = [
-      const GlassNavItem(
+      const AppGlassNavItem(
         icon: Icons.speed_outlined,
         selectedIcon: Icons.speed_rounded,
         label: 'Dashboard',
       ),
-      GlassNavItem(
+      AppGlassNavItem(
         icon: Icons.assignment_outlined,
         selectedIcon: Icons.assignment_rounded,
         label: 'Permintaan',
         badge: openFollowUpCount > 0 ? '$openFollowUpCount' : null,
       ),
-      const GlassNavItem(
+      const AppGlassNavItem(
         icon: Icons.star_outline_rounded,
         selectedIcon: Icons.star_rounded,
         label: 'Rating',
       ),
-      const GlassNavItem(
+      const AppGlassNavItem(
         icon: Icons.monitor_heart_outlined,
         selectedIcon: Icons.monitor_heart_rounded,
         label: 'Monitoring',
       ),
-      const GlassNavItem(
+      const AppGlassNavItem(
         icon: Icons.menu_book_outlined,
         selectedIcon: Icons.menu_book_rounded,
         label: 'Master',
@@ -1753,11 +1753,11 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
-      bottomNavigationBar: GlassFloatingNavBar(
+      bottomNavigationBar: AppGlassNavBar(
         items: navItems,
         currentIndex: _currentTabIndex,
         visible: _isNavVisible,
-        onTap: (index) {
+        onChanged: (index) {
           switch (index) {
             case 0:
               _selectSection(AdminSection.dashboardKomplain);
@@ -1847,6 +1847,10 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           NotificationBellButton(
+                            onNewNotification: () {
+                              _refreshAdminData(showFeedback: false);
+                              _loadSlaAlertBadge();
+                            },
                             onNotificationTap: (notif) {
                               final type = notif['type']?.toString() ?? '';
                               final ticketNo =

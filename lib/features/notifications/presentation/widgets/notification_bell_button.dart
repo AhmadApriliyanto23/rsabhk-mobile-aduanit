@@ -366,9 +366,13 @@ class _NotificationsInboxSheetState
   }
 
   (IconData, Color) _styleForType(String type) => switch (type) {
-        'ticket_completed' => (
+        'ticket_completed' || 'ticket_completed_by_user' => (
             Icons.check_circle_rounded,
             const Color(0xFF059669),
+          ),
+        'ticket_awaiting_rating' => (
+            Icons.fact_check_rounded,
+            const Color(0xFF0F766E),
           ),
         'ticket_rated' => (Icons.star_rounded, const Color(0xFFD97706)),
         'ticket_pending' => (
@@ -380,8 +384,19 @@ class _NotificationsInboxSheetState
             Icons.replay_circle_filled_rounded,
             const Color(0xFFB45309),
           ),
-        'ticket_assigned' || 'ticket_claimed' || 'ticket_joined' => (
+        'ticket_in_progress' || 'ticket_resumed' => (
+            Icons.play_circle_filled_rounded,
+            const Color(0xFF0369A1),
+          ),
+        'ticket_assigned' ||
+        'ticket_status_changed' ||
+        'ticket_claimed' ||
+        'ticket_joined' => (
             Icons.engineering_rounded,
+            const Color(0xFF0E7490),
+          ),
+        'permintaan_status_changed' => (
+            Icons.description_rounded,
             const Color(0xFF0284C7),
           ),
         _ => (Icons.build_circle_rounded, const Color(0xFF00796B)),

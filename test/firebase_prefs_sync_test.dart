@@ -5,17 +5,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:req_rsab/core/firebase/firebase_bootstrap.dart';
 import 'package:req_rsab/core/firebase/firebase_env.dart';
-import 'package:req_rsab/core/firebase/firebase_options_dev.dart';
 import 'package:req_rsab/core/firebase/firebase_options_prod.dart';
 import 'package:req_rsab/core/storage/local_prefs_store.dart';
 import 'package:req_rsab/core/sync/app_sync_providers.dart';
 import 'package:req_rsab/core/sync/firestore_prefs_repository.dart';
-import 'package:req_rsab/core/sync/firestore_sync_models.dart';
+import 'package:req_rsab/firebase_options.dart';
 
 class _FakeRemoteFirestoreSource implements RemoteFirestoreSource {
-  _FakeRemoteFirestoreSource({this.available = true});
+  _FakeRemoteFirestoreSource();
 
-  bool available;
+  bool available = true;
   int getCallCount = 0;
   int setCallCount = 0;
   final Map<String, Map<String, dynamic>> docs = {};
@@ -57,9 +56,12 @@ void main() {
       FirebaseBootstrap.resetForTesting();
 
       // Dev sudah terhubung ke project simrs-rsab-dev lewat flutterfire configure
-      expect(isPlaceholderFirebaseOptions(FirebaseOptionsDev.android), isFalse);
-      expect(FirebaseOptionsDev.android.projectId, 'simrs-rsab-dev');
-      expect(isPlaceholderFirebaseOptions(FirebaseOptionsDev.web), isFalse);
+      expect(
+        isPlaceholderFirebaseOptions(DefaultFirebaseOptions.android),
+        isFalse,
+      );
+      expect(DefaultFirebaseOptions.android.projectId, 'simrs-rsab-dev');
+      expect(isPlaceholderFirebaseOptions(DefaultFirebaseOptions.web), isFalse);
 
       // Prod masih placeholder -> skip aman tanpa throw
       expect(isPlaceholderFirebaseOptions(FirebaseOptionsProd.android), isTrue);

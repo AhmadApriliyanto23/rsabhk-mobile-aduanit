@@ -4,25 +4,58 @@
 //
 //  Cara ganti Base URL:
 //    Ubah nilai [baseUrl] di bawah sesuai target:
-//    - Android Emulator  : http://10.0.2.2:8000/api/v1
-//    - iOS Simulator     : http://127.0.0.1:8000/api/v1
-//    - Perangkat fisik   : http://<IP-LAN-KOMPUTER>:8000/api/v1
+//    - Android Emulator  : http://10.0.2.2:8010/api/v1
+//    - iOS Simulator     : http://127.0.0.1:8010/api/v1
+//    - Perangkat fisik   : http://<IP-LAN-KOMPUTER>:8010/api/v1
 //    - Production        : https://<HOST-PRODUCTION>/api/v1
 // ============================================================
 
-import 'package:dio/dio.dart';
+import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:http/http.dart' as http;
 
-import '../core/network/api_client.dart';
-import '../features/admin/data/admin_monitoring_repository.dart';
-import '../features/admin/data/admin_repository.dart';
-import '../features/auth/data/auth_repository.dart';
+// ------------------------------------------------------------------
+// KONFIGURASI — ubah hanya di sini jika ingin ganti URL atau timeout
+// ------------------------------------------------------------------
+class ApiConfig {
+  /// Base URL harus diakhiri dengan /api/v1 (tanpa trailing slash)
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://172.16.111.35:8000/api/v1',
+  );
 
-export '../core/network/api_client.dart';
-export '../features/admin/data/admin_monitoring_repository.dart';
-export '../features/admin/data/admin_repository.dart';
-export '../features/auth/data/auth_repository.dart';
+  /// Timeout per request
+  static const Duration timeout = Duration(seconds: 15);
+}
+
+// ------------------------------------------------------------------
+// EXCEPTION — semua error API dilempar sebagai ApiException
+// ------------------------------------------------------------------
+class ApiException implements Exception {
+  const ApiException(this.statusCode, this.message, {this.errors});
+
+  final int statusCode;
+  final String message;
+  final Object? errors; // Map<String, List<String>> untuk error validasi 422
+
+  @override
+  String toString() => 'ApiException($statusCode): $message';
+
+  /// Ambil pesan validasi per field, cocok untuk tampil di Form.
+  /// Contoh: errors['email']?.first
+  Map<String, List<String>> get fieldErrors {
+    if (errors is Map) {
+      return (errors as Map).map(
+        (k, v) => MapEntry(
+          k.toString(),
+          (v as List).map((e) => e.toString()).toList(),
+        ),
+      );
+    }
+    return {};
+  }
+}
 
 // ------------------------------------------------------------------
 // MODEL — hasil tiket setelah submit permintaan / komplain
@@ -82,13 +115,8 @@ class FormOptions {
   const FormOptions({required this.raw});
   final Map<String, dynamic> raw;
 
-  List<String> get units => (raw['units'] as List? ?? [])
-      .map((unit) {
-        final name = unit is Map ? unit['name'] : unit;
-        return name?.toString().trim() ?? '';
-      })
-      .where((name) => name.isNotEmpty)
-      .toList();
+  List<String> get units =>
+      (raw['units'] as List? ?? []).map((e) => e.toString()).toList();
 
   List<String> get tipes =>
       (raw['tipes'] as List? ?? []).map((e) => e.toString()).toList();
@@ -101,37 +129,97 @@ class FormOptions {
       .toList();
 }
 
+// ------------------------------------------------------------------
+// INTERNAL HTTP CLIENT — tidak perlu diakses langsung dari UI
+// ------------------------------------------------------------------
+class _MobileApiClient {
+  _MobileApiClient()
+    : _baseUri = Uri.parse(
+        '${ApiConfig.baseUrl.replaceFirst(RegExp(r'/$'), '')}/',
+      ),
+      _client = http.Client();
+
+  final Uri _baseUri;
+  final http.Client _client;
+
+  Uri _endpoint(String path, {Map<String, String>? query}) =>
+      _baseUri.resolve(path).replace(queryParameters: query);
+
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, String>? query,
+  }) async {
+    final response = await _client
+        .get(
+          _endpoint(path, query: query),
+          headers: {'Accept': 'application/json'},
+        )
+        .timeout(ApiConfig.timeout);
+    return _decode(response);
+  }
+
+  Future<Map<String, dynamic>> postJson(
+    String path,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _client
+        .post(
+          _endpoint(path),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(payload),
+        )
+        .timeout(ApiConfig.timeout);
+    return _decode(response);
+  }
+
+  /// Decode response setelah multipart request (dipanggil dari luar)
+  Map<String, dynamic> decode(http.Response response) => _decode(response);
+
+  Uri endpoint(String path) => _endpoint(path);
+
+  Map<String, dynamic> _decode(http.Response response) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      throw ApiException(
+        response.statusCode,
+        'Respons server bukan JSON. Periksa koneksi atau URL.',
+      );
+    }
+
+    if (decoded is! Map<String, dynamic>) {
+      throw ApiException(
+        response.statusCode,
+        'Format respons server tidak valid.',
+      );
+    }
+
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300 ||
+        decoded['success'] != true) {
+      throw ApiException(
+        response.statusCode,
+        decoded['message']?.toString() ?? 'Request gagal.',
+        errors: decoded['errors'],
+      );
+    }
+
+    return decoded;
+  }
+}
+
 // ==================================================================
-//  ApiService — Facade terpusat (backwards-compatible) yang mendelegasikan
-//  komunikasi ke [MobileApiClient] dan repository per domain.
+//  ApiService — SATU-SATUNYA class yang dipakai dari halaman UI
 // ==================================================================
 class ApiService {
-  ApiService._() {
-    _api = MobileApiClient(
-      tokenProvider: () => _authToken,
-      onUnauthorized: () => onUnauthorized?.call(),
-    );
-    auth = AuthRepository(_api);
-    admin = AdminRepository(_api);
-    monitoring = AdminMonitoringRepository(_api);
-  }
-
+  ApiService._();
   static final ApiService instance = ApiService._();
 
-  String? _authToken;
-  VoidCallback? onUnauthorized;
-
-  String? get authToken => _authToken;
-
-  void setAuthToken(String? token) {
-    final normalized = token?.trim();
-    _authToken = (normalized == null || normalized.isEmpty) ? null : normalized;
-  }
-
-  late final MobileApiClient _api;
-  late final AuthRepository auth;
-  late final AdminRepository admin;
-  late final AdminMonitoringRepository monitoring;
+  final _MobileApiClient _api = _MobileApiClient();
 
   // ----------------------------------------------------------------
   // HEALTH — ping untuk cek koneksi ke backend
@@ -230,8 +318,6 @@ class ApiService {
     required String noTelpon,
     required String keterangan,
     required List<PlatformFile> files,
-    ProgressCallback? onSendProgress,
-    CancelToken? cancelToken,
   }) async {
     if (files.length > 10) {
       throw const ApiException(0, 'Maksimal 10 file yang dapat dilampirkan.');
@@ -244,48 +330,32 @@ class ApiService {
       }
     }
 
-    final fields = <String, dynamic>{
-      'unit_kerja': unitKerja,
-      'permintaan': permintaan,
-      'pic': pic,
-      'email': email,
-      'no_telpon': noTelpon,
-      'keterangan': keterangan,
-    };
+    final request = http.MultipartRequest('POST', _api.endpoint('permintaan'))
+      ..headers['Accept'] = 'application/json';
+
+    request.fields['unit_kerja'] = unitKerja;
+    request.fields['permintaan'] = permintaan;
+    request.fields['pic'] = pic;
+    request.fields['email'] = email;
+    request.fields['no_telpon'] = noTelpon;
+    request.fields['keterangan'] = keterangan;
     if (unitKerja == 'Lainnya' && unitKerjaLainnya != null) {
-      fields['unit_kerja_lainnya'] = unitKerjaLainnya;
+      request.fields['unit_kerja_lainnya'] = unitKerjaLainnya;
     }
 
-    final multipartFiles = <MapEntry<String, MultipartFile>>[];
     for (final file in files) {
       final path = file.path;
-      final bytes = file.bytes;
-      if (path != null) {
-        multipartFiles.add(
-          MapEntry(
-            'file_upload[]',
-            await MultipartFile.fromFile(path, filename: file.name),
-          ),
-        );
-      } else if (bytes != null) {
-        multipartFiles.add(
-          MapEntry(
-            'file_upload[]',
-            MultipartFile.fromBytes(bytes, filename: file.name),
-          ),
-        );
-      } else {
-        throw ApiException(0, 'Data file "${file.name}" tidak tersedia.');
+      if (path == null) {
+        throw ApiException(0, 'Path file "${file.name}" tidak tersedia.');
       }
+      request.files.add(
+        await http.MultipartFile.fromPath('file_upload[]', path),
+      );
     }
 
-    final decoded = await _api.postMultipart(
-      'permintaan',
-      fields: fields,
-      files: multipartFiles,
-      onSendProgress: onSendProgress,
-      cancelToken: cancelToken,
-    );
+    final streamed = await request.send().timeout(ApiConfig.timeout);
+    final response = await http.Response.fromStream(streamed);
+    final decoded = _api.decode(response);
     final data = decoded['data'] as Map<String, dynamic>;
     return TicketResult(
       ticketNo: data['ticket_no']?.toString() ?? '',
@@ -453,60 +523,4 @@ class ApiService {
     );
     return true;
   }
-
-  // ----------------------------------------------------------------
-  // AUTH & ADMIN — didelegasikan ke repository per domain
-  // ----------------------------------------------------------------
-
-  Future<LoginUserResult> login({
-    required String username,
-    required String password,
-  }) => auth.login(username: username, password: password);
-
-  Future<void> logout() async {
-    await auth.logout();
-    setAuthToken(null);
-  }
-
-  Future<AdminDashboardKomplainData> getAdminDashboardKomplain({
-    required String bulan,
-  }) => admin.getDashboardKomplain(bulan: bulan);
-
-  Future<KomplainItem> submitAdminTindakLanjut({
-    required String ticketNo,
-    required int statusId,
-    List<int>? teknisiIds,
-    String? catatan,
-  }) async {
-    final data = await admin.submitTindakLanjut(
-      ticketNo: ticketNo,
-      statusId: statusId,
-      teknisiIds: teknisiIds,
-      catatan: catatan,
-    );
-    return KomplainItem(raw: data);
-  }
-
-  Future<Map<String, dynamic>> getAdminMonitoringSmart() =>
-      monitoring.getMonitoringSmart();
-
-  Future<Map<String, dynamic>> cancelAdminMonitoringSmartQuery({
-    required String mode,
-  }) => monitoring.cancelMonitoringSmartQuery(mode: mode);
-
-  Future<List<Map<String, dynamic>>> getAdminSerenicUnsentEncounters({
-    String? startDate,
-    String? endDate,
-  }) => monitoring.getSerenicUnsentEncounters(
-    startDate: startDate,
-    endDate: endDate,
-  );
-
-  Future<Map<String, dynamic>> sendAdminSerenicAction(String action) =>
-      monitoring.sendSerenicAction(action);
-
-  Future<List<Map<String, dynamic>>> getAdminUsers() => monitoring.getUsers();
-
-  Future<List<Map<String, dynamic>>> getAdminAplikasi() =>
-      monitoring.getAplikasi();
 }

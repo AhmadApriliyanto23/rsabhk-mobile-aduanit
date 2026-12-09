@@ -197,67 +197,6 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
     );
   }
 
-  Color getStatusBgColor(String status) {
-    switch (status) {
-      case 'Selesai':
-      case 'Selesai By User':
-        return const Color(0xFFDCFCE7);
-      case 'Ditugaskan':
-      case 'Diproses':
-      case 'Proses':
-        return const Color(0xFFE0F2FE);
-      case 'Menunggu':
-      case 'Dibuat':
-      case 'Pending':
-      case 'Belum ditutup':
-        return const Color(0xFFFEF3C7);
-      case 'Beri Ulasan':
-      case 'Menunggu Ulasan':
-      case 'Menunggu Rating':
-      case 'Selesai TL':
-        return const Color(0xFFCCFBF1);
-      case 'Ditolak':
-      case 'Batal':
-      case 'Hangus':
-      case 'Hangus/Expired':
-      case 'Belum Terselesaikan':
-        return const Color(0xFFFEE2E2);
-      default:
-        return const Color(0xFFF1F5F9);
-    }
-  }
-
-  Color getStatusTextColor(String status) {
-    switch (status) {
-      case 'Selesai':
-      case 'Selesai By User':
-        return const Color(0xFF15803D); // WCAG AA >= 4.5:1 on #DCFCE7
-      case 'Ditugaskan':
-        return const Color(0xFF0E7490); // WCAG AA >= 4.5:1 on #E0F2FE
-      case 'Diproses':
-      case 'Proses':
-        return const Color(0xFF0369A1); // WCAG AA >= 4.5:1 on #E0F2FE
-      case 'Menunggu':
-      case 'Dibuat':
-      case 'Pending':
-      case 'Belum ditutup':
-        return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
-      case 'Beri Ulasan':
-      case 'Menunggu Ulasan':
-      case 'Menunggu Rating':
-      case 'Selesai TL':
-        return const Color(0xFF0F766E); // WCAG AA >= 4.5:1 on #CCFBF1
-      case 'Ditolak':
-      case 'Batal':
-      case 'Hangus':
-      case 'Hangus/Expired':
-      case 'Belum Terselesaikan':
-        return const Color(0xFFB91C1C); // WCAG AA >= 4.5:1 on #FEE2E2
-      default:
-        return const Color(0xFF334155); // WCAG AA >= 4.5:1 on #F1F5F9
-    }
-  }
-
   void showDetailDialog(Map<String, dynamic> item) {
     final ticketNo = item['noTiket'].toString();
     final isPermintaan = item['jenis'] == 'Permintaan';
@@ -1229,6 +1168,9 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                                     noTiket,
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                       color: accent,
                                     ),
                                   ),
@@ -1252,23 +1194,9 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                                 ),
                                 DataCell(Text(teknisi)),
                                 DataCell(
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: getStatusBgColor(status),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      status,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: getStatusTextColor(status),
-                                      ),
-                                    ),
+                                  TicketStatusBadge(
+                                    status: status,
+                                    compact: true,
                                   ),
                                 ),
                                 DataCell(
@@ -1276,6 +1204,11 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                                     _formatTableDate(
                                       tanggal,
                                       (item['tanggalRaw'] ?? '').toString(),
+                                    ),
+                                    style: const TextStyle(
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                                 ),

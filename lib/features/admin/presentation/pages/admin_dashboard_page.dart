@@ -534,24 +534,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _statusBgColor(log.status),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              log.status,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: _statusTextColor(log.status),
-                              ),
-                            ),
-                          ),
+                          TicketStatusBadge(status: log.status, compact: true),
                           Text(
                             log.waktu,
                             style: TextStyle(
@@ -2278,7 +2261,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
       const SizedBox(height: 16),
 
-      // 6 Kartu Statistik Status Komplain (tier: simulated)
+      // Kartu Hero Total Periode + Grid 2×3 Status Komplain (AntiSlop: 0 orphan card, tabular-nums)
       LiquidStaggeredEntrance(
         index: 3,
         child: LayoutBuilder(
@@ -2287,6 +2270,13 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
             final cardWidth = twoCols
                 ? (constraints.maxWidth - 10) / 2
                 : constraints.maxWidth;
+            final totalPeriode = adminState.totalPeriodeCount;
+            final selesaiCount = adminState.selesaiCount;
+            final completionRatio =
+                totalPeriode > 0 ? (selesaiCount / totalPeriode).clamp(0.0, 1.0) : 0.0;
+            final completionPct = (completionRatio * 100).round();
+            final heroAccent = DashboardV2Tokens.primaryIcon(context);
+
             final cards = [
               (
                 label: 'Dibuat',
@@ -2325,39 +2315,152 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               ),
               (
                 label: 'Selesai',
-                value: '${adminState.selesaiCount}',
+                value: '$selesaiCount',
                 color: isDark
-                    ? const Color(0xFFE2E8F0)
-                    : const Color(0xFF0F172A),
+                    ? const Color(0xFF86EFAC)
+                    : const Color(0xFF15803D),
                 icon: Icons.how_to_reg_rounded,
                 filter: 'Selesai',
               ),
-              (
-                label: 'Total Periode',
-                value: '${adminState.totalPeriodeCount}',
-                color: DashboardV2Tokens.primaryIcon(context),
-                icon: Icons.calculate_rounded,
-                filter: 'Semua Status',
-              ),
             ];
 
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: cards.map((item) {
-                return SizedBox(
-                  width: cardWidth,
-                  child: _buildMonitoringStatCard(
-                    context,
-                    isDark: isDark,
-                    label: item.label,
-                    value: item.value,
-                    accentColor: item.color,
-                    icon: item.icon,
-                    onTap: () => _openFilteredTicketsFromStat(item.filter),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GlassSurface(
+                  variant: GlassSurfaceVariant.frosted,
+                  tier: GlassSurfaceTier.simulated,
+                  borderRadius: BorderRadius.circular(22),
+                  padding: const EdgeInsets.all(16),
+                  onTap: () => _openFilteredTicketsFromStat('Semua Status'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: heroAccent.withValues(
+                                alpha: isDark ? 0.22 : 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.calculate_rounded,
+                              color: heroAccent,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Total Periode',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: DashboardV2Tokens.subtitleText(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '$totalPeriode',
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: DashboardV2Tokens.primaryText(
+                                      context,
+                                    ),
+                                    height: 1.08,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (isDark
+                                      ? const Color(0xFF14532D)
+                                      : const Color(0xFFDCFCE7))
+                                  .withValues(alpha: isDark ? 0.55 : 1.0),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 13,
+                                  color: isDark
+                                      ? const Color(0xFF86EFAC)
+                                      : const Color(0xFF15803D),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '$completionPct% Tuntas',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: isDark
+                                        ? const Color(0xFF86EFAC)
+                                        : const Color(0xFF15803D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: completionRatio,
+                          minHeight: 6,
+                          backgroundColor: heroAccent.withValues(
+                            alpha: isDark ? 0.16 : 0.10,
+                          ),
+                          color: heroAccent,
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: cards.map((item) {
+                    return SizedBox(
+                      width: cardWidth,
+                      child: _buildMonitoringStatCard(
+                        context,
+                        isDark: isDark,
+                        label: item.label,
+                        value: item.value,
+                        accentColor: item.color,
+                        icon: item.icon,
+                        onTap: () => _openFilteredTicketsFromStat(item.filter),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
             );
           },
         ),
@@ -2612,6 +2715,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: accentColor,
                     height: 1.05,
                   ),

@@ -87,6 +87,27 @@ class AdminTicketCard extends StatelessWidget {
               ),
               TicketPriorityBadge(priority: ticket.prioritas),
               TicketStatusBadge(status: ticket.effectiveStatus),
+              if (ticket.kategori.trim().isNotEmpty &&
+                  ticket.jenis == 'Komplain')
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (isDark ? Colors.white : const Color(0xFF0F172A))
+                        .withValues(alpha: isDark ? 0.08 : 0.06),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    ticket.kategori,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: DashboardV2Tokens.subtitleText(context),
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -158,6 +179,9 @@ class AdminTicketCard extends StatelessWidget {
                 color: const Color(0xFFFEF3C7)
                     .withValues(alpha: isDark ? 0.16 : 0.80),
                 borderRadius: BorderRadius.circular(12),
+                border: const Border(
+                  left: BorderSide(color: Color(0xFFD97706), width: 3),
+                ),
               ),
               child: Text(
                 'Kendala (${ticket.pendingNoteBy ?? 'Teknisi'}): ${ticket.pendingNote}',
@@ -219,6 +243,13 @@ class AdminTicketCard extends StatelessWidget {
                           ticket.status.toLowerCase() == 'dibuat')
                       ? 'Penugasan'
                       : 'Tindak Lanjut';
+              // AntiSlop: satu CTA primary dominan per kartu agar hierarki jelas.
+              final hasPrimaryWorkflowCta =
+                  (onStartProcess != null && !ticket.isExpired) ||
+                      (onMarkComplete != null && !ticket.isClosedOrExpired);
+              final followUpVariant = hasPrimaryWorkflowCta
+                  ? GlassButtonVariant.glass
+                  : GlassButtonVariant.primary;
               if (constraints.maxWidth < 300 || largeText) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,7 +263,7 @@ class AdminTicketCard extends StatelessWidget {
                       ),
                     ],
                     GlassButton(
-                      variant: GlassButtonVariant.primary,
+                      variant: followUpVariant,
                       icon: Icons.edit_note_rounded,
                       label: followUpLabel,
                       onPressed: ticket.isExpired ? null : onTindakLanjut,
@@ -265,7 +296,7 @@ class AdminTicketCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: GlassButton(
-                          variant: GlassButtonVariant.primary,
+                          variant: followUpVariant,
                           icon: Icons.edit_note_rounded,
                           label: followUpLabel,
                           onPressed: ticket.isExpired ? null : onTindakLanjut,
@@ -319,6 +350,7 @@ class _MetaChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
+              fontFeatures: const [FontFeature.tabularFigures()],
               color: color,
             ),
           ),

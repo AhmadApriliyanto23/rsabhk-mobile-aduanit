@@ -157,6 +157,7 @@ class _AdminMonitoringSerenicSectionState
                             ),
                             suffixIcon: _searchCtrl.text.isNotEmpty
                                 ? IconButton(
+                                    tooltip: 'Hapus pencarian',
                                     icon: const Icon(Icons.close_rounded, size: 18),
                                     onPressed: () {
                                       setState(() => _searchCtrl.clear());
@@ -179,23 +180,59 @@ class _AdminMonitoringSerenicSectionState
                   ),
                   const SizedBox(height: 12),
                 ],
-                Row(
-                  children: [
-                    Icon(Icons.info_outline_rounded, size: 16, color: accent),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        unsentEncounters.isEmpty
-                            ? 'Belum ada antrean unsent encounter hari ini.'
-                            : '${unsentEncounters.length} antrean unsent encounter siap dikirim.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: DashboardV2Tokens.subtitleText(context),
+                if (unsentEncounters.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : accent.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: accent.withValues(alpha: 0.16)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 20,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Belum ada antrean unsent encounter hari ini.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: DashboardV2Tokens.subtitleText(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 16, color: accent),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${unsentEncounters.length} antrean unsent encounter siap dikirim.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: DashboardV2Tokens.subtitleText(context),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
                 if (unsentEncounters.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   for (final enc in unsentEncounters.take(15))
@@ -222,6 +259,9 @@ class _AdminMonitoringSerenicSectionState
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                     color: DashboardV2Tokens.primaryText(
                                       context,
                                     ),
@@ -234,6 +274,9 @@ class _AdminMonitoringSerenicSectionState
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 11.5,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                     color: DashboardV2Tokens.subtitleText(
                                       context,
                                     ),
@@ -249,7 +292,7 @@ class _AdminMonitoringSerenicSectionState
                                 final reg =
                                     enc['noregistrasi']?.toString().trim() ??
                                         '';
-                                if (reg.isNotEmpty) onPostEncounter!(reg);
+                                if (reg.isNotEmpty) onPostEncounter(reg);
                               },
                               icon: Icon(
                                 Icons.cloud_upload_outlined,
@@ -264,7 +307,7 @@ class _AdminMonitoringSerenicSectionState
                                 final reg =
                                     enc['noregistrasi']?.toString().trim() ??
                                         '';
-                                if (reg.isNotEmpty) onUpdateEncounter!(reg);
+                                if (reg.isNotEmpty) onUpdateEncounter(reg);
                               },
                               icon: const Icon(
                                 Icons.sync_rounded,

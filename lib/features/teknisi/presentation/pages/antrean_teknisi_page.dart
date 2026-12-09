@@ -453,7 +453,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                               size: 18,
                             ),
                             label: const Text(
-                              'Selesai TL',
+                              'Selesai',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -689,7 +689,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
               children: [
                 _ActionTileButton(
                   icon: Icons.check_circle_outline_rounded,
-                  label: 'Selesai TL',
+                  label: 'Selesai',
                   height: 44,
                   isPrimary: true,
                   isLoading: busy,
@@ -806,40 +806,65 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
             ],
           ),
         ),
-      Row(
-        children: [
-          Expanded(
-            child: _SummaryChip(
+      // Grid KPI 2×2 responsif (4-up pada tablet) dengan tabular-nums & aksi pindah tab
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final fourCols = constraints.maxWidth >= 460;
+          final cols = fourCols ? 4 : 2;
+          const gap = 8.0;
+          final tileW = (constraints.maxWidth - gap * (cols - 1)) / cols;
+          final metrics = [
+            (
               icon: Icons.assignment_ind_outlined,
               label: 'Ditugaskan',
               value: '${summary['assigned'] ?? assigned.length}',
+              color: const Color(0xFF0891B2),
+              tab: 0,
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _SummaryChip(
+            (
               icon: Icons.inbox_outlined,
               label: 'Tersedia',
               value: '${summary['available'] ?? 0}',
+              color: const Color(0xFF0284C7),
+              tab: 1,
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _SummaryChip(
+            (
               icon: Icons.timelapse_rounded,
-              label: 'Aktif saya',
+              label: 'Aktif Saya',
               value: '${summary['active'] ?? 0}',
+              color: const Color(0xFF00796B),
+              tab: 2,
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _SummaryChip(
+            (
               icon: Icons.pause_circle_outline,
               label: 'Pending',
               value: '${summary['pending'] ?? 0}',
+              color: const Color(0xFFD97706),
+              tab: 2,
             ),
-          ),
-        ],
+          ];
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: metrics.map((m) {
+              final active = _tabIndex == m.tab && m.label != 'Pending';
+              return SizedBox(
+                width: tileW,
+                child: _SummaryChip(
+                  icon: m.icon,
+                  label: m.label,
+                  value: m.value,
+                  accentColor: m.color,
+                  isSelected: active,
+                  onTap: () {
+                    LiquidHaptics.selection();
+                    setState(() => _tabIndex = m.tab);
+                  },
+                ),
+              );
+            }).toList(),
+          );
+        },
       ),
       const SizedBox(height: 14),
       SingleChildScrollView(
@@ -883,48 +908,114 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
           ),
         )
       else if (_error != null)
-        Column(
-          children: [
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white70 : Colors.black54,
+        GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.simulated,
+          borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          child: Column(
+            children: [
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 36,
+                color: Color(0xFFDC2626),
               ),
-            ),
-            const SizedBox(height: 12),
-            GlassButton(
-              variant: GlassButtonVariant.glass,
-              onPressed: _load,
-              label: 'Coba Lagi',
-            ),
-          ],
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: DashboardV2Tokens.subtitleText(context),
+                ),
+              ),
+              const SizedBox(height: 14),
+              GlassButton(
+                variant: GlassButtonVariant.glass,
+                icon: Icons.refresh_rounded,
+                onPressed: _load,
+                label: 'Coba Lagi',
+              ),
+            ],
+          ),
         )
       else if (items.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 48),
-          child: Text(
-            switch (_tabIndex) {
-              0 => 'Tidak ada tiket ditugaskan yang menunggu Mulai Proses.',
-              1 => 'Tidak ada tiket menunggu klaim.',
-              2 => 'Belum ada tiket aktif yang sedang Anda proses.',
-              _ => 'Tidak ada tiket tim lain yang dapat diikuti saat ini.',
-            },
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: DashboardV2Tokens.subtitleText(context),
-            ),
+        GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.simulated,
+          borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: DashboardV2Tokens.primaryIcon(context)
+                      .withValues(alpha: isDark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  switch (_tabIndex) {
+                    0 => Icons.assignment_turned_in_outlined,
+                    1 => Icons.inbox_outlined,
+                    2 => Icons.task_alt_rounded,
+                    _ => Icons.groups_outlined,
+                  },
+                  size: 24,
+                  color: DashboardV2Tokens.primaryIcon(context),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                switch (_tabIndex) {
+                  0 => 'Belum Ada Penugasan Baru',
+                  1 => 'Antrean Kosong',
+                  2 => 'Tidak Ada Tiket Aktif',
+                  _ => 'Tidak Ada Tiket Tim Aktif',
+                },
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                switch (_tabIndex) {
+                  0 => 'Tidak ada tiket ditugaskan yang menunggu Mulai Proses.',
+                  1 => 'Tidak ada tiket menunggu klaim.',
+                  2 => 'Belum ada tiket aktif yang sedang Anda proses.',
+                  _ => 'Tidak ada tiket tim lain yang dapat diikuti saat ini.',
+                },
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: DashboardV2Tokens.subtitleText(context),
+                ),
+              ),
+              const SizedBox(height: 14),
+              GlassButton(
+                variant: GlassButtonVariant.glass,
+                icon: Icons.refresh_rounded,
+                onPressed: _load,
+                label: 'Muat Ulang',
+              ),
+            ],
           ),
         )
       else
-        ...items.map(
-          (ticket) => _buildCard(
-            ticket,
-            isAssigned: _tabIndex == 0,
-            isAvailable: _tabIndex == 1,
-            isTeamActive: _tabIndex == 3,
+        for (int i = 0; i < items.length; i++)
+          LiquidStaggeredEntrance(
+            index: i.clamp(0, 4),
+            child: _buildCard(
+              items[i],
+              isAssigned: _tabIndex == 0,
+              isAvailable: _tabIndex == 1,
+              isTeamActive: _tabIndex == 3,
+            ),
           ),
-        ),
     ];
 
     if (widget.embedded) {
@@ -967,38 +1058,70 @@ class _SummaryChip extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.accentColor,
+    this.isSelected = false,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final Color? accentColor;
+  final bool isSelected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = accentColor ?? DashboardV2Tokens.primaryIcon(context);
     return GlassSurface(
       variant: GlassSurfaceVariant.frosted,
       tier: GlassSurfaceTier.simulated,
-      borderRadius: BorderRadius.circular(14),
-      padding: const EdgeInsets.all(10),
-      child: Column(
+      borderRadius: BorderRadius.circular(16),
+      borderColor: isSelected
+          ? accent.withValues(alpha: isDark ? 0.55 : 0.45)
+          : null,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      onTap: onTap,
+      child: Row(
         children: [
-          Icon(icon, size: 18, color: DashboardV2Tokens.primaryIcon(context)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white
-                  : DashboardV2Tokens.textPrimary,
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: isDark ? 0.22 : 0.12),
+              borderRadius: BorderRadius.circular(10),
             ),
+            child: Icon(icon, size: 17, color: accent),
           ),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              color: DashboardV2Tokens.subtitleText(context),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
+                    height: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

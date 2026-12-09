@@ -211,22 +211,36 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
           ),
         )
       else if (_error != null)
-        Column(
-          children: [
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white70 : Colors.black54,
+        GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.simulated,
+          borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          child: Column(
+            children: [
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 34,
+                color: Color(0xFFDC2626),
               ),
-            ),
-            const SizedBox(height: 12),
-            GlassButton(
-              variant: GlassButtonVariant.glass,
-              onPressed: _load,
-              label: 'Coba Lagi',
-            ),
-          ],
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: DashboardV2Tokens.subtitleText(context),
+                ),
+              ),
+              const SizedBox(height: 12),
+              GlassButton(
+                variant: GlassButtonVariant.glass,
+                icon: Icons.refresh_rounded,
+                onPressed: _load,
+                label: 'Coba Lagi',
+              ),
+            ],
+          ),
         )
       else ...[
         Row(
@@ -268,17 +282,20 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
                       ),
                     ),
                     Expanded(
-                      child: LinearProgressIndicator(
-                        value: totalRated > 0
-                            ? ((distribution[star.toString()] as num?)
-                                        ?.toDouble() ??
-                                    0) /
-                                totalRated
-                            : 0,
-                        minHeight: 6,
-                        backgroundColor: DashboardV2Tokens.primaryIcon(context)
-                            .withValues(alpha: 0.12),
-                        color: DashboardV2Tokens.primaryIcon(context),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: totalRated > 0
+                              ? ((distribution[star.toString()] as num?)
+                                          ?.toDouble() ??
+                                      0) /
+                                  totalRated
+                              : 0,
+                          minHeight: 7,
+                          backgroundColor: DashboardV2Tokens.primaryIcon(context)
+                              .withValues(alpha: 0.12),
+                          color: DashboardV2Tokens.primaryIcon(context),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -287,6 +304,7 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -518,6 +536,7 @@ class _StatCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   color: isDark ? Colors.white : DashboardV2Tokens.textPrimary,
                 ),
               ),

@@ -86,7 +86,6 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final summary = _result?.summary ?? const <String, dynamic>{};
     final tickets = _filteredTickets;
     final avgRating = summary['average_rating'];
@@ -217,7 +216,8 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
                           _error!,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: isDark ? Colors.white70 : Colors.black54,
+                            fontSize: 13,
+                            color: DashboardV2Tokens.subtitleText(context),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -508,6 +508,7 @@ class _HistoryStatTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: isDark ? Colors.white : accent,
                     height: 1.1,
                   ),

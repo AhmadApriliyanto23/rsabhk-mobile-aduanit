@@ -114,32 +114,67 @@ class _QrRuanganViewState extends ConsumerState<_QrRuanganView> {
                     ),
                   )
                 else if (_error != null)
-                  Column(
-                    children: [
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: isDark ? Colors.white70 : Colors.black54,
+                  GlassSurface(
+                    variant: GlassSurfaceVariant.frosted,
+                    tier: GlassSurfaceTier.simulated,
+                    borderRadius: BorderRadius.circular(20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 28,
+                    ),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.cloud_off_rounded,
+                          size: 34,
+                          color: Color(0xFFDC2626),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      GlassButton(
-                        variant: GlassButtonVariant.glass,
-                        onPressed: _load,
-                        label: 'Coba Lagi',
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: DashboardV2Tokens.subtitleText(context),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        GlassButton(
+                          variant: GlassButtonVariant.glass,
+                          icon: Icons.refresh_rounded,
+                          onPressed: _load,
+                          label: 'Coba Lagi',
+                        ),
+                      ],
+                    ),
                   )
                 else if (stickers.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Text(
-                      'Ruangan tidak ditemukan.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: isDark ? Colors.white70 : Colors.black54,
-                      ),
+                  GlassSurface(
+                    variant: GlassSurfaceVariant.frosted,
+                    tier: GlassSurfaceTier.simulated,
+                    borderRadius: BorderRadius.circular(20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 32,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.qr_code_2_rounded,
+                          size: 36,
+                          color: DashboardV2Tokens.primaryIcon(context),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Ruangan tidak ditemukan.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 else
@@ -185,9 +220,12 @@ class _QrRuanganViewState extends ConsumerState<_QrRuanganView> {
                                   'Kode: ${s.kode.isEmpty ? '-' : s.kode}',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: isDark
-                                        ? Colors.white70
-                                        : Colors.black54,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: DashboardV2Tokens.subtitleText(
+                                      context,
+                                    ),
                                   ),
                                 ),
                               ],

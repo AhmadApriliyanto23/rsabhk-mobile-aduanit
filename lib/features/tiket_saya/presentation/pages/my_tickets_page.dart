@@ -1481,32 +1481,78 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
           ),
         )
       else if (_error != null)
-        Column(
-          children: [
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? Colors.white70 : Colors.black54,
+        GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.simulated,
+          borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          child: Column(
+            children: [
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 34,
+                color: Color(0xFFDC2626),
               ),
-            ),
-            const SizedBox(height: 12),
-            GlassButton(
-              variant: GlassButtonVariant.glass,
-              onPressed: _load,
-              label: 'Coba Lagi',
-            ),
-          ],
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: DashboardV2Tokens.subtitleText(context),
+                ),
+              ),
+              const SizedBox(height: 12),
+              GlassButton(
+                variant: GlassButtonVariant.glass,
+                icon: Icons.refresh_rounded,
+                onPressed: _load,
+                label: 'Coba Lagi',
+              ),
+            ],
+          ),
         )
       else if (allTickets.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 48),
-          child: Text(
-            'Belum ada tiket yang dibuat dengan akun ini.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: DashboardV2Tokens.subtitleText(context),
-            ),
+        GlassSurface(
+          variant: GlassSurfaceVariant.frosted,
+          tier: GlassSurfaceTier.simulated,
+          borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: isDark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.confirmation_number_outlined,
+                  size: 24,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Belum Ada Tiket Anda',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Belum ada tiket yang dibuat dengan akun ini.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: DashboardV2Tokens.subtitleText(context),
+                ),
+              ),
+            ],
           ),
         )
       else if (filteredTickets.isEmpty)
@@ -1550,7 +1596,11 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
           ),
         )
       else ...[
-        ...filteredTickets.map(_buildTicketCard),
+        for (int i = 0; i < filteredTickets.length; i++)
+          LiquidStaggeredEntrance(
+            index: i.clamp(0, 4),
+            child: _buildTicketCard(filteredTickets[i]),
+          ),
         if (_currentPage < _lastPage)
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),

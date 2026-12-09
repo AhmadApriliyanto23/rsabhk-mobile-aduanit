@@ -341,7 +341,7 @@ class _GlassDropdownFieldState<T> extends State<GlassDropdownField<T>> {
                         alignment: Alignment.centerLeft,
                         children: [
                           ...previousChildren,
-                          ?currentChild,
+                          // ?currentChild,
                         ],
                       ),
                       child: Text(

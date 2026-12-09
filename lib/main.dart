@@ -51,12 +51,13 @@ class _ReqRsabApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
-    return MaterialApp.router(
+    var materialApp = MaterialApp.router(
       debugShowCheckedModeBanner: false,
       theme: LiquidGlassTheme.light(),
       darkTheme: LiquidGlassTheme.dark(),
       themeMode: ThemeMode.system,
       routerConfig: router,
     );
+    return materialApp;
   }
 }

@@ -12,6 +12,7 @@
 .swiftpm/
 migrate_working_dir/
 .dartServer/
+/android/app/google-services.json
 
 # IntelliJ related
 *.iml
@@ -47,3 +48,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# FVM Version Cache
+.fvm/

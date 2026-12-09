@@ -241,20 +241,50 @@ class AdminDashboardState {
     }
   }
 
-  int get openTabCount =>
-      tickets.where((t) => _matchesTab(t, 'open')).length;
+  /// Filter pencarian, unit, dan kategori yang berlaku untuk daftar maupun
+  /// angka badge tab, supaya angka pada tab selalu sama dengan jumlah kartu
+  /// yang tampil saat tab itu dibuka.
+  bool _matchesCommonFilters(AdminTicket ticket) {
+    final query = searchQuery.trim().toLowerCase();
+    if (selectedKategoriFilter != 'Semua Kategori' &&
+        ticket.kategori.toLowerCase() != selectedKategoriFilter.toLowerCase()) {
+      return false;
+    }
+    if (selectedUnitFilter != 'Semua Unit' &&
+        ticket.unitKerja.toLowerCase() != selectedUnitFilter.toLowerCase()) {
+      return false;
+    }
+    if (query.isNotEmpty) {
+      final haystack = [
+        ticket.ticketNo,
+        ticket.judul,
+        ticket.kategori,
+        ticket.pelapor,
+        ticket.unitKerja,
+        ticket.teknisi ?? '',
+        ticket.effectiveStatus,
+        ticket.jenis,
+      ].join(' ').toLowerCase();
+      if (!haystack.contains(query)) return false;
+    }
+    return true;
+  }
 
-  int get ditugaskanTabCount =>
-      tickets.where((t) => _matchesTab(t, 'ditugaskan')).length;
+  int _tabCount(String tab) => tickets
+      .where((t) => _matchesTab(t, tab) && _matchesCommonFilters(t))
+      .length;
 
-  int get prosesTabCount =>
-      tickets.where((t) => _matchesTab(t, 'proses')).length;
+  int get openTabCount => _tabCount('open');
 
-  int get myHistoryTabCount =>
-      tickets.where((t) => _matchesTab(t, 'histori')).length;
+  int get ditugaskanTabCount => _tabCount('ditugaskan');
+
+  int get prosesTabCount => _tabCount('proses');
+
+  int get myHistoryTabCount => _tabCount('histori');
+
+  int get allTabCount => _tabCount('semua');
 
   List<AdminTicket> get filteredTickets {
-    final query = searchQuery.trim().toLowerCase();
     return tickets.where((ticket) {
       if (!_matchesTab(ticket, selectedKomplainTab)) return false;
       if (selectedStatusFilter != 'Semua Status' &&
@@ -263,29 +293,7 @@ class AdminDashboardState {
               selectedStatusFilter.toLowerCase()) {
         return false;
       }
-      if (selectedKategoriFilter != 'Semua Kategori' &&
-          ticket.kategori.toLowerCase() !=
-              selectedKategoriFilter.toLowerCase()) {
-        return false;
-      }
-      if (selectedUnitFilter != 'Semua Unit' &&
-          ticket.unitKerja.toLowerCase() != selectedUnitFilter.toLowerCase()) {
-        return false;
-      }
-      if (query.isNotEmpty) {
-        final haystack = [
-          ticket.ticketNo,
-          ticket.judul,
-          ticket.kategori,
-          ticket.pelapor,
-          ticket.unitKerja,
-          ticket.teknisi ?? '',
-          ticket.effectiveStatus,
-          ticket.jenis,
-        ].join(' ').toLowerCase();
-        if (!haystack.contains(query)) return false;
-      }
-      return true;
+      return _matchesCommonFilters(ticket);
     }).toList();
   }
 

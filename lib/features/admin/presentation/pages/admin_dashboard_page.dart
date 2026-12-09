@@ -3191,7 +3191,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       ('ditugaskan', 'Ditugaskan', adminState.ditugaskanTabCount),
       ('proses', 'Proses', adminState.prosesTabCount),
       ('histori', 'Histori', adminState.myHistoryTabCount),
-      if (session.isAdmin) ('semua', 'Semua', adminState.tickets.length),
+      if (session.isAdmin) ('semua', 'Semua', adminState.allTabCount),
     ];
     final showStatusDropdown =
         activeTab == 'histori' || activeTab == 'semua';

@@ -338,6 +338,41 @@ void main() {
       expect(find.text('Belum ditutup'), findsOneWidget);
     });
 
+    test('tab badge counts follow search, unit and kategori filters', () {
+      AdminTicket make(String no, String unit, String kat) => AdminTicket(
+            ticketNo: no,
+            jenis: 'Komplain',
+            unitKerja: unit,
+            pelapor: 'Pelapor',
+            noTelepon: '0812',
+            judul: 'Judul $no',
+            keterangan: '-',
+            tanggal: 'Hari ini',
+            status: 'Proses',
+            statusId: 2,
+            kategori: kat,
+          );
+      final state = AdminDashboardState(
+        draftMonth: DateTime(2026, 12),
+        appliedMonth: DateTime(2026, 12),
+        tickets: [
+          make('A00000008', 'OSDM', 'Hardware'),
+          make('A00000007', 'Farmasi', 'Jaringan'),
+        ],
+        selectedKomplainTab: 'proses',
+      );
+      expect(state.prosesTabCount, 2);
+      expect(state.filteredTickets.length, 2);
+
+      final searched = state.copyWith(searchQuery: 'A00000008');
+      expect(searched.prosesTabCount, 1);
+      expect(searched.prosesTabCount, searched.filteredTickets.length);
+
+      final byUnit = state.copyWith(selectedUnitFilter: 'Farmasi');
+      expect(byUnit.prosesTabCount, 1);
+      expect(byUnit.allTabCount, 1);
+    });
+
     test('AdminTicket effectiveStatus prioritizes displayStatus', () {
       final ticket = AdminTicket(
         ticketNo: 'KMP-99',

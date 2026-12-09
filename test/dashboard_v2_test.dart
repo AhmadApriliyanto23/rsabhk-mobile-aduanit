@@ -400,7 +400,7 @@ void main() {
       expect(find.text('Master User'), findsOneWidget);
       expect(find.text('Aplikasi SIMRS'), findsOneWidget);
 
-      // Pindah ke tab Permintaan (List Permintaan) dan buka sheet Tindak Lanjut
+      // Pindah ke tab Permintaan (default tab: Open) lalu ke Proses untuk Tindak Lanjut Komplain
       await tester.tap(
         find.descendant(
           of: find.byType(AppGlassNavBar),
@@ -409,15 +409,22 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('#REQ-2026-0104'), findsOneWidget);
+      expect(find.text('#KMP-2026-0219'), findsNothing);
+
+      // Pindah ke tab Proses untuk melihat tiket berjalan (#KMP-2026-0219)
+      final prosesTabChip = find.textContaining('Proses (');
+      await tester.ensureVisible(prosesTabChip);
+      await tester.tap(prosesTabChip);
+      await tester.pumpAndSettle();
       expect(find.text('#KMP-2026-0219'), findsOneWidget);
 
-      // Pilih tiket Komplain (#KMP-2026-0219, indeks ke-2) yang mendukung Assign Teknisi IT sesuai alur Web
+      // Pilih tiket Komplain (#KMP-2026-0219) yang mendukung Assign Teknisi IT sesuai alur Web
       final tindakBtn = find
           .descendant(
             of: find.byType(GlassButton),
             matching: find.text('Tindak Lanjut'),
           )
-          .at(1);
+          .first;
       await tester.ensureVisible(tindakBtn);
       await tester.tap(tindakBtn);
       await tester.pumpAndSettle();

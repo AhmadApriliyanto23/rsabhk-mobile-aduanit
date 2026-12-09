@@ -189,13 +189,14 @@ void main() {
       expect(state.technicianPerfRows.single.namaTeknisi, 'Andi Pratama');
       expect(state.unitFilterOptions, containsAll(['Semua Unit', 'Farmasi', 'IGD']));
 
-      // Filter by status & search query
+      // Filter by status & search query (default tab Open -> REQ-2026-009; tab Proses -> KMP-2026-001)
       ctrl.setStatusFilter('Dibuat');
       expect(
         container.read(adminDashboardControllerProvider).filteredTickets.map((t) => t.ticketNo),
         ['REQ-2026-009'],
       );
       ctrl.resetFilters();
+      ctrl.setKomplainTab('proses');
       ctrl.setSearchQuery('printer');
       expect(
         container.read(adminDashboardControllerProvider).filteredTickets.map((t) => t.ticketNo),

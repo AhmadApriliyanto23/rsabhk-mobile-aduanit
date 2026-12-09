@@ -14,10 +14,12 @@ class AdminDashboardState {
     this.selectedStatusFilter = 'Semua Status',
     this.selectedUnitFilter = 'Semua Unit',
     this.selectedKategoriFilter = 'Semua Kategori',
-    this.selectedKomplainTab = 'semua',
+    this.selectedKomplainTab = 'open',
     this.searchQuery = '',
+    this.currentUserId = 0,
     this.isRefreshing = false,
     this.isLoadingSectionData = false,
+    this.isLoadingHistoryTab = false,
     this.syncedFromApi = false,
     this.remoteDashboard,
     this.liveTeknisiList = const [],
@@ -40,8 +42,10 @@ class AdminDashboardState {
   final String selectedKategoriFilter;
   final String selectedKomplainTab;
   final String searchQuery;
+  final int currentUserId;
   final bool isRefreshing;
   final bool isLoadingSectionData;
+  final bool isLoadingHistoryTab;
   final bool syncedFromApi;
   final AdminDashboardKomplainData? remoteDashboard;
   final List<String> liveTeknisiList;
@@ -204,38 +208,53 @@ class AdminDashboardState {
     return rows;
   }
 
+  bool _matchesTab(AdminTicket ticket, String tab) {
+    final st = ticket.status.toLowerCase();
+    switch (tab) {
+      case 'open':
+        return !ticket.isExpired &&
+            (ticket.statusId == 1 || st == 'dibuat' || st == 'baru');
+      case 'ditugaskan':
+        return !ticket.isExpired &&
+            (ticket.statusId == 8 ||
+                st == 'ditugaskan' ||
+                ticket.canStartProcess);
+      case 'proses':
+        return !ticket.isExpired &&
+            (ticket.statusId == 2 ||
+                ticket.statusId == 3 ||
+                st == 'proses' ||
+                st == 'diproses' ||
+                st == 'pending' ||
+                ticket.canFinishMyAssignment);
+      case 'histori':
+        if (!ticket.isHistoryStatus) return false;
+        if (syncedFromApi || currentUserId > 0) {
+          return ticket.isAssignedToUser(currentUserId);
+        }
+        return true;
+      case 'semua':
+      default:
+        return true;
+    }
+  }
+
+  int get openTabCount =>
+      tickets.where((t) => _matchesTab(t, 'open')).length;
+
+  int get ditugaskanTabCount =>
+      tickets.where((t) => _matchesTab(t, 'ditugaskan')).length;
+
+  int get prosesTabCount =>
+      tickets.where((t) => _matchesTab(t, 'proses')).length;
+
+  int get myHistoryTabCount =>
+      tickets.where((t) => _matchesTab(t, 'histori')).length;
+
   List<AdminTicket> get filteredTickets {
     final query = searchQuery.trim().toLowerCase();
     return tickets.where((ticket) {
-      if (selectedKomplainTab != 'semua' && ticket.jenis == 'Komplain') {
-        final st = ticket.status.toLowerCase();
-        switch (selectedKomplainTab) {
-          case 'open':
-            if (ticket.statusId != 1 && st != 'dibuat') return false;
-            break;
-          case 'ditugaskan':
-            if (!ticket.canStartProcess &&
-                ticket.statusId != 8 &&
-                st != 'ditugaskan') {
-              return false;
-            }
-            break;
-          case 'proses':
-            if (ticket.statusId != 2 &&
-                !ticket.canFinishMyAssignment &&
-                st != 'proses') {
-              return false;
-            }
-            break;
-          case 'histori':
-            if (![3, 4, 5, 6, 7].contains(ticket.statusId) &&
-                !['pending', 'selesai', 'batal', 'selesai by user', 'hangus/expired']
-                    .contains(st)) {
-              return false;
-            }
-            break;
-        }
-      }
+      if (!_matchesTab(ticket, selectedKomplainTab)) return false;
       if (selectedStatusFilter != 'Semua Status' &&
           ticket.status.toLowerCase() != selectedStatusFilter.toLowerCase() &&
           ticket.effectiveStatus.toLowerCase() !=
@@ -278,8 +297,10 @@ class AdminDashboardState {
     String? selectedKategoriFilter,
     String? selectedKomplainTab,
     String? searchQuery,
+    int? currentUserId,
     bool? isRefreshing,
     bool? isLoadingSectionData,
+    bool? isLoadingHistoryTab,
     bool? syncedFromApi,
     AdminDashboardKomplainData? remoteDashboard,
     List<String>? liveTeknisiList,
@@ -303,8 +324,10 @@ class AdminDashboardState {
           selectedKategoriFilter ?? this.selectedKategoriFilter,
       selectedKomplainTab: selectedKomplainTab ?? this.selectedKomplainTab,
       searchQuery: searchQuery ?? this.searchQuery,
+      currentUserId: currentUserId ?? this.currentUserId,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isLoadingSectionData: isLoadingSectionData ?? this.isLoadingSectionData,
+      isLoadingHistoryTab: isLoadingHistoryTab ?? this.isLoadingHistoryTab,
       syncedFromApi: syncedFromApi ?? this.syncedFromApi,
       remoteDashboard: remoteDashboard ?? this.remoteDashboard,
       liveTeknisiList: liveTeknisiList ?? this.liveTeknisiList,
@@ -324,6 +347,7 @@ class AdminDashboardState {
 
 class AdminDashboardController extends Notifier<AdminDashboardState> {
   bool _isLoadingAdminData = false;
+  Future<void>? _historyLoadFuture;
   DateTime? _lastSyncAt;
   final Map<String, String> _localPrioritasByTicket = {};
   final Map<String, List<AdminLogEntry>> _localLogsByTicket = {};
@@ -332,9 +356,11 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
   AdminDashboardState build() {
     final now = DateTime.now();
     final currentMonth = DateTime(now.year, now.month);
+    final session = ref.read(authSessionProvider);
     return AdminDashboardState(
       draftMonth: currentMonth,
       appliedMonth: currentMonth,
+      currentUserId: session.userId,
     );
   }
 
@@ -356,7 +382,13 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
   }
 
   void setKomplainTab(String tab) {
-    state = state.copyWith(selectedKomplainTab: tab);
+    state = state.copyWith(
+      selectedKomplainTab: tab,
+      selectedStatusFilter: 'Semua Status',
+    );
+    if (tab == 'histori' && state.syncedFromApi) {
+      loadMyHistoryTickets();
+    }
   }
 
   void setSearchQuery(String query) {
@@ -368,7 +400,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       selectedStatusFilter: 'Semua Status',
       selectedUnitFilter: 'Semua Unit',
       selectedKategoriFilter: 'Semua Kategori',
-      selectedKomplainTab: 'semua',
+      selectedKomplainTab: 'open',
       searchQuery: '',
     );
   }
@@ -389,6 +421,169 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     return loadAdminData(showFeedback: false, force: true);
   }
 
+  AdminTicket? _parseKomplainItem(
+    KomplainItem item, {
+    required String logNote,
+  }) {
+    final raw = item.raw;
+    final ticketNo = item.ticketNo.isNotEmpty
+        ? item.ticketNo
+        : _readRaw(raw, const ['no_tiket', 'ticketNo'], '-');
+    if (ticketNo == '-' || ticketNo.isEmpty) return null;
+
+    final statusRaw = _statusNameFromId(
+      raw['status_id'],
+      _readRaw(raw, const ['status', 'status_name', 'nama_status'], ''),
+    );
+    final unitRaw = _readRaw(
+      raw,
+      const [
+        'unit_kerja_internal',
+        'lokasi_external',
+        'unit_kerja',
+        'ruangan',
+      ],
+      'Unit Layanan RSAB',
+    );
+    final pelaporRaw = _readRaw(
+      raw,
+      const ['pic_internal', 'pic_eksternal', 'pic', 'nama_pengusul'],
+      'Pelapor RSAB',
+    );
+    final phoneRaw = _readRaw(
+      raw,
+      const ['no_telepon', 'no_telpon', 'telepon'],
+      '-',
+    );
+    final judulRaw = _readRaw(
+      raw,
+      const ['kerusakan', 'judul_kerusakan', 'permintaan'],
+      'Tiket Komplain IT',
+    );
+    final ketRaw = _readRaw(
+      raw,
+      const ['keterangan', 'deskripsi'],
+      'Tidak ada keterangan tambahan.',
+    );
+    final tglRaw = _readRaw(
+      raw,
+      const ['created_at', 'tanggal', 'tanggal_dibuat'],
+      'Hari ini',
+    );
+    final teknisiRaw = _readRaw(
+      raw,
+      const ['teknisi', 'nama_teknisi'],
+      '',
+    );
+
+    final assignedIds = (raw['assigned_teknisi_ids'] as List? ?? [])
+        .map((e) => int.tryParse(e.toString()))
+        .whereType<int>()
+        .where((id) => id > 0)
+        .toList();
+    final assignRecords = (raw['assign_records'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final ratingTeknisi = (raw['rating_teknisi'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final expiresAtRaw = raw['expires_at']?.toString();
+    final savedLogs = _localLogsByTicket[ticketNo];
+
+    return AdminTicket(
+      ticketNo: ticketNo,
+      jenis: 'Komplain',
+      unitKerja: unitRaw,
+      pelapor: pelaporRaw,
+      noTelepon: phoneRaw,
+      judul: judulRaw,
+      keterangan: ketRaw,
+      tanggal: tglRaw,
+      status: statusRaw,
+      statusId: (raw['status_id'] as num?)?.toInt() ?? 1,
+      displayStatus: raw['display_status']?.toString(),
+      kategori: raw['permintaan']?.toString() ?? '',
+      myAssignId: (raw['my_assign_id'] as num?)?.toInt(),
+      myIsEnd: (raw['my_is_end'] as num?)?.toInt(),
+      canStartProcess: raw['can_start_process'] == true,
+      canFinishMyAssignment: raw['can_finish_my_assignment'] == true,
+      canJoin: raw['can_join'] == true,
+      assignRecords: assignRecords,
+      teknisi: teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
+      assignedTeknisiIds: assignedIds,
+      completedBy: raw['completed_by']?.toString(),
+      selesaiAt: raw['selesai_at']?.toString(),
+      pendingNote: raw['pending_note']?.toString(),
+      pendingNoteBy: raw['pending_note_by']?.toString(),
+      pendingAt: raw['pending_at']?.toString(),
+      expiresAt: expiresAtRaw != null ? DateTime.tryParse(expiresAtRaw) : null,
+      remainingSeconds: (raw['remaining_seconds'] as num?)?.toInt() ?? 0,
+      isExpired: raw['is_expired'] == true ||
+          statusRaw.toLowerCase().contains('hangus'),
+      ratingTeknisi: ratingTeknisi,
+      prioritas: _localPrioritasByTicket[ticketNo] ?? 'Normal',
+      periodMonth: _parseTicketMonth(tglRaw),
+      logs: [
+        ...?savedLogs,
+        AdminLogEntry(
+          status: statusRaw,
+          teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
+              ? 'Belum Ditugaskan'
+              : teknisiRaw,
+          catatan: logNote,
+          waktu: tglRaw,
+        ),
+      ],
+    );
+  }
+
+  /// Muat riwayat tiket khusus yang pernah dikerjakan akun login dari server
+  /// agar tiket histori lama tetap tampil meski di luar halaman 1 daftar utama.
+  Future<void> loadMyHistoryTickets() {
+    if (_historyLoadFuture != null) return _historyLoadFuture!;
+    if (!state.syncedFromApi) return Future<void>.value();
+    final future = _runLoadMyHistoryTickets();
+    _historyLoadFuture = future;
+    return future.whenComplete(() {
+      if (identical(_historyLoadFuture, future)) {
+        _historyLoadFuture = null;
+      }
+    });
+  }
+
+  Future<void> _runLoadMyHistoryTickets() async {
+    state = state.copyWith(isLoadingHistoryTab: true);
+    try {
+      final res = await _api.getKomplainList(
+        tab: 'histori',
+        page: 1,
+        perPage: 50,
+      );
+      if (!ref.mounted) return;
+      final byNo = <String, AdminTicket>{
+        for (final t in state.tickets) t.ticketNo: t,
+      };
+      for (final item in res.items) {
+        final parsed = _parseKomplainItem(
+          item,
+          logNote: 'Riwayat tugas pribadi disinkronkan dari server.',
+        );
+        if (parsed != null) {
+          byNo[parsed.ticketNo] = parsed;
+        }
+      }
+      state = state.copyWith(
+        tickets: byNo.values.toList(),
+        isLoadingHistoryTab: false,
+      );
+    } catch (_) {
+      if (!ref.mounted) return;
+      state = state.copyWith(isLoadingHistoryTab: false);
+    }
+  }
+
   /// Muat halaman komplain berikutnya (skala ratusan-ribuan tiket per bulan).
   Future<void> loadMoreTickets() async {
     if (state.isLoadingMoreTickets || !state.hasMoreKomplain) return;
@@ -403,70 +598,15 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       final existingNos = state.tickets.map((t) => t.ticketNo).toSet();
       final appended = <AdminTicket>[];
       for (final item in listResult.items) {
-        final raw = item.raw;
-        final ticketNo = item.ticketNo.isNotEmpty
-            ? item.ticketNo
-            : _readRaw(raw, const ['no_tiket', 'ticketNo'], '-');
-        if (ticketNo == '-' || ticketNo.isEmpty || existingNos.contains(ticketNo)) {
+        final parsed = _parseKomplainItem(
+          item,
+          logNote: 'Data komplain dimuat dari halaman $nextPage.',
+        );
+        if (parsed == null || existingNos.contains(parsed.ticketNo)) {
           continue;
         }
-        existingNos.add(ticketNo);
-        final statusRaw = _statusNameFromId(
-          raw['status_id'],
-          _readRaw(raw, const ['status', 'status_name', 'nama_status'], ''),
-        );
-        final unitRaw = _readRaw(
-          raw,
-          const ['unit_kerja_internal', 'lokasi_external', 'unit_kerja', 'ruangan'],
-          'Unit Layanan RSAB',
-        );
-        final pelaporRaw = _readRaw(
-          raw,
-          const ['pic_internal', 'pic_eksternal', 'pic', 'nama_pengusul'],
-          'Pelapor RSAB',
-        );
-        final phoneRaw = _readRaw(raw, const ['no_telepon', 'no_telpon', 'telepon'], '-');
-        final judulRaw = _readRaw(raw, const ['kerusakan', 'judul_kerusakan', 'permintaan'], 'Tiket Komplain IT');
-        final ketRaw = _readRaw(raw, const ['keterangan', 'deskripsi'], 'Tidak ada keterangan tambahan.');
-        final tglRaw = _readRaw(raw, const ['created_at', 'tanggal', 'tanggal_dibuat'], 'Hari ini');
-        final teknisiRaw = _readRaw(raw, const ['teknisi', 'nama_teknisi'], '');
-        final assignedIds = (raw['assigned_teknisi_ids'] as List? ?? [])
-            .map((e) => int.tryParse(e.toString()) ?? 0)
-            .where((id) => id > 0)
-            .toList();
-        final expiresRaw = raw['expires_at']?.toString();
-        appended.add(
-          AdminTicket(
-            ticketNo: ticketNo,
-            jenis: 'Komplain',
-            judul: judulRaw,
-            unitKerja: unitRaw,
-            pelapor: pelaporRaw,
-            noTelepon: phoneRaw,
-            keterangan: ketRaw,
-            tanggal: tglRaw,
-            status: statusRaw,
-            teknisi: teknisiRaw.isEmpty ? null : teknisiRaw,
-            assignedTeknisiIds: assignedIds,
-            completedBy: raw['completed_by']?.toString(),
-            pendingNote: raw['pending_note']?.toString(),
-            pendingNoteBy: raw['pending_note_by']?.toString(),
-            expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
-            remainingSeconds: (raw['remaining_seconds'] as num?)?.toInt() ?? 0,
-            isExpired: raw['is_expired'] == true || statusRaw.toLowerCase().contains('hangus'),
-            prioritas: _localPrioritasByTicket[ticketNo] ?? 'Normal',
-            periodMonth: _parseTicketMonth(tglRaw),
-            logs: _localLogsByTicket[ticketNo] ??
-                [
-                  AdminLogEntry(
-                    status: statusRaw,
-                    teknisi: teknisiRaw.isEmpty ? 'Belum Ditugaskan' : teknisiRaw,
-                    catatan: 'Data komplain dimuat dari halaman $nextPage.',
-                    waktu: tglRaw,
-                  ),
-                ],
-          ),
-        );
+        existingNos.add(parsed.ticketNo);
+        appended.add(parsed);
       }
       state = state.copyWith(
         tickets: [...state.tickets, ...appended],
@@ -521,114 +661,13 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       final liveTickets = <AdminTicket>[];
 
       for (final item in listResult.items) {
-        final raw = item.raw;
-        final ticketNo = item.ticketNo.isNotEmpty
-            ? item.ticketNo
-            : _readRaw(raw, const ['no_tiket', 'ticketNo'], '-');
-        if (ticketNo == '-' || ticketNo.isEmpty) continue;
-
-        final statusRaw = _statusNameFromId(
-          raw['status_id'],
-          _readRaw(raw, const ['status', 'status_name', 'nama_status'], ''),
+        final parsed = _parseKomplainItem(
+          item,
+          logNote: 'Data disinkronkan real-time dari database server.',
         );
-        final unitRaw = _readRaw(
-          raw,
-          const [
-            'unit_kerja_internal',
-            'lokasi_external',
-            'unit_kerja',
-            'ruangan',
-          ],
-          'Unit Layanan RSAB',
-        );
-        final pelaporRaw = _readRaw(
-          raw,
-          const ['pic_internal', 'pic_eksternal', 'pic', 'nama_pengusul'],
-          'Pelapor RSAB',
-        );
-        final phoneRaw = _readRaw(
-          raw,
-          const ['no_telepon', 'no_telpon', 'telepon'],
-          '-',
-        );
-        final judulRaw = _readRaw(
-          raw,
-          const ['kerusakan', 'judul_kerusakan', 'permintaan'],
-          'Tiket Komplain IT',
-        );
-        final ketRaw = _readRaw(
-          raw,
-          const ['keterangan', 'deskripsi'],
-          'Tidak ada keterangan tambahan.',
-        );
-        final tglRaw = _readRaw(
-          raw,
-          const ['created_at', 'tanggal', 'tanggal_dibuat'],
-          'Hari ini',
-        );
-        final teknisiRaw = _readRaw(
-          raw,
-          const ['teknisi', 'nama_teknisi'],
-          '',
-        );
-
-        final assignedIds = (raw['assigned_teknisi_ids'] as List? ?? [])
-            .map((e) => int.tryParse(e.toString()))
-            .whereType<int>()
-            .toList();
-        final ratingTeknisi = (raw['rating_teknisi'] as List? ?? [])
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-        final expiresAtRaw = raw['expires_at']?.toString();
-        final savedLogs = _localLogsByTicket[ticketNo];
-        liveTickets.add(
-          AdminTicket(
-            ticketNo: ticketNo,
-            jenis: 'Komplain',
-            unitKerja: unitRaw,
-            pelapor: pelaporRaw,
-            noTelepon: phoneRaw,
-            judul: judulRaw,
-            keterangan: ketRaw,
-            tanggal: tglRaw,
-            status: statusRaw,
-            statusId: (raw['status_id'] as num?)?.toInt() ?? 1,
-            displayStatus: raw['display_status']?.toString(),
-            kategori: raw['permintaan']?.toString() ?? '',
-            myAssignId: (raw['my_assign_id'] as num?)?.toInt(),
-            canStartProcess: raw['can_start_process'] == true,
-            canFinishMyAssignment: raw['can_finish_my_assignment'] == true,
-            teknisi:
-                teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
-            assignedTeknisiIds: assignedIds,
-            completedBy: raw['completed_by']?.toString(),
-            selesaiAt: raw['selesai_at']?.toString(),
-            pendingNote: raw['pending_note']?.toString(),
-            pendingNoteBy: raw['pending_note_by']?.toString(),
-            pendingAt: raw['pending_at']?.toString(),
-            expiresAt:
-                expiresAtRaw != null ? DateTime.tryParse(expiresAtRaw) : null,
-            remainingSeconds:
-                (raw['remaining_seconds'] as num?)?.toInt() ?? 0,
-            isExpired: raw['is_expired'] == true ||
-                statusRaw.toLowerCase().contains('hangus'),
-            ratingTeknisi: ratingTeknisi,
-            prioritas: _localPrioritasByTicket[ticketNo] ?? 'Normal',
-            periodMonth: _parseTicketMonth(tglRaw),
-            logs: [
-              ...?savedLogs,
-              AdminLogEntry(
-                status: statusRaw,
-                teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
-                    ? 'Belum Ditugaskan'
-                    : teknisiRaw,
-                catatan: 'Data disinkronkan real-time dari database server.',
-                waktu: tglRaw,
-              ),
-            ],
-          ),
-        );
+        if (parsed != null) {
+          liveTickets.add(parsed);
+        }
       }
 
       final rawPermintaans = overallDash.raw['latest_permintaans'];
@@ -704,11 +743,13 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
           .toList();
 
       _lastSyncAt = DateTime.now();
+      final currentUid = ref.read(authSessionProvider).userId;
       state = state.copyWith(
         tickets: liveTickets,
         unitFilterOptions: ['Semua Unit', ...sortedUnits],
         remoteDashboard: remoteDash,
         liveTeknisiList: liveTechs,
+        currentUserId: currentUid,
         syncedFromApi: true,
         isRefreshing: false,
         lastSyncedAt: _lastSyncAt,
@@ -716,6 +757,9 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
         komplainLastPage: listResult.lastPage,
         isLoadingMoreTickets: false,
       );
+      if (state.selectedKomplainTab == 'histori') {
+        await loadMyHistoryTickets();
+      }
       return true;
     } catch (_) {
       if (!ref.mounted) return false;
@@ -948,6 +992,38 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       return e.message;
     } catch (_) {
       return 'Gagal menyimpan catatan kendala. Periksa koneksi jaringan.';
+    }
+  }
+
+  /// Teknisi bergabung menangani tiket komplain yang masih berjalan
+  /// (`Ditugaskan` / `Proses` / `Pending`).
+  Future<String?> joinTicket({required AdminTicket ticket}) async {
+    if (!state.syncedFromApi) {
+      final session = ref.read(authSessionProvider);
+      final me = session.displayName.trim().isNotEmpty
+          ? session.displayName.trim()
+          : 'Teknisi IT';
+      final existing = ticket.assignedTeknisiNames;
+      if (!existing.contains(me)) {
+        ticket.teknisi = [...existing, me].join(', ');
+      }
+      if (session.userId > 0 && !ticket.assignedTeknisiIds.contains(session.userId)) {
+        ticket.assignedTeknisiIds = [...ticket.assignedTeknisiIds, session.userId];
+      }
+      ticket.canJoin = false;
+      ticket.myAssignId = -1;
+      state = state.copyWith(tickets: List<AdminTicket>.from(state.tickets));
+      return null;
+    }
+    try {
+      await _api.joinKomplain(ticket.ticketNo);
+      if (!ref.mounted) return null;
+      await loadAdminData(showFeedback: false, force: true);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Gagal bergabung menangani tiket. Periksa koneksi jaringan.';
     }
   }
 

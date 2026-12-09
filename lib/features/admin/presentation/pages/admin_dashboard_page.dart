@@ -81,14 +81,6 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     'Sistem Aplikasi',
   ];
 
-  static const List<(String key, String label)> _komplainTabOptions = [
-    ('semua', 'Semua'),
-    ('open', 'Open'),
-    ('ditugaskan', 'Ditugaskan'),
-    ('proses', 'Proses'),
-    ('histori', 'Histori'),
-  ];
-
   static const List<String> _prioritasOptions = [
     'Normal',
     'Tinggi',
@@ -476,111 +468,456 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     );
   }
 
+  String _formatShortTimestamp(dynamic raw) {
+    final text = raw?.toString().trim() ?? '';
+    if (text.isEmpty) return '';
+    final parsed = DateTime.tryParse(text);
+    if (parsed != null) {
+      final local = parsed.toLocal();
+      final dd = local.day.toString().padLeft(2, '0');
+      final mm = local.month.toString().padLeft(2, '0');
+      final hh = local.hour.toString().padLeft(2, '0');
+      final min = local.minute.toString().padLeft(2, '0');
+      return '$dd/$mm $hh:$min';
+    }
+    return text.length > 16 ? text.substring(0, 16) : text;
+  }
+
+  Widget _buildAssignedTechniciansSection(
+    BuildContext context, {
+    required AdminTicket ticket,
+    required Map<String, dynamic>? remoteDetail,
+    required int currentUserId,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    final rawRecords = (remoteDetail?['assign_records'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final records = rawRecords.isNotEmpty ? rawRecords : ticket.assignRecords;
+
+    final fallbackNames = <String>[];
+    if (records.isEmpty) {
+      final remoteTechs = remoteDetail?['teknisi'];
+      if (remoteTechs is List) {
+        for (final item in remoteTechs) {
+          final n = item is Map
+              ? (item['name']?.toString().trim() ?? '')
+              : item.toString().trim();
+          if (n.isNotEmpty && !fallbackNames.contains(n)) {
+            fallbackNames.add(n);
+          }
+        }
+      }
+      if (fallbackNames.isEmpty) {
+        fallbackNames.addAll(ticket.assignedTeknisiNames);
+      }
+    }
+
+    final totalCount = records.isNotEmpty ? records.length : fallbackNames.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.groups_2_outlined, size: 16, color: accent),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                totalCount > 0
+                    ? 'Teknisi yang Mengerjakan ($totalCount)'
+                    : 'Teknisi yang Mengerjakan',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (totalCount == 0)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'Belum ada teknisi yang ditugaskan.',
+              style: TextStyle(
+                fontSize: 12,
+                color: DashboardV2Tokens.subtitleText(context),
+              ),
+            ),
+          )
+        else if (records.isNotEmpty)
+          ...records.map((rec) {
+            final uid = int.tryParse(rec['user_id']?.toString() ?? '') ?? 0;
+            final name = rec['name']?.toString().trim() ?? 'Teknisi IT';
+            final isMe = currentUserId > 0 && uid == currentUserId;
+            final isEnd = int.tryParse(rec['is_end']?.toString() ?? '0') == 1;
+            final prosesAt = _formatShortTimestamp(rec['proses_at']);
+            final selesaiAt = _formatShortTimestamp(rec['selesai_at']);
+            final ratingVal = int.tryParse(rec['rating']?.toString() ?? '');
+
+            final String stateLabel;
+            final Color stateBg;
+            final Color stateFg;
+            if (isEnd) {
+              stateLabel = selesaiAt.isNotEmpty ? 'Selesai • $selesaiAt' : 'Selesai';
+              stateBg = isDark
+                  ? const Color(0xFF15803D).withValues(alpha: 0.28)
+                  : const Color(0xFFDCFCE7);
+              stateFg = isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
+            } else if (prosesAt.isNotEmpty) {
+              stateLabel = 'Mengerjakan • $prosesAt';
+              stateBg = isDark
+                  ? LiquidGlassTokens.kemenkesTeal.withValues(alpha: 0.28)
+                  : const Color(0xFFCCFBF1);
+              stateFg = isDark
+                  ? LiquidGlassTokens.kemenkesTurquoiseMedium
+                  : const Color(0xFF0F766E);
+            } else {
+              stateLabel = 'Menunggu Mulai';
+              stateBg = isDark
+                  ? const Color(0xFF0284C7).withValues(alpha: 0.24)
+                  : const Color(0xFFE0F2FE);
+              stateFg = isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1);
+            }
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.07)
+                    : Colors.white.withValues(alpha: 0.82),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: isMe
+                      ? LiquidGlassTokens.kemenkesTurquoise
+                          .withValues(alpha: isDark ? 0.55 : 0.45)
+                      : (isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : const Color(0xFFE2E8F0)),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.engineering_rounded, size: 16, color: accent),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                      ),
+                      if (isMe)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: LiquidGlassTokens.kemenkesTeal
+                                .withValues(alpha: isDark ? 0.30 : 0.14),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            'Anda',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? LiquidGlassTokens.kemenkesTurquoiseMedium
+                                  : LiquidGlassTokens.kemenkesTeal,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: stateBg,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          stateLabel,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: stateFg,
+                          ),
+                        ),
+                      ),
+                      if (ratingVal != null && ratingVal > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7)
+                                .withValues(alpha: isDark ? 0.22 : 0.90),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 12,
+                                color: Color(0xFFD97706),
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                '$ratingVal/5',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: isDark
+                                      ? const Color(0xFFFDE68A)
+                                      : const Color(0xFF92400E),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          })
+        else
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: fallbackNames
+                .map(
+                  (name) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : LiquidGlassTokens.kemenkesTurquoise
+                              .withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.engineering_rounded,
+                          size: 14,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+      ],
+    );
+  }
+
   Future<void> _showDetailHistoriDialog(AdminTicket ticket) async {
+    final session = ref.read(authSessionProvider);
+    final isKomplain = ticket.jenis == 'Komplain';
+    final canJoin = isKomplain &&
+        !ticket.isExpired &&
+        session.isTechnician &&
+        !ticket.isAssignedToUser(session.userId) &&
+        (ticket.canJoin || [2, 3, 8].contains(ticket.statusId));
     final remoteDetailFuture = _controller.fetchTicketDetail(ticket);
 
     await showGlassDialog<void>(
       context: context,
-      title: Text('#${ticket.ticketNo}'),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '#${ticket.ticketNo}',
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          TicketStatusBadge(status: ticket.effectiveStatus, compact: true),
+        ],
+      ),
       content: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 380),
+        constraints: const BoxConstraints(maxHeight: 420),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildDialogInfoRow('Jenis Tiket', ticket.jenis),
+              _buildDialogInfoRow(
+                'Jenis & Kategori',
+                ticket.kategori.trim().isNotEmpty && isKomplain
+                    ? '${ticket.jenis} • ${ticket.kategori}'
+                    : ticket.jenis,
+              ),
               _buildDialogInfoRow('Pelapor', ticket.pelapor),
               _buildDialogInfoRow('Unit / Ruangan', ticket.unitKerja),
               _buildDialogInfoRow('No. Telepon', ticket.noTelepon),
-              _buildDialogInfoRow(
-                'Teknisi IT',
-                ticket.teknisi ?? 'Belum Ditugaskan',
-              ),
+              _buildDialogInfoRow('Tanggal Dibuat', ticket.tanggal),
               _buildDialogInfoRow('Prioritas', ticket.prioritas),
-              _buildDialogInfoRow('Status Saat Ini', ticket.status),
               _buildDialogInfoRow('Judul / Layanan', ticket.judul),
               _buildDialogInfoRow('Keterangan', ticket.keterangan),
-              const Divider(height: 24),
-              Text(
-                'Histori Tindak Lanjut',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  color: DashboardV2Tokens.primaryText(context),
+              if (ticket.pendingNote != null &&
+                  ticket.pendingNote!.trim().isNotEmpty)
+                _buildDialogInfoRow(
+                  'Catatan Kendala Pending',
+                  '${ticket.pendingNote} (${ticket.pendingNoteBy ?? 'Teknisi'})',
                 ),
-              ),
-              const SizedBox(height: 10),
-              ...ticket.logs.map(
-                (log) => Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.white.withValues(alpha: 0.78),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white.withValues(alpha: 0.16)
-                          : Colors.white,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          TicketStatusBadge(status: log.status, compact: true),
-                          Text(
-                            log.waktu,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: DashboardV2Tokens.chevronColor(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Teknisi: ${log.teknisi}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: DashboardV2Tokens.primaryText(context),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        log.catatan,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: DashboardV2Tokens.subtitleText(context),
-                        ),
-                      ),
-                    ],
-                  ),
+              if (ticket.completedBy != null &&
+                  ticket.completedBy!.trim().isNotEmpty)
+                _buildDialogInfoRow(
+                  'Diselesaikan Oleh',
+                  '${ticket.completedBy}${ticket.selesaiAt != null ? ' • ${ticket.selesaiAt}' : ''}',
                 ),
-              ),
+              const Divider(height: 22),
               FutureBuilder<TicketDetail?>(
                 future: remoteDetailFuture,
                 builder: (context, snapshot) {
                   final remoteDetail = snapshot.data?.detail;
                   final remoteHistory = snapshot.data?.history;
-                  final detailFiles = (remoteDetail?['file_dukung_urls'] as List? ?? [])
-                      .whereType<Map>()
-                      .map((e) => Map<String, dynamic>.from(e))
-                      .toList();
-                  if ((remoteHistory == null || remoteHistory.isEmpty) &&
-                      detailFiles.isEmpty) {
-                    return const SizedBox.shrink();
-                  }
+                  final detailFiles =
+                      (remoteDetail?['file_dukung_urls'] as List? ?? [])
+                          .whereType<Map>()
+                          .map((e) => Map<String, dynamic>.from(e))
+                          .toList();
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (isKomplain) ...[
+                        _buildAssignedTechniciansSection(
+                          context,
+                          ticket: ticket,
+                          remoteDetail: remoteDetail,
+                          currentUserId: session.userId,
+                        ),
+                        const Divider(height: 22),
+                      ],
+                      Text(
+                        'Histori Tindak Lanjut',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          color: DashboardV2Tokens.primaryText(context),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ...ticket.logs.map(
+                        (log) => Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).brightness ==
+                                    Brightness.dark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.white.withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.white.withValues(alpha: 0.16)
+                                  : Colors.white,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  TicketStatusBadge(
+                                    status: log.status,
+                                    compact: true,
+                                  ),
+                                  Text(
+                                    log.waktu,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      color: DashboardV2Tokens.chevronColor(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Teknisi: ${log.teknisi}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: DashboardV2Tokens.primaryText(context),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                log.catatan,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color:
+                                      DashboardV2Tokens.subtitleText(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       if (detailFiles.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         Wrap(
@@ -590,17 +927,27 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             final name = f['name']?.toString() ?? 'Lampiran';
                             final url = f['url']?.toString() ?? '';
                             return ActionChip(
-                              avatar: const Icon(Icons.attach_file_rounded, size: 15),
-                              label: Text(name, style: const TextStyle(fontSize: 11.5)),
+                              avatar: const Icon(
+                                Icons.attach_file_rounded,
+                                size: 15,
+                              ),
+                              label: Text(
+                                name,
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
                               onPressed: url.isEmpty
                                   ? null
                                   : () async {
-                                      await Clipboard.setData(ClipboardData(text: url));
+                                      await Clipboard.setData(
+                                        ClipboardData(text: url),
+                                      );
                                       if (context.mounted) {
                                         showGlassSnackBar(
                                           context,
-                                          message: 'Tautan unduh "$name" disalin.',
-                                          backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+                                          message:
+                                              'Tautan unduh "$name" disalin.',
+                                          backgroundColor: LiquidGlassTokens
+                                              .accentGreenAccessible,
                                           icon: Icons.download_rounded,
                                         );
                                       }
@@ -615,22 +962,30 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                               item['status_name'] ??
                               item['nama_status'] ??
                               'Riwayat Server';
-                          final note = item['keterangan'] ?? item['catatan'] ?? '';
-                          final dt = item['created_at'] ?? item['tanggal'] ?? '';
-                          final histFiles = (item['file_urls'] as List? ?? [])
-                              .whereType<Map>()
-                              .map((e) => Map<String, dynamic>.from(e))
-                              .toList();
+                          final actor = item['user_name']?.toString().trim();
+                          final note =
+                              item['keterangan'] ?? item['catatan'] ?? '';
+                          final dt =
+                              item['created_at'] ?? item['tanggal'] ?? '';
+                          final histFiles =
+                              (item['file_urls'] as List? ?? [])
+                                  .whereType<Map>()
+                                  .map((e) => Map<String, dynamic>.from(e))
+                                  .toList();
+                          final actorPrefix = (actor != null && actor.isNotEmpty)
+                              ? ' • $actor'
+                              : '';
                           return Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '• $st ($dt) ${note.toString().isNotEmpty ? "- $note" : ""}',
+                                  '• $st$actorPrefix ($dt)${note.toString().isNotEmpty ? " - $note" : ""}',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: DashboardV2Tokens.subtitleText(context),
+                                    color:
+                                        DashboardV2Tokens.subtitleText(context),
                                   ),
                                 ),
                                 if (histFiles.isNotEmpty)
@@ -640,22 +995,36 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                                       spacing: 6,
                                       runSpacing: 4,
                                       children: histFiles.map((f) {
-                                        final name = f['name']?.toString() ?? 'Hasil';
+                                        final name =
+                                            f['name']?.toString() ?? 'Hasil';
                                         final url = f['url']?.toString() ?? '';
                                         return ActionChip(
-                                          avatar: const Icon(Icons.file_present_rounded, size: 14),
-                                          label: Text(name, style: const TextStyle(fontSize: 11)),
+                                          avatar: const Icon(
+                                            Icons.file_present_rounded,
+                                            size: 14,
+                                          ),
+                                          label: Text(
+                                            name,
+                                            style:
+                                                const TextStyle(fontSize: 11),
+                                          ),
                                           visualDensity: VisualDensity.compact,
                                           onPressed: url.isEmpty
                                               ? null
                                               : () async {
-                                                  await Clipboard.setData(ClipboardData(text: url));
+                                                  await Clipboard.setData(
+                                                    ClipboardData(text: url),
+                                                  );
                                                   if (context.mounted) {
                                                     showGlassSnackBar(
                                                       context,
-                                                      message: 'Tautan unduh "$name" disalin.',
-                                                      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
-                                                      icon: Icons.download_rounded,
+                                                      message:
+                                                          'Tautan unduh "$name" disalin.',
+                                                      backgroundColor:
+                                                          LiquidGlassTokens
+                                                              .accentGreenAccessible,
+                                                      icon: Icons
+                                                          .download_rounded,
                                                     );
                                                   }
                                                 },
@@ -676,29 +1045,56 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         ),
       ),
       actions: [
-        if (ticket.jenis == 'Komplain') ...[
+        if (canJoin) ...[
           Expanded(
             child: GlassButton(
               variant: GlassButtonVariant.glass,
               onPressed: () {
                 Navigator.pop(context);
-                _showEditKomplainDialog(ticket);
+                _showTindakLanjutSheet(ticket);
               },
-              label: 'Edit Data',
+              label: 'Tindak Lanjut',
             ),
           ),
           const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: GlassButton(
-            variant: GlassButtonVariant.primary,
-            onPressed: () {
-              Navigator.pop(context);
-              _showTindakLanjutSheet(ticket);
-            },
-            label: 'Tindak Lanjut',
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.primary,
+              icon: Icons.group_add_rounded,
+              onPressed: () {
+                Navigator.pop(context);
+                _confirmJoinTicket(ticket);
+              },
+              label: 'Gabung',
+            ),
           ),
-        ),
+        ] else ...[
+          if (isKomplain) ...[
+            Expanded(
+              child: GlassButton(
+                variant: GlassButtonVariant.glass,
+                onPressed: () {
+                  Navigator.pop(context);
+                  _showEditKomplainDialog(ticket);
+                },
+                label: 'Edit Data',
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.primary,
+              onPressed: ticket.isExpired
+                  ? null
+                  : () {
+                      Navigator.pop(context);
+                      _showTindakLanjutSheet(ticket);
+                    },
+              label: 'Tindak Lanjut',
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1241,7 +1637,29 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
   void _openFilteredTicketsFromStat(String statusFilter) {
     LiquidHaptics.selection();
-    _controller.setStatusFilter(statusFilter);
+    final session = ref.read(authSessionProvider);
+    final normalized = statusFilter.trim().toLowerCase();
+    switch (normalized) {
+      case 'dibuat':
+        _controller.setKomplainTab('open');
+        break;
+      case 'ditugaskan':
+        _controller.setKomplainTab('ditugaskan');
+        break;
+      case 'proses':
+      case 'pending':
+        _controller.setKomplainTab('proses');
+        _controller.setStatusFilter(statusFilter);
+        break;
+      case 'menunggu rating':
+      case 'selesai':
+        _controller.setKomplainTab(session.isAdmin ? 'semua' : 'histori');
+        _controller.setStatusFilter(statusFilter);
+        break;
+      default:
+        _controller.setKomplainTab(session.isAdmin ? 'semua' : 'open');
+        _controller.setStatusFilter('Semua Status');
+    }
     setState(() {
       _activeSection = AdminSection.listPermintaan;
       _currentTabIndex = 1;
@@ -2745,6 +3163,55 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     AdminDashboardState adminState,
     List<AdminTicket> filtered,
   ) {
+    final session = ref.watch(authSessionProvider);
+    final activeTab = adminState.selectedKomplainTab;
+    final tabOptions = <(String key, String label, int count)>[
+      ('open', 'Open', adminState.openTabCount),
+      ('ditugaskan', 'Ditugaskan', adminState.ditugaskanTabCount),
+      ('proses', 'Proses', adminState.prosesTabCount),
+      ('histori', 'Histori', adminState.myHistoryTabCount),
+      if (session.isAdmin) ('semua', 'Semua', adminState.tickets.length),
+    ];
+    final showStatusDropdown =
+        activeTab == 'histori' || activeTab == 'semua';
+
+    final (listHeading, listHint) = switch (activeTab) {
+      'open' => (
+          'Tiket Baru (${filtered.length})',
+          'Siap ditugaskan ke teknisi',
+        ),
+      'ditugaskan' => (
+          'Tiket Ditugaskan (${filtered.length})',
+          'Semua teknisi dapat lihat & gabung',
+        ),
+      'proses' => (
+          'Tiket Berjalan (${filtered.length})',
+          'Semua teknisi dapat lihat & gabung',
+        ),
+      'histori' => (
+          'Riwayat Tugas Saya (${filtered.length})',
+          'Khusus tiket yang pernah Anda kerjakan',
+        ),
+      _ => (
+          'Semua Tiket (${filtered.length})',
+          'Monitoring seluruh tim IT',
+        ),
+    };
+
+    final emptyTitle = switch (activeTab) {
+      'open' => 'Belum ada tiket baru yang menunggu penugasan',
+      'ditugaskan' => 'Tidak ada tiket berstatus Ditugaskan',
+      'proses' => 'Tidak ada tiket yang sedang berjalan',
+      'histori' => 'Belum ada riwayat tiket yang pernah Anda kerjakan',
+      _ => 'Tidak ada tiket sesuai filter',
+    };
+
+    final hasActiveCustomFilter =
+        adminState.selectedStatusFilter != 'Semua Status' ||
+            adminState.selectedUnitFilter != 'Semua Unit' ||
+            adminState.selectedKategoriFilter != 'Semua Kategori' ||
+            adminState.searchQuery.isNotEmpty;
+
     return [
       // Card Pencarian & Filter (BackdropFilter aktif #1/2)
       LiquidStaggeredEntrance(
@@ -2783,12 +3250,14 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: _komplainTabOptions.map((tab) {
-                    final isSelected = adminState.selectedKomplainTab == tab.$1;
+                  children: tabOptions.map((tab) {
+                    final isSelected = activeTab == tab.$1;
+                    final chipLabel =
+                        tab.$3 > 0 ? '${tab.$2} (${tab.$3})' : tab.$2;
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: GlassChip(
-                        label: tab.$2,
+                        label: chipLabel,
                         selected: isSelected,
                         onSelected: (_) {
                           LiquidHaptics.selection();
@@ -2802,9 +3271,62 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               const SizedBox(height: 10),
               LayoutBuilder(
                 builder: (context, constraints) {
+                  final unitDropdown = GlassDropdownTrigger(
+                    key: const ValueKey('admin-filter-unit-dropdown'),
+                    label: adminState.selectedUnitFilter,
+                    prefixIcon: Icons.apartment_rounded,
+                    isActive: adminState.selectedUnitFilter != 'Semua Unit',
+                    semanticLabel:
+                        'Filter Unit Kerja: ${adminState.selectedUnitFilter}',
+                    onTap: () => _showUnitFilterSheet(adminState),
+                  );
+
+                  final kategoriDropdown = GlassDropdownField<String>(
+                    fieldKey: const ValueKey('admin-filter-kategori-dropdown'),
+                    value: _kategoriOptions
+                            .contains(adminState.selectedKategoriFilter)
+                        ? adminState.selectedKategoriFilter
+                        : 'Semua Kategori',
+                    items: _kategoriOptions,
+                    prefixIcon: Icons.category_outlined,
+                    isActive:
+                        adminState.selectedKategoriFilter != 'Semua Kategori',
+                    onChanged: (val) {
+                      if (val == null) return;
+                      _controller.setKategoriFilter(val);
+                    },
+                  );
+
+                  if (!showStatusDropdown) {
+                    if (constraints.maxWidth < 280) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          unitDropdown,
+                          const SizedBox(height: 10),
+                          kategoriDropdown,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: unitDropdown),
+                        const SizedBox(width: 10),
+                        Expanded(child: kategoriDropdown),
+                      ],
+                    );
+                  }
+
                   final statusItems = <String>{
                     'Semua Status',
-                    ..._statusOptions,
+                    ...(activeTab == 'histori'
+                        ? const [
+                            'Selesai',
+                            'Menunggu Rating',
+                            'Selesai By User',
+                            'Batal',
+                          ]
+                        : _statusOptions),
                   }.toList();
                   final safeStatus =
                       statusItems.contains(adminState.selectedStatusFilter)
@@ -2823,55 +3345,28 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     },
                   );
 
-                  final unitDropdown = GlassDropdownTrigger(
-                    key: const ValueKey('admin-filter-unit-dropdown'),
-                    label: adminState.selectedUnitFilter,
-                    prefixIcon: Icons.apartment_rounded,
-                    isActive: adminState.selectedUnitFilter != 'Semua Unit',
-                    semanticLabel:
-                        'Filter Unit Kerja: ${adminState.selectedUnitFilter}',
-                    onTap: () => _showUnitFilterSheet(adminState),
-                  );
-
-                  if (constraints.maxWidth < 280) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (constraints.maxWidth < 280) ...[
                         statusDropdown,
                         const SizedBox(height: 10),
                         unitDropdown,
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    children: [
-                      Expanded(child: statusDropdown),
-                      const SizedBox(width: 10),
-                      Expanded(child: unitDropdown),
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(child: statusDropdown),
+                            const SizedBox(width: 10),
+                            Expanded(child: unitDropdown),
+                          ],
+                        ),
+                      const SizedBox(height: 10),
+                      kategoriDropdown,
                     ],
                   );
                 },
               ),
-              const SizedBox(height: 10),
-              GlassDropdownField<String>(
-                fieldKey: const ValueKey('admin-filter-kategori-dropdown'),
-                value: _kategoriOptions.contains(adminState.selectedKategoriFilter)
-                    ? adminState.selectedKategoriFilter
-                    : 'Semua Kategori',
-                items: _kategoriOptions,
-                prefixIcon: Icons.category_outlined,
-                isActive: adminState.selectedKategoriFilter != 'Semua Kategori',
-                onChanged: (val) {
-                  if (val == null) return;
-                  _controller.setKategoriFilter(val);
-                },
-              ),
-              if (adminState.selectedStatusFilter != 'Semua Status' ||
-                  adminState.selectedUnitFilter != 'Semua Unit' ||
-                  adminState.selectedKategoriFilter != 'Semua Kategori' ||
-                  adminState.selectedKomplainTab != 'semua' ||
-                  adminState.searchQuery.isNotEmpty) ...[
+              if (hasActiveCustomFilter) ...[
                 const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,
@@ -2894,7 +3389,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         ),
       ),
 
-      const SizedBox(height: 22),
+      const SizedBox(height: 18),
 
       Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -2905,17 +3400,18 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
           Semantics(
             header: true,
             child: Text(
-              'Daftar Tiket Masuk (${filtered.length})',
+              listHeading,
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
                 color: DashboardV2Tokens.primaryText(context),
                 letterSpacing: -0.2,
               ),
             ),
           ),
           Text(
-            'Ketuk tiket untuk tindak lanjut',
+            listHint,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
@@ -2928,7 +3424,10 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       const SizedBox(height: 12),
 
       LiquidContentTransition(
-        child: adminState.isRefreshing
+        child: (adminState.isRefreshing ||
+                (activeTab == 'histori' &&
+                    adminState.isLoadingHistoryTab &&
+                    filtered.isEmpty))
             ? Skeletonizer(
                 key: const ValueKey('admin-skeleton'),
                 enabled: true,
@@ -2948,7 +3447,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               )
             : filtered.isEmpty
                 ? GlassSurface(
-                    key: const ValueKey('admin-empty'),
+                    key: ValueKey('admin-empty-$activeTab'),
                     variant: GlassSurfaceVariant.frosted,
                     tier: GlassSurfaceTier.simulated,
                     borderRadius: BorderRadius.circular(24),
@@ -2959,25 +3458,37 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     child: Column(
                       children: [
                         Icon(
-                          Icons.inbox_outlined,
+                          activeTab == 'histori'
+                              ? Icons.history_rounded
+                              : Icons.inbox_outlined,
                           size: 40,
                           color: DashboardV2Tokens.primaryIcon(context),
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Tidak ada tiket sesuai filter',
+                          emptyTitle,
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
                             color: DashboardV2Tokens.primaryText(context),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        GlassButton(
-                          variant: GlassButtonVariant.glass,
-                          onPressed: _resetFilters,
-                          label: 'Tampilkan Semua Tiket',
-                        ),
+                        if (hasActiveCustomFilter) ...[
+                          const SizedBox(height: 12),
+                          GlassButton(
+                            variant: GlassButtonVariant.glass,
+                            onPressed: _resetFilters,
+                            label: 'Reset Filter',
+                          ),
+                        ] else if (activeTab != 'open') ...[
+                          const SizedBox(height: 12),
+                          GlassButton(
+                            variant: GlassButtonVariant.glass,
+                            onPressed: () => _controller.setKomplainTab('open'),
+                            label: 'Lihat Tiket Open',
+                          ),
+                        ],
                       ],
                     ),
                   )
@@ -3189,30 +3700,90 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     );
   }
 
+  Future<void> _confirmJoinTicket(AdminTicket ticket) async {
+    final currentTechs = ticket.assignedTeknisiNames.isNotEmpty
+        ? ticket.assignedTeknisiNames.join(', ')
+        : 'Teknisi bertugas';
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: Text('Gabung Tangani #${ticket.ticketNo}?'),
+      content: Text(
+        'Anda akan ditambahkan ke tim penanganan tiket ini bersama $currentTechs. Lanjutkan?',
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            icon: Icons.group_add_rounded,
+            onPressed: () => Navigator.pop(context, true),
+            label: 'Ya, Gabung',
+          ),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    final err = await _controller.joinTicket(ticket: ticket);
+    if (!mounted) return;
+    if (err != null) {
+      showGlassSnackBar(
+        context,
+        message: err,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: 'Anda berhasil bergabung menangani tiket #${ticket.ticketNo}.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.group_add_rounded,
+    );
+  }
+
   Widget _buildTicketCard(AdminTicket ticket) {
     final session = ref.read(authSessionProvider);
     final isKomplain = ticket.jenis == 'Komplain';
+    final isMyTicket = isKomplain && ticket.isAssignedToUser(session.userId);
     final canStart = isKomplain && ticket.canStartProcess && !ticket.isExpired;
+    final canJoin = isKomplain &&
+        !ticket.isExpired &&
+        session.isTechnician &&
+        !isMyTicket &&
+        (ticket.canJoin || [2, 3, 8].contains(ticket.statusId));
     final canComplete = isKomplain &&
         !canStart &&
+        !canJoin &&
         (ticket.canFinishMyAssignment ||
             (!ticket.isClosedOrExpired &&
-                (session.userId == 0 ||
-                    ticket.assignedTeknisiIds.contains(session.userId))));
+                (session.userId == 0 || isMyTicket)));
+    final canPending = isKomplain &&
+        !ticket.isClosedOrExpired &&
+        (isMyTicket || session.isAdmin || session.userId == 0);
 
     return AdminTicketCard(
       ticket: ticket,
+      isMyTicket: isMyTicket,
       statusBgColor: _statusBgColor(ticket.effectiveStatus),
       statusTextColor: _statusTextColor(ticket.effectiveStatus),
       priorityBgColor: _priorityBgColor(ticket.prioritas),
       priorityTextColor: _priorityTextColor(ticket.prioritas),
       onTindakLanjut: () => _showTindakLanjutSheet(ticket),
       onDetailHistori: () => _showDetailHistoriDialog(ticket),
+      onJoinTicket: canJoin ? () => _confirmJoinTicket(ticket) : null,
       onStartProcess: canStart ? () => _confirmStartProcess(ticket) : null,
       onMarkComplete: canComplete ? () => _confirmCompleteTicket(ticket) : null,
-      onPendingNote: (isKomplain && !ticket.isClosedOrExpired)
-          ? () => _showPendingNoteDialog(ticket)
-          : null,
+      onPendingNote: canPending ? () => _showPendingNoteDialog(ticket) : null,
     );
   }
 }

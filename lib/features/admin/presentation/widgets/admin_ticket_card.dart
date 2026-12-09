@@ -18,6 +18,8 @@ class AdminTicketCard extends StatelessWidget {
     this.onStartProcess,
     this.onMarkComplete,
     this.onPendingNote,
+    this.onJoinTicket,
+    this.isMyTicket = false,
   });
 
   final AdminTicket ticket;
@@ -30,6 +32,8 @@ class AdminTicketCard extends StatelessWidget {
   final VoidCallback? onStartProcess;
   final VoidCallback? onMarkComplete;
   final VoidCallback? onPendingNote;
+  final VoidCallback? onJoinTicket;
+  final bool isMyTicket;
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +110,45 @@ class AdminTicketCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: DashboardV2Tokens.subtitleText(context),
                     ),
+                  ),
+                ),
+              if (isMyTicket && !ticket.isClosedOrExpired)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: LiquidGlassTokens.kemenkesTeal
+                        .withValues(alpha: isDark ? 0.28 : 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: LiquidGlassTokens.kemenkesTurquoise
+                          .withValues(alpha: isDark ? 0.45 : 0.30),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.verified_user_outlined,
+                        size: 11.5,
+                        color: isDark
+                            ? LiquidGlassTokens.kemenkesTurquoiseMedium
+                            : LiquidGlassTokens.kemenkesTeal,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Tugas Anda',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? LiquidGlassTokens.kemenkesTurquoiseMedium
+                              : LiquidGlassTokens.kemenkesTeal,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -215,6 +258,13 @@ class AdminTicketCard extends StatelessWidget {
               final largeText =
                   MediaQuery.textScalerOf(context).scale(14) > 17.5;
               final actionButtons = [
+                if (onJoinTicket != null && !ticket.isClosedOrExpired)
+                  GlassButton(
+                    variant: GlassButtonVariant.primary,
+                    icon: Icons.group_add_outlined,
+                    label: 'Gabung',
+                    onPressed: onJoinTicket,
+                  ),
                 if (onStartProcess != null && !ticket.isExpired)
                   GlassButton(
                     variant: GlassButtonVariant.primary,
@@ -245,7 +295,8 @@ class AdminTicketCard extends StatelessWidget {
                       : 'Tindak Lanjut';
               // AntiSlop: satu CTA primary dominan per kartu agar hierarki jelas.
               final hasPrimaryWorkflowCta =
-                  (onStartProcess != null && !ticket.isExpired) ||
+                  (onJoinTicket != null && !ticket.isClosedOrExpired) ||
+                      (onStartProcess != null && !ticket.isExpired) ||
                       (onMarkComplete != null && !ticket.isClosedOrExpired);
               final followUpVariant = hasPrimaryWorkflowCta
                   ? GlassButtonVariant.glass

@@ -44,8 +44,11 @@ class AdminTicket {
     this.displayStatus,
     this.kategori = '',
     this.myAssignId,
+    this.myIsEnd,
     this.canStartProcess = false,
     this.canFinishMyAssignment = false,
+    this.canJoin = false,
+    this.assignRecords = const [],
     this.completedBy,
     this.selesaiAt,
     this.pendingNote,
@@ -77,8 +80,11 @@ class AdminTicket {
   String? displayStatus;
   String kategori;
   int? myAssignId;
+  int? myIsEnd;
   bool canStartProcess;
   bool canFinishMyAssignment;
+  bool canJoin;
+  List<Map<String, dynamic>> assignRecords;
   String? teknisi;
   List<int> assignedTeknisiIds;
   String? completedBy;
@@ -112,6 +118,53 @@ class AdminTicket {
         st == 'ditolak' ||
         st.contains('hangus') ||
         st.contains('expired');
+  }
+
+  bool isAssignedToUser(int userId) {
+    if (myAssignId != null) return true;
+    if (userId > 0 && assignedTeknisiIds.contains(userId)) return true;
+    if (userId > 0) {
+      for (final rec in assignRecords) {
+        final uid = int.tryParse(rec['user_id']?.toString() ?? '') ?? 0;
+        if (uid == userId) return true;
+      }
+    }
+    return false;
+  }
+
+  bool get isHistoryStatus {
+    if (canFinishMyAssignment) return false;
+    if (myIsEnd == 0 && statusId == 4) return false;
+    final st = status.toLowerCase();
+    return isExpired ||
+        [4, 5, 6, 7].contains(statusId) ||
+        st == 'selesai' ||
+        st == 'selesai tl' ||
+        st == 'selesai by user' ||
+        st == 'batal' ||
+        st == 'ditolak' ||
+        st.contains('hangus') ||
+        st.contains('expired');
+  }
+
+  /// Daftar nama lengkap seluruh teknisi yang tercatat mengerjakan tiket.
+  List<String> get assignedTeknisiNames {
+    final names = <String>[];
+    for (final rec in assignRecords) {
+      final n = rec['name']?.toString().trim() ?? '';
+      if (n.isNotEmpty && !names.contains(n)) {
+        names.add(n);
+      }
+    }
+    if (names.isEmpty && teknisi != null && teknisi!.trim().isNotEmpty) {
+      for (final part in teknisi!.split(',')) {
+        final clean = part.trim();
+        if (clean.isNotEmpty && clean != '-' && !names.contains(clean)) {
+          names.add(clean);
+        }
+      }
+    }
+    return names;
   }
 }
 

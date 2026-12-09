@@ -353,5 +353,236 @@ void main() {
       expect(ticket.effectiveStatus, 'Menunggu Rating');
       expect(ticket.isClosedOrExpired, isTrue);
     });
+
+    test(
+      'AdminDashboardController defaults to Open, shows ongoing tickets for all technicians to join, and scopes Histori strictly to current user',
+      () async {
+        final now = DateTime.now();
+        final mm = now.month.toString().padLeft(2, '0');
+        var joined = false;
+
+        final adapter = _StubAdapter((options) async {
+          final path = options.path.replaceFirst(RegExp(r'^/'), '');
+          if (path == 'komplain' && options.queryParameters['tab'] == 'histori') {
+            return _jsonResponse({
+              'data': [
+                {
+                  'id': 204,
+                  'ticket_no': 'KMP-HIST-ME',
+                  'unit_kerja': 'IGD',
+                  'permintaan': 'Hardware',
+                  'pic': 'Ns. Rini',
+                  'kerusakan': 'Mouse rusak',
+                  'keterangan': 'Sudah diganti',
+                  'status_id': 4,
+                  'status': 'Selesai',
+                  'my_assign_id': 91,
+                  'my_is_end': 1,
+                  'assigned_teknisi_ids': [9],
+                  'assign_records': [
+                    {
+                      'assign_id': 91,
+                      'user_id': 9,
+                      'name': 'Budi Santoso',
+                      'proses_at': '2026-12-09T08:00:00Z',
+                      'selesai_at': '2026-12-09T08:20:00Z',
+                      'is_end': 1,
+                    },
+                  ],
+                  'teknisi': [
+                    {'id': 9, 'name': 'Budi Santoso'},
+                  ],
+                  'created_at': '${now.year}-$mm-08 08:00:00',
+                },
+              ],
+              'meta': {'current_page': 1, 'last_page': 1, 'total': 1},
+            });
+          }
+          if (path == 'komplain') {
+            return _jsonResponse({
+              'data': [
+                {
+                  'id': 201,
+                  'ticket_no': 'KMP-OPEN-1',
+                  'unit_kerja': 'Poli Anak',
+                  'permintaan': 'Hardware',
+                  'pic': 'dr. Santi',
+                  'kerusakan': 'Monitor gelap',
+                  'keterangan': 'Baru dilaporkan',
+                  'status_id': 1,
+                  'status': 'Dibuat',
+                  'assigned_teknisi_ids': [],
+                  'assign_records': [],
+                  'created_at': '${now.year}-$mm-09 09:00:00',
+                },
+                {
+                  'id': 202,
+                  'ticket_no': 'KMP-PROSES-OTHER',
+                  'unit_kerja': 'Farmasi',
+                  'permintaan': 'Jaringan',
+                  'pic': 'Apt. Nia',
+                  'kerusakan': 'Switch hang',
+                  'keterangan': 'Sedang dicek Andi',
+                  'status_id': 2,
+                  'status': 'Proses',
+                  'can_join': !joined,
+                  'my_assign_id': joined ? 88 : null,
+                  'my_is_end': joined ? 0 : null,
+                  'can_finish_my_assignment': joined,
+                  'assigned_teknisi_ids': joined ? [7, 9] : [7],
+                  'assign_records': [
+                    {
+                      'assign_id': 50,
+                      'user_id': 7,
+                      'name': 'Andi Pratama',
+                      'proses_at': '2026-12-09T09:10:00Z',
+                      'is_end': 0,
+                    },
+                    if (joined)
+                      {
+                        'assign_id': 88,
+                        'user_id': 9,
+                        'name': 'Budi Santoso',
+                        'proses_at': '2026-12-09T09:15:00Z',
+                        'is_end': 0,
+                      },
+                  ],
+                  'teknisi': [
+                    {'id': 7, 'name': 'Andi Pratama'},
+                    if (joined) {'id': 9, 'name': 'Budi Santoso'},
+                  ],
+                  'created_at': '${now.year}-$mm-09 09:05:00',
+                },
+                {
+                  'id': 203,
+                  'ticket_no': 'KMP-HIST-OTHER',
+                  'unit_kerja': 'Lab',
+                  'permintaan': 'Software',
+                  'pic': 'Analis Lab',
+                  'kerusakan': 'Login error',
+                  'keterangan': 'Selesai oleh Andi',
+                  'status_id': 4,
+                  'status': 'Selesai',
+                  'assigned_teknisi_ids': [7],
+                  'assign_records': [
+                    {
+                      'assign_id': 60,
+                      'user_id': 7,
+                      'name': 'Andi Pratama',
+                      'proses_at': '2026-12-09T07:00:00Z',
+                      'selesai_at': '2026-12-09T07:30:00Z',
+                      'is_end': 1,
+                    },
+                  ],
+                  'teknisi': [
+                    {'id': 7, 'name': 'Andi Pratama'},
+                  ],
+                  'created_at': '${now.year}-$mm-09 07:00:00',
+                },
+              ],
+              'meta': {'current_page': 1, 'last_page': 1, 'total': 3},
+            });
+          }
+          if (path == 'komplain/KMP-PROSES-OTHER/join') {
+            joined = true;
+            return _jsonResponse({'data': {'ticket_no': 'KMP-PROSES-OTHER'}});
+          }
+          if (path == 'options') {
+            return _jsonResponse({
+              'data': {'units': ['IGD', 'Farmasi'], 'rooms': [], 'teknisi': []},
+            });
+          }
+          if (path == 'admin/dashboard-komplain') {
+            return _jsonResponse({
+              'data': {
+                'bulan': '${now.year}-$mm',
+                'summary': {
+                  'dibuat': 1,
+                  'ditugaskan': 0,
+                  'proses': 1,
+                  'pending': 0,
+                  'menunggu_ulasan': 0,
+                  'selesai': 2,
+                  'total': 4,
+                },
+                'teknisi_performa': [],
+                'teknisi_list': [
+                  {'id': 7, 'name': 'Andi Pratama'},
+                  {'id': 9, 'name': 'Budi Santoso'},
+                ],
+                'statuses': [],
+              },
+            });
+          }
+          if (path == 'dashboard') {
+            return _jsonResponse({'data': {'latest_permintaans': []}});
+          }
+          return _jsonResponse({'data': {}});
+        });
+
+        final client = _client(adapter);
+        final container = ProviderContainer(
+          overrides: [
+            apiClientProvider.overrideWithValue(client),
+            apiServiceProvider.overrideWithValue(ApiService(apiClient: client)),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authSessionProvider.notifier).signIn(
+              username: 'teknisi2',
+              displayName: 'Budi Santoso',
+              userId: 9,
+              isAdmin: false,
+              isTeknisi: 1,
+              token: 'tok_budi',
+              expiresAt: DateTime.now().add(const Duration(hours: 8)),
+              rememberMe: false,
+            );
+        final sub =
+            container.listen(adminDashboardControllerProvider, (_, __) {});
+        addTearDown(sub.close);
+
+        final ctrl = container.read(adminDashboardControllerProvider.notifier);
+        await ctrl.loadAdminData(showFeedback: false, force: true);
+
+        // Default tab = Open -> hanya tiket baru
+        var state = container.read(adminDashboardControllerProvider);
+        expect(state.selectedKomplainTab, 'open');
+        expect(state.filteredTickets.map((t) => t.ticketNo), ['KMP-OPEN-1']);
+
+        // Tab Proses -> tiket berjalan milik teknisi lain tetap tampil agar bisa Join
+        ctrl.setKomplainTab('proses');
+        state = container.read(adminDashboardControllerProvider);
+        expect(
+          state.filteredTickets.map((t) => t.ticketNo),
+          ['KMP-PROSES-OTHER'],
+        );
+        final ongoing = state.filteredTickets.single;
+        expect(ongoing.canJoin, isTrue);
+        expect(ongoing.assignedTeknisiNames, ['Andi Pratama']);
+
+        // Teknisi Budi klik Gabung -> assign_records memuat Andi & Budi
+        final joinErr = await ctrl.joinTicket(ticket: ongoing);
+        expect(joinErr, isNull);
+        state = container.read(adminDashboardControllerProvider);
+        final afterJoin = state.filteredTickets.single;
+        expect(afterJoin.canJoin, isFalse);
+        expect(afterJoin.isAssignedToUser(9), isTrue);
+        expect(
+          afterJoin.assignedTeknisiNames,
+          ['Andi Pratama', 'Budi Santoso'],
+        );
+
+        // Tab Histori -> hanya tiket selesai yang pernah dikerjakan Budi, BUKAN tiket Andi
+        ctrl.setKomplainTab('histori');
+        await ctrl.loadMyHistoryTickets();
+        state = container.read(adminDashboardControllerProvider);
+        expect(state.filteredTickets.map((t) => t.ticketNo), ['KMP-HIST-ME']);
+        expect(
+          state.filteredTickets.any((t) => t.ticketNo == 'KMP-HIST-OTHER'),
+          isFalse,
+        );
+      },
+    );
   });
 }

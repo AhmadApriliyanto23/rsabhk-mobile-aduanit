@@ -84,6 +84,14 @@ class _HomePageState extends ConsumerState<_HomePageView> {
 
     _loadActiveAnnouncements();
 
+    final session = ref.read(authSessionProvider);
+    if (session.token.isNotEmpty) {
+      api.getProfile().then((freshProfile) {
+        if (!mounted) return;
+        ref.read(authSessionProvider.notifier).updateProfile(freshProfile);
+      }).catchError((_) {});
+    }
+
     // Khusus Teknisi IT, ringkasan dashboard berasal langsung dari antrean teknisi
     // (tidak perlu memanggil /dashboard umum agar pull-to-refresh menunggu data antrean).
     if (role == _HomeRole.teknisi) {

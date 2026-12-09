@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/display_name_formatter.dart';
 
 class UserProfile {
   const UserProfile({
@@ -27,19 +28,26 @@ class UserProfile {
   final bool isOnDuty;
   final bool profileCompleted;
 
+  bool get hasCompleteIdentity =>
+      name.trim().isNotEmpty &&
+      noTelepon.trim().isNotEmpty &&
+      (unitKerja.trim().isNotEmpty || ruangan.trim().isNotEmpty);
+
+  bool get isCompleteForAutofill => profileCompleted && hasCompleteIdentity;
+
   factory UserProfile.fromJson(Map<String, dynamic> map) {
     return UserProfile(
       id: (map['id'] as num?)?.toInt() ?? 0,
-      name: map['name']?.toString() ?? '',
+      name: cleanDisplayName(map['name']?.toString() ?? ''),
       username: map['username']?.toString() ?? '',
       email: map['email']?.toString() ?? '',
       jenisPelapor: map['jenis_pelapor']?.toString().isNotEmpty == true
           ? map['jenis_pelapor'].toString()
           : 'Internal',
-      unitKerja: map['unit_kerja']?.toString() ?? '',
-      ruangan: map['ruangan']?.toString() ?? '',
-      noTelepon: map['no_telepon']?.toString() ?? '',
-      extension: map['extension']?.toString() ?? '',
+      unitKerja: map['unit_kerja']?.toString().trim() ?? '',
+      ruangan: map['ruangan']?.toString().trim() ?? '',
+      noTelepon: map['no_telepon']?.toString().trim() ?? '',
+      extension: map['extension']?.toString().trim() ?? '',
       isOnDuty: map['is_on_duty'] == true,
       profileCompleted: map['profile_completed'] == true,
     );

@@ -43,6 +43,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
   bool _profileAutofilled = false;
   bool _showIdentityFields = true;
   bool _didInitProfile = false;
+  ProviderSubscription<AuthSession>? _sessionSub;
   RoomScanResult? _scannedRoom;
 
   final List<Map<String, dynamic>> daftarKategori = [
@@ -79,29 +80,89 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     super.didChangeDependencies();
     if (!_didInitProfile) {
       _didInitProfile = true;
-      _applyProfileFromSession();
+      _bindSessionProfile();
     }
   }
 
-  void _applyProfileFromSession() {
+  void _bindSessionProfile() {
     try {
       final hasScope =
           context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
               context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
                   null;
       if (!hasScope) return;
-      final session = ProviderScope.containerOf(context, listen: false)
-          .read(authSessionProvider);
+      final container = ProviderScope.containerOf(context, listen: false);
+      _applyProfileFromSession(container.read(authSessionProvider));
+      _sessionSub ??= container.listen<AuthSession>(
+        authSessionProvider,
+        (previous, next) {
+          if (!mounted) return;
+          if (previous?.profile != next.profile ||
+              previous?.displayName != next.displayName) {
+            setState(() => _applyProfileFromSession(next));
+          }
+        },
+      );
+    } catch (_) {}
+  }
+
+  void _applyProfileFromSession([AuthSession? explicitSession]) {
+    try {
+      AuthSession? resolved = explicitSession;
+      if (resolved == null) {
+        final hasScope =
+            context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+                context.findAncestorWidgetOfExactType<
+                        UncontrolledProviderScope>() !=
+                    null;
+        if (!hasScope) return;
+        resolved = ProviderScope.containerOf(context, listen: false)
+            .read(authSessionProvider);
+      }
+      final session = resolved;
+      if (session == null) return;
       final profile = session.profile;
-      if (profile != null && profile.profileCompleted) {
+      if (profile == null) {
+        if (namaPelaporController.text.isEmpty &&
+            session.displayName.trim().isNotEmpty) {
+          namaPelaporController.text = session.displayName.trim();
+        }
+        return;
+      }
+
+      if (profile.isCompleteForAutofill) {
         selectedJenisPelapor = profile.jenisPelapor;
-        unitKerjaController.text = profile.unitKerja;
-        ruanganController.text = profile.ruangan;
+        unitKerjaController.text = profile.unitKerja.isNotEmpty
+            ? profile.unitKerja
+            : profile.ruangan;
+        ruanganController.text = profile.ruangan.isNotEmpty
+            ? profile.ruangan
+            : profile.unitKerja;
         namaPelaporController.text = profile.name;
         noTeleponController.text = profile.noTelepon;
         extensionController.text = profile.extension;
         _profileAutofilled = true;
         _showIdentityFields = false;
+      } else {
+        // Profil belum lengkap -> pra-isi bagian yang sudah ada, tetapi tetap tampilkan form
+        selectedJenisPelapor = profile.jenisPelapor;
+        if (profile.name.isNotEmpty) {
+          namaPelaporController.text = profile.name;
+        }
+        if (profile.unitKerja.isNotEmpty) {
+          unitKerjaController.text = profile.unitKerja;
+        }
+        if (profile.ruangan.isNotEmpty) {
+          ruanganController.text = profile.ruangan;
+        }
+        if (profile.noTelepon.isNotEmpty) {
+          noTeleponController.text = profile.noTelepon;
+        }
+        if (profile.extension.isNotEmpty) {
+          extensionController.text = profile.extension;
+        }
+        _profileAutofilled = false;
+        _showIdentityFields = true;
       }
     } catch (_) {}
   }
@@ -149,6 +210,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
 
   @override
   void dispose() {
+    _sessionSub?.close();
     noTeleponController.dispose();
     extensionController.dispose();
     unitKerjaController.dispose();
@@ -168,6 +230,27 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
         icon: Icons.info_outline_rounded,
       );
       return;
+    }
+
+    if (!_showIdentityFields) {
+      final hasLocation = selectedJenisPelapor == 'Internal'
+          ? unitKerjaController.text.trim().isNotEmpty
+          : ruanganController.text.trim().isNotEmpty;
+      if (namaPelaporController.text.trim().isEmpty ||
+          noTeleponController.text.trim().isEmpty ||
+          !hasLocation) {
+        setState(() {
+          _profileAutofilled = false;
+          _showIdentityFields = true;
+        });
+        showGlassSnackBar(
+          context,
+          message:
+              'Data diri akun belum lengkap (Unit & No. Telepon wajib terisi). Silakan lengkapi terlebih dahulu.',
+          icon: Icons.info_outline_rounded,
+        );
+        return;
+      }
     }
 
     if (!_formKey.currentState!.validate()) return;
@@ -506,7 +589,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '${namaPelaporController.text} • ${unitKerjaController.text}',
+                                        [
+                                          namaPelaporController.text.trim(),
+                                          unitKerjaController.text.trim(),
+                                        ].where((s) => s.isNotEmpty).join(' • '),
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
@@ -514,9 +600,15 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                         ),
                                       ),
                                       Text(
-                                        '${ruanganController.text} • ${noTeleponController.text}',
+                                        [
+                                          ruanganController.text.trim(),
+                                          noTeleponController.text.trim(),
+                                        ].where((s) => s.isNotEmpty).join(' • '),
                                         style: TextStyle(
                                           fontSize: 11.5,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                           color: DashboardV2Tokens.subtitleText(context),
                                         ),
                                       ),

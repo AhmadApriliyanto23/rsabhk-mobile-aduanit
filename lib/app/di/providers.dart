@@ -60,7 +60,7 @@ class AuthSession {
       !isAdmin &&
       !isTechnician &&
       token.isNotEmpty &&
-      (profile == null || !profile!.profileCompleted);
+      (profile == null || !profile!.isCompleteForAutofill);
 
   AuthSession copyWith({
     bool? isAuthenticated,

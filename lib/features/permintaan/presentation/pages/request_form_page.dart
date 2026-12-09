@@ -10,6 +10,7 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class RequestFormPage extends StatefulWidget {
@@ -40,6 +41,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
   List<PlatformFile> selectedFiles = [];
   bool _isLoading = false;
   bool _didInitProfile = false;
+  bool _profileAutofilled = false;
+  bool _showIdentityFields = true;
+  ProviderSubscription<AuthSession>? _sessionSub;
   double _captchaTurns = 0;
   List<String>? _apiUnits;
   List<String>? _apiPermintaan;
@@ -139,42 +143,106 @@ class _RequestFormPageState extends State<RequestFormPage> {
     super.didChangeDependencies();
     if (!_didInitProfile) {
       _didInitProfile = true;
-      _applyProfileFromSession();
+      _bindSessionProfile();
     }
   }
 
-  void _applyProfileFromSession() {
+  void _bindSessionProfile() {
     try {
       final hasScope =
           context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
               context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
                   null;
       if (!hasScope) return;
-      final session = ProviderScope.containerOf(context, listen: false)
-          .read(authSessionProvider);
-      final profile = session.profile;
-      if (profile == null || !profile.profileCompleted) return;
+      final container = ProviderScope.containerOf(context, listen: false);
+      _applyProfileFromSession(container.read(authSessionProvider));
+      _sessionSub ??= container.listen<AuthSession>(
+        authSessionProvider,
+        (previous, next) {
+          if (!mounted) return;
+          if (previous?.profile != next.profile ||
+              previous?.displayName != next.displayName ||
+              previous?.email != next.email) {
+            setState(() => _applyProfileFromSession(next, true));
+          }
+        },
+      );
+    } catch (_) {}
+  }
 
-      if (namaController.text.isEmpty && profile.name.isNotEmpty) {
-        namaController.text = profile.name;
+  void _applyUnitFromProfile(String unitKerja) {
+    final cleanUnit = unitKerja.trim();
+    if (cleanUnit.isEmpty) return;
+    final units = _apiUnits ?? daftarUnit;
+    final exact = units.firstWhere(
+      (u) => u.toLowerCase() == cleanUnit.toLowerCase(),
+      orElse: () => '',
+    );
+    if (exact.isNotEmpty) {
+      selectedUnit = exact;
+      unitDisplayController.text = exact;
+      unitLainnyaController.clear();
+    } else {
+      selectedUnit = 'Lainnya';
+      unitDisplayController.text = 'Lainnya';
+      unitLainnyaController.text = cleanUnit;
+    }
+  }
+
+  void _applyProfileFromSession([
+    AuthSession? explicitSession,
+    bool overwrite = false,
+  ]) {
+    try {
+      AuthSession? resolved = explicitSession;
+      if (resolved == null) {
+        final hasScope =
+            context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+                context.findAncestorWidgetOfExactType<
+                        UncontrolledProviderScope>() !=
+                    null;
+        if (!hasScope) return;
+        resolved = ProviderScope.containerOf(context, listen: false)
+            .read(authSessionProvider);
       }
-      if (emailController.text.isEmpty && profile.email.isNotEmpty) {
-        emailController.text = profile.email;
+      final session = resolved;
+      if (session == null) return;
+      final profile = session.profile;
+      final resolvedName = (profile?.name.isNotEmpty ?? false)
+          ? profile!.name
+          : session.displayName.trim();
+      final resolvedEmail = (profile?.email.isNotEmpty ?? false)
+          ? profile!.email
+          : session.email.trim();
+      final resolvedPhone = profile?.noTelepon.trim() ?? '';
+      final resolvedUnit = (profile?.unitKerja.isNotEmpty ?? false)
+          ? profile!.unitKerja
+          : (profile?.ruangan ?? '');
+
+      if ((overwrite || namaController.text.isEmpty) &&
+          resolvedName.isNotEmpty) {
+        namaController.text = resolvedName;
       }
-      if (teleponController.text.isEmpty && profile.noTelepon.isNotEmpty) {
-        teleponController.text = profile.noTelepon;
+      if ((overwrite || emailController.text.isEmpty) &&
+          resolvedEmail.isNotEmpty) {
+        emailController.text = resolvedEmail;
       }
-      if (selectedUnit == null && profile.unitKerja.isNotEmpty) {
-        final units = _apiUnits ?? daftarUnit;
-        if (units.contains(profile.unitKerja)) {
-          selectedUnit = profile.unitKerja;
-          unitDisplayController.text = profile.unitKerja;
-        } else {
-          selectedUnit = 'Lainnya';
-          unitDisplayController.text = 'Lainnya';
-          unitLainnyaController.text = profile.unitKerja;
-        }
+      if ((overwrite || teleponController.text.isEmpty) &&
+          resolvedPhone.isNotEmpty) {
+        teleponController.text = resolvedPhone;
       }
+      if ((overwrite || selectedUnit == null) && resolvedUnit.isNotEmpty) {
+        _applyUnitFromProfile(resolvedUnit);
+      }
+
+      final canCollapse = profile != null &&
+          profile.isCompleteForAutofill &&
+          resolvedName.isNotEmpty &&
+          resolvedEmail.isNotEmpty &&
+          resolvedPhone.length >= 10 &&
+          resolvedUnit.isNotEmpty;
+      _profileAutofilled = canCollapse;
+      _showIdentityFields = !canCollapse;
     } catch (_) {}
   }
 
@@ -185,6 +253,10 @@ class _RequestFormPageState extends State<RequestFormPage> {
       setState(() {
         _apiUnits = options.units;
         _apiPermintaan = options.tipes;
+        if (selectedUnit == 'Lainnya' &&
+            unitLainnyaController.text.trim().isNotEmpty) {
+          _applyUnitFromProfile(unitLainnyaController.text.trim());
+        }
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -243,6 +315,28 @@ class _RequestFormPageState extends State<RequestFormPage> {
   }
 
   Future<void> submitForm() async {
+    if (!_showIdentityFields) {
+      final hasUnit = selectedUnit != null &&
+          (selectedUnit != 'Lainnya' ||
+              unitLainnyaController.text.trim().isNotEmpty);
+      if (!hasUnit ||
+          namaController.text.trim().isEmpty ||
+          emailController.text.trim().isEmpty ||
+          teleponController.text.trim().length < 10) {
+        setState(() {
+          _profileAutofilled = false;
+          _showIdentityFields = true;
+        });
+        showGlassSnackBar(
+          context,
+          message:
+              'Data diri akun belum lengkap (Unit, Email, & No. Telepon wajib terisi). Silakan lengkapi terlebih dahulu.',
+          icon: Icons.info_outline_rounded,
+        );
+        return;
+      }
+    }
+
     if (!_formKey.currentState!.validate()) return;
 
     if (selectedPermintaan == null) {
@@ -396,6 +490,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   @override
   void dispose() {
+    _sessionSub?.close();
     namaController.dispose();
     emailController.dispose();
     teleponController.dispose();
@@ -486,8 +581,98 @@ class _RequestFormPageState extends State<RequestFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // UNIT KERJA
-                        buildLabel('Unit Kerja'),
+                        if (_profileAutofilled && !_showIdentityFields) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7).withValues(
+                                alpha: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? 0.15
+                                    : 0.85,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: LiquidGlassTokens.accentGreenAccessible
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: LiquidGlassTokens.accentGreenAccessible,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        [
+                                          namaController.text.trim(),
+                                          selectedUnit == 'Lainnya'
+                                              ? unitLainnyaController.text.trim()
+                                              : (selectedUnit ?? '').trim(),
+                                        ].where((s) => s.isNotEmpty).join(' • '),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: DashboardV2Tokens.primaryText(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        [
+                                          emailController.text.trim(),
+                                          teleponController.text.trim(),
+                                        ].where((s) => s.isNotEmpty).join(' • '),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          color: DashboardV2Tokens.subtitleText(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    final updated =
+                                        await Navigator.push<UserProfile>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const ProfilePage(),
+                                      ),
+                                    );
+                                    if (updated != null && mounted) {
+                                      setState(
+                                        () => _applyProfileFromSession(
+                                          null,
+                                          true,
+                                        ),
+                                      );
+                                    } else if (mounted) {
+                                      setState(() => _showIdentityFields = true);
+                                    }
+                                  },
+                                  child: const Text('Ubah'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
+                        if (_showIdentityFields) ...[
+                          // UNIT KERJA
+                          buildLabel('Unit Kerja'),
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: unitDisplayController,
@@ -553,6 +738,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                         ),
 
                         const SizedBox(height: 18),
+                        ],
 
                         // JENIS PERMINTAAN (DropdownButtonFormField required by widget tests)
                         buildLabel('Jenis Permintaan'),
@@ -590,10 +776,11 @@ class _RequestFormPageState extends State<RequestFormPage> {
                           ),
                         ),
 
-                        const SizedBox(height: 18),
+                        if (_showIdentityFields) ...[
+                          const SizedBox(height: 18),
 
-                        // NAMA PENGUSUL
-                        buildLabel('Nama Pengusul'),
+                          // NAMA PENGUSUL
+                          buildLabel('Nama Pengusul'),
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: namaController,
@@ -670,6 +857,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                             },
                           ),
                         ),
+                        ],
 
                         const SizedBox(height: 18),
 

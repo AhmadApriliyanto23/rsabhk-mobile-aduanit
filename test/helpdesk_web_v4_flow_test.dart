@@ -10,6 +10,9 @@ import 'package:req_rsab/core/ui/components/ticket_status_badge.dart';
 import 'package:req_rsab/core/utils/display_name_formatter.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
 import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
+import 'package:req_rsab/features/auth/data/auth_repository.dart';
+import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
+import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class _StubAdapter implements HttpClientAdapter {
@@ -699,6 +702,105 @@ void main() {
         await ctrl.loadMyHistoryTickets();
         state = container.read(adminDashboardControllerProvider);
         expect(state.filteredTickets.map((t) => t.ticketNo), ['R00000008']);
+      },
+    );
+
+    testWidgets(
+      'ProfilePage persists & hydrates profile fields and KomplainFormPage auto-fills only when complete',
+      (WidgetTester tester) async {
+        // 1. Profil kosong noTelepon -> tidak boleh dianggap lengkap untuk autofill
+        const incompleteProfile = UserProfile(
+          id: 4,
+          name: 'Ns. Rina Kusuma',
+          unitKerja: '',
+          ruangan: '',
+          noTelepon: '',
+          profileCompleted: true,
+        );
+        expect(incompleteProfile.isCompleteForAutofill, isFalse);
+
+        var savedProfile = <String, dynamic>{
+          'id': 4,
+          'name': 'Ns. Rina Kusuma',
+          'username': 'unit',
+          'email': 'unit.farmasi@rsabhk.co.id',
+          'jenis_pelapor': 'Internal',
+          'unit_kerja': 'Instalasi Farmasi',
+          'ruangan': 'Ruang Teratai Lt. 3',
+          'no_telepon': '081234567890',
+          'extension': '1204',
+          'profile_completed': true,
+        };
+
+        final adapter = _StubAdapter((options) async {
+          final path = options.path.replaceFirst(RegExp(r'^/'), '');
+          if (path == 'profile' && options.method == 'GET') {
+            return _jsonResponse({'data': savedProfile});
+          }
+          if (path == 'profile' && options.method == 'PUT') {
+            final body = Map<String, dynamic>.from(options.data as Map);
+            savedProfile = {
+              ...savedProfile,
+              'name': body['name'],
+              'jenis_pelapor': body['jenis_pelapor'],
+              'unit_kerja': body['unit_kerja'],
+              'ruangan': body['ruangan'],
+              'no_telepon': body['no_telepon'],
+              'extension': body['extension'] ?? '',
+              'profile_completed': true,
+            };
+            return _jsonResponse({'data': savedProfile});
+          }
+          return _jsonResponse({'data': {}});
+        });
+
+        final client = _client(adapter);
+        final container = ProviderContainer(
+          overrides: [
+            apiClientProvider.overrideWithValue(client),
+            apiServiceProvider.overrideWithValue(ApiService(apiClient: client)),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authSessionProvider.notifier).signIn(
+              username: 'unit',
+              displayName: 'Ns. Rina Kusuma',
+              userId: 4,
+              isAdmin: false,
+              isTeknisi: 0,
+              token: 'tok_unit',
+              profile: incompleteProfile,
+              expiresAt: DateTime.now().add(const Duration(hours: 8)),
+              rememberMe: false,
+            );
+
+        expect(container.read(authSessionProvider).needsProfileSetup, isTrue);
+
+        // Buka ProfilePage -> otomatis hydrate dari GET /api/v1/profile
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: ProfilePage()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Instalasi Farmasi'), findsOneWidget);
+        expect(find.text('Ruang Teratai Lt. 3'), findsOneWidget);
+        expect(find.text('081234567890'), findsOneWidget);
+        expect(container.read(authSessionProvider).needsProfileSetup, isFalse);
+
+        // Buka KomplainFormPage -> identitas otomatis terisi & tampil ringkasan lengkap
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: KomplainFormPage()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ns. Rina Kusuma • Instalasi Farmasi'), findsOneWidget);
+        expect(find.text('Ruang Teratai Lt. 3 • 081234567890'), findsOneWidget);
       },
     );
   });

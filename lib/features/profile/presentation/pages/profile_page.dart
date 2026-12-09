@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +10,8 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/core/utils/display_name_formatter.dart';
+import 'package:req_rsab/features/auth/data/auth_repository.dart';
 
 /// Fitur 6: Input Data Diri Sekali di Awal & Edit Profil.
 /// Data (nama, jenis pelapor, unit kerja, ruangan, no. telepon, extension)
@@ -48,20 +51,50 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
 
   String _jenisPelapor = 'Internal';
   bool _isSaving = false;
+  bool _isLoadingProfile = false;
 
   @override
   void initState() {
     super.initState();
     final session = ref.read(authSessionProvider);
-    final profile = session.profile;
-    _nameCtrl.text = (profile?.name.isNotEmpty ?? false)
-        ? profile!.name
-        : session.displayName;
-    _jenisPelapor = profile?.jenisPelapor ?? 'Internal';
+    _applyProfileToControllers(session.profile, fallbackName: session.displayName);
+    if (session.token.isNotEmpty) {
+      Future.microtask(_hydrateProfileFromServer);
+    }
+  }
+
+  void _applyProfileToControllers(
+    UserProfile? profile, {
+    String fallbackName = '',
+  }) {
+    final resolvedName = cleanDisplayName(
+      (profile?.name.isNotEmpty ?? false) ? profile!.name : fallbackName,
+    );
+    _nameCtrl.text = resolvedName;
+    _jenisPelapor = (profile?.jenisPelapor == 'External') ? 'External' : 'Internal';
     _unitCtrl.text = profile?.unitKerja ?? '';
     _ruanganCtrl.text = profile?.ruangan ?? '';
     _teleponCtrl.text = profile?.noTelepon ?? '';
     _extCtrl.text = profile?.extension ?? '';
+  }
+
+  Future<void> _hydrateProfileFromServer() async {
+    if (!mounted) return;
+    setState(() => _isLoadingProfile = true);
+    try {
+      final remote = await ref.read(apiServiceProvider).getProfile();
+      if (!mounted) return;
+      ref.read(authSessionProvider.notifier).updateProfile(remote);
+      setState(() {
+        _applyProfileToControllers(
+          remote,
+          fallbackName: ref.read(authSessionProvider).displayName,
+        );
+        _isLoadingProfile = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingProfile = false);
+    }
   }
 
   @override
@@ -153,12 +186,19 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Data ini akan otomatis terisi setiap kali Anda membuat komplain IT.',
+                    'Data ini akan otomatis terisi setiap kali Anda membuat komplain atau permintaan IT tanpa perlu input ulang.',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: DashboardV2Tokens.subtitleText(context),
                     ),
                   ),
+                  if (_isLoadingProfile) ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: const LinearProgressIndicator(minHeight: 3),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   _label('Jenis Pelapor'),
                   Wrap(
@@ -184,16 +224,25 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                         : null,
                   ),
                   const SizedBox(height: 14),
-                  _label('Unit Kerja'),
+                  _label(
+                    _jenisPelapor == 'External'
+                        ? 'Instansi / Unit Asal (Opsional)'
+                        : 'Unit Kerja',
+                  ),
                   GlassTextFormField(
                     controller: _unitCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Contoh: Instalasi Farmasi / IGD',
-                      prefixIcon: Icon(Icons.apartment_rounded),
+                    decoration: InputDecoration(
+                      hintText: _jenisPelapor == 'External'
+                          ? 'Contoh: Vendor / Instansi Luar'
+                          : 'Contoh: Instalasi Farmasi / IGD',
+                      prefixIcon: const Icon(Icons.apartment_rounded),
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Unit kerja wajib diisi'
-                        : null,
+                    validator: (v) {
+                      if (_jenisPelapor == 'External') return null;
+                      return (v == null || v.trim().isEmpty)
+                          ? 'Unit kerja wajib diisi'
+                          : null;
+                    },
                   ),
                   const SizedBox(height: 14),
                   _label('Ruangan / Lokasi'),
@@ -204,7 +253,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                       prefixIcon: Icon(Icons.meeting_room_outlined),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Ruangan wajib diisi'
+                        ? 'Ruangan / lokasi wajib diisi'
                         : null,
                   ),
                   const SizedBox(height: 14),
@@ -212,14 +261,18 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   GlassTextFormField(
                     controller: _teleponCtrl,
                     keyboardType: TextInputType.phone,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(13),
+                    ],
                     decoration: const InputDecoration(
-                      hintText: 'Contoh: 081234567890',
+                      hintText: 'Contoh: 081234567890 (10–13 angka)',
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
                     validator: (v) {
                       final trimmed = v?.trim() ?? '';
                       if (trimmed.isEmpty) return 'No. telepon wajib diisi';
-                      if (trimmed.length < 8) return 'Minimal 8 digit';
+                      if (trimmed.length < 10) return 'Minimal 10 angka';
                       return null;
                     },
                   ),

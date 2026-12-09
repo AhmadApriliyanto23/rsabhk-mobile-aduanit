@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/di/providers.dart';
+import '../../../../core/utils/display_name_formatter.dart';
 import '../../../../services/api_service.dart';
 import '../models/admin_models.dart';
 
@@ -73,7 +74,7 @@ class AdminDashboardState {
 
   List<String> get resolvedMasterUsers => remoteUsers.isNotEmpty
       ? remoteUsers.map((u) {
-          final name = u['name']?.toString() ?? '-';
+          final name = cleanDisplayName(u['name']?.toString() ?? '-');
           final email = u['email']?.toString() ?? '';
           final active =
               (u['is_active'] as num?)?.toInt() == 1 ? 'Aktif' : 'Nonaktif';
@@ -88,6 +89,7 @@ class AdminDashboardState {
         return !t.isExpired &&
             st != 'selesai' &&
             st != 'selesai tl' &&
+            st != 'selesai by user' &&
             st != 'batal' &&
             st != 'ditolak' &&
             !st.contains('hangus') &&
@@ -155,7 +157,7 @@ class AdminDashboardState {
         final rating =
             ratingRaw == null ? null : double.tryParse(ratingRaw.toString());
         return TechnicianPerfRow(
-          namaTeknisi: row['name']?.toString() ?? 'Teknisi IT',
+          namaTeknisi: cleanDisplayName(row['name']?.toString() ?? 'Teknisi IT'),
           totalSelesai:
               int.tryParse(row['total_komplain']?.toString() ?? '0') ?? 0,
           ratingRataRata: rating,
@@ -445,10 +447,12 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       ],
       'Unit Layanan RSAB',
     );
-    final pelaporRaw = _readRaw(
-      raw,
-      const ['pic_internal', 'pic_eksternal', 'pic', 'nama_pengusul'],
-      'Pelapor RSAB',
+    final pelaporRaw = cleanDisplayName(
+      _readRaw(
+        raw,
+        const ['pic_internal', 'pic_eksternal', 'pic', 'nama_pengusul'],
+        'Pelapor RSAB',
+      ),
     );
     final phoneRaw = _readRaw(
       raw,
@@ -470,10 +474,12 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       const ['created_at', 'tanggal', 'tanggal_dibuat'],
       'Hari ini',
     );
-    final teknisiRaw = _readRaw(
-      raw,
-      const ['teknisi', 'nama_teknisi'],
-      '',
+    final teknisiRaw = cleanDisplayNameList(
+      _readRaw(
+        raw,
+        const ['teknisi', 'nama_teknisi'],
+        '',
+      ),
     );
 
     final assignedIds = (raw['assigned_teknisi_ids'] as List? ?? [])
@@ -483,7 +489,13 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
         .toList();
     final assignRecords = (raw['assign_records'] as List? ?? [])
         .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
+        .map((e) {
+          final m = Map<String, dynamic>.from(e);
+          if (m['name'] != null) {
+            m['name'] = cleanDisplayName(m['name'].toString());
+          }
+          return m;
+        })
         .toList();
     final ratingTeknisi = (raw['rating_teknisi'] as List? ?? [])
         .whereType<Map>()
@@ -678,10 +690,15 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
           final ticketNo = _readRaw(raw, const ['ticket_no', 'no_tiket'], '-');
           if (ticketNo == '-' || ticketNo.isEmpty) continue;
 
-          final statusRaw = _statusNameFromId(raw['status_id'], raw['status']);
+          final statusRaw =
+              _permintaanStatusNameFromId(raw['status_id'], raw['status']);
+          final canonicalStatusId =
+              _canonicalPermintaanStatusId(raw['status_id'], statusRaw);
           final unitRaw =
               _readRaw(raw, const ['unit_kerja'], 'Unit Layanan RSAB');
-          final pelaporRaw = _readRaw(raw, const ['pic'], 'Pelapor RSAB');
+          final pelaporRaw = cleanDisplayName(
+            _readRaw(raw, const ['pic'], 'Pelapor RSAB'),
+          );
           final judulRaw =
               _readRaw(raw, const ['permintaan'], 'Permintaan Layanan IT');
           final ketRaw = _readRaw(
@@ -691,6 +708,11 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
           );
           final tglRaw = _readRaw(raw, const ['created_at'], 'Hari ini');
           final permExpiresRaw = raw['expires_at']?.toString();
+          final handledByIds = (raw['handled_by_user_ids'] as List? ?? [])
+              .map((e) => int.tryParse(e.toString()))
+              .whereType<int>()
+              .where((id) => id > 0)
+              .toList();
 
           liveTickets.add(
             AdminTicket(
@@ -703,6 +725,8 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
               keterangan: ketRaw,
               tanggal: tglRaw,
               status: statusRaw,
+              statusId: canonicalStatusId,
+              assignedTeknisiIds: handledByIds,
               teknisi: null,
               expiresAt: permExpiresRaw != null
                   ? DateTime.tryParse(permExpiresRaw)
@@ -735,7 +759,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
 
       final liveTechs = remoteDash.teknisiList
           .map((t) {
-            final name = t['name']?.toString().trim() ?? '';
+            final name = cleanDisplayName(t['name']?.toString() ?? '');
             final email = t['email']?.toString().trim() ?? '';
             return email.isNotEmpty ? '$name — $email' : name;
           })
@@ -793,7 +817,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
   }) async {
     if (section == AdminSection.dashboardKomplain ||
         section == AdminSection.listPermintaan) {
-      await loadAdminData(showFeedback: false, force: silent);
+      await loadAdminData(showFeedback: false, force: true);
     } else if (section == AdminSection.monitoringSmart) {
       if (!silent) {
         state = state.copyWith(isLoadingSectionData: true);
@@ -898,9 +922,19 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
 
     // Update tiket berdasarkan ticketNo agar tetap akurat meski state.tickets
     // sempat diperbarui oleh background sync saat bottom sheet terbuka.
+    final resolvedNextId = _resolveStatusId(result.status);
     final updatedTickets = state.tickets.map((item) {
       if (item.ticketNo != ticket.ticketNo) return item;
       item.status = result.status;
+      item.statusId = resolvedNextId;
+      item.displayStatus = null;
+      if ([3, 4, 5, 6, 7].contains(resolvedNextId)) {
+        item.canStartProcess = false;
+        item.canFinishMyAssignment = false;
+        if (resolvedNextId == 4) {
+          item.myIsEnd = 1;
+        }
+      }
       item.teknisi = result.teknisi;
       item.prioritas = result.prioritas;
       item.logs.insert(0, newLog);
@@ -1142,6 +1176,47 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       7 => 'Selesai By User',
       8 => 'Ditugaskan',
       _ => 'Dibuat',
+    };
+  }
+
+  String _permintaanStatusNameFromId(dynamic statusId, dynamic rawStatus) {
+    final text = rawStatus?.toString().trim() ?? '';
+    if (text.isNotEmpty && text != 'null') return text;
+    final id = int.tryParse(statusId?.toString() ?? '');
+    return switch (id) {
+      1 => 'Dibuat',
+      2 => 'Proses',
+      3 || 7 => 'Selesai',
+      4 => 'Ditolak',
+      5 => 'Batal',
+      6 => 'Hangus/Expired',
+      _ => 'Dibuat',
+    };
+  }
+
+  /// Petakan status_id Permintaan Web RSAB (1=Dibuat, 2=Proses, 3=Selesai,
+  /// 4=Ditolak, 5=Batal, 6=Hangus, 7=Selesai TL) ke ID kanonis AdminTicket
+  /// agar tidak tertukar dengan Komplain (dimana 3=Pending dan 4=Selesai).
+  int _canonicalPermintaanStatusId(dynamic rawStatusId, String statusName) {
+    final id = int.tryParse(rawStatusId?.toString() ?? '');
+    if (id != null) {
+      return switch (id) {
+        1 => 1,
+        2 => 2,
+        3 || 7 => 4,
+        4 || 5 => 5,
+        6 => 6,
+        _ => 1,
+      };
+    }
+    final lower = statusName.trim().toLowerCase();
+    return switch (lower) {
+      'dibuat' || 'baru' => 1,
+      'proses' || 'diproses' => 2,
+      'selesai' || 'selesai tl' => 4,
+      'ditolak' || 'batal' => 5,
+      'hangus' || 'hangus/expired' => 6,
+      _ => 1,
     };
   }
 

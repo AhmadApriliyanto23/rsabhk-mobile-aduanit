@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/di/providers.dart';
+import '../../../../core/utils/display_name_formatter.dart';
 import '../../../../services/api_service.dart';
 
 /// State terpusat untuk halaman Daftar Komplain & Permintaan IT (`DashboardReqPage`).
@@ -327,12 +328,12 @@ class DashboardReqController extends Notifier<DashboardReqState> {
             if (entry is! Map) continue;
             final raw = Map<String, dynamic>.from(entry);
             final ticketNo = raw['ticket_no']?.toString() ?? '-';
-            final nama = raw['pic']?.toString() ?? '-';
+            final nama = cleanDisplayName(raw['pic']?.toString() ?? '-');
             final unit = raw['unit_kerja']?.toString() ?? '-';
             final statusText =
                 (raw['status']?.toString().trim().isNotEmpty ?? false)
                     ? raw['status'].toString().trim()
-                    : statusLabelFromId(raw['status_id']);
+                    : permintaanStatusLabelFromId(raw['status_id']);
 
             if (queryNama.isNotEmpty &&
                 !nama.toLowerCase().contains(queryNama) &&
@@ -447,12 +448,14 @@ class DashboardReqController extends Notifier<DashboardReqState> {
     return {
       'noTiket': extractValue(raw, const ['ticket_no', 'no_tiket', 'ticketNo']),
       'jenis': 'Komplain',
-      'namaPengusul': extractValue(raw, const [
-        'pic_internal',
-        'pic_eksternal',
-        'pic',
-        'nama_pengusul',
-      ]),
+      'namaPengusul': cleanDisplayName(
+        extractValue(raw, const [
+          'pic_internal',
+          'pic_eksternal',
+          'pic',
+          'nama_pengusul',
+        ]),
+      ),
       'ruangan': extractValue(raw, const [
         'unit_kerja_internal',
         'lokasi_external',
@@ -461,7 +464,9 @@ class DashboardReqController extends Notifier<DashboardReqState> {
       ]),
       'kategori': extractValue(raw, const ['permintaan', 'kategori']),
       'kerusakan': extractValue(raw, const ['kerusakan', 'judul_kerusakan']),
-      'teknisi': extractValue(raw, const ['teknisi', 'nama_teknisi']),
+      'teknisi': cleanDisplayNameList(
+        extractValue(raw, const ['teknisi', 'nama_teknisi']),
+      ),
       'status': extractValue(
         raw,
         const ['display_status', 'status', 'status_name', 'nama_status'],
@@ -534,6 +539,18 @@ class DashboardReqController extends Notifier<DashboardReqState> {
       6 => 'Hangus',
       7 => 'Selesai By User',
       8 => 'Ditugaskan',
+      _ => '-',
+    };
+  }
+
+  static String permintaanStatusLabelFromId(dynamic statusId) {
+    return switch (int.tryParse(statusId?.toString() ?? '')) {
+      1 => 'Dibuat',
+      2 => 'Proses',
+      3 || 7 => 'Selesai',
+      4 => 'Ditolak',
+      5 => 'Batal',
+      6 => 'Hangus',
       _ => '-',
     };
   }

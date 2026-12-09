@@ -6,6 +6,7 @@ import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/core/utils/display_name_formatter.dart';
 import 'package:req_rsab/features/teknisi/presentation/widgets/teknisi_ticket_detail_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
 
@@ -137,13 +138,27 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
     final query = _searchQuery.trim().toLowerCase();
     return _tickets.where((t) {
       final statusId = (t['status_id'] as num?)?.toInt() ?? 0;
+      final isPermintaan =
+          (t['jenis']?.toString().toLowerCase() ?? '') == 'permintaan';
       final matchesFilter = switch (_activeFilter) {
         'needs_rating' => t['can_review'] == true,
         'rated' => t['rating'] != null,
-        'in_progress' =>
-          statusId == 1 || statusId == 2 || statusId == 3 || statusId == 8,
-        'done' =>
-          statusId == 4 || statusId == 5 || statusId == 6 || statusId == 7,
+        'in_progress' => isPermintaan
+            ? (statusId == 1 || statusId == 2)
+            : (statusId == 1 ||
+                statusId == 2 ||
+                statusId == 3 ||
+                statusId == 8),
+        'done' => isPermintaan
+            ? (statusId == 3 ||
+                statusId == 4 ||
+                statusId == 5 ||
+                statusId == 6 ||
+                statusId == 7)
+            : (statusId == 4 ||
+                statusId == 5 ||
+                statusId == 6 ||
+                statusId == 7),
         _ => true,
       };
       if (!matchesFilter) return false;
@@ -164,7 +179,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
     if (raw is! List) return const [];
     return raw
         .whereType<Map>()
-        .map((e) => e['name']?.toString().trim() ?? '')
+        .map((e) => cleanDisplayName(e['name']?.toString() ?? ''))
         .where((name) => name.isNotEmpty)
         .toList();
   }

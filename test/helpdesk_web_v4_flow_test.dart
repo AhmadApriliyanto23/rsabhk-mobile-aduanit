@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/ticket_status_badge.dart';
+import 'package:req_rsab/core/utils/display_name_formatter.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
 import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
 import 'package:req_rsab/services/api_service.dart';
@@ -582,6 +583,122 @@ void main() {
           state.filteredTickets.any((t) => t.ticketNo == 'KMP-HIST-OTHER'),
           isFalse,
         );
+      },
+    );
+
+    test(
+      'cleanDisplayName strips role suffixes and Permintaan Selesai (status_id=3) is not treated as Proses/Open',
+      () async {
+        expect(cleanDisplayName('Budi Santoso (Teknisi IT)'), 'Budi Santoso');
+        expect(cleanDisplayName('Andi Pratama (TeknisiIT)'), 'Andi Pratama');
+        expect(cleanDisplayName('Ns. Rina Kusuma (Unit RS)'), 'Ns. Rina Kusuma');
+        expect(cleanDisplayName('Admin IT (Mobile)'), 'Admin IT');
+        expect(
+          cleanDisplayNameList('Andi Pratama (Teknisi IT), Budi Santoso (Teknisi IT)'),
+          'Andi Pratama, Budi Santoso',
+        );
+
+        final now = DateTime.now();
+        final mm = now.month.toString().padLeft(2, '0');
+        final adapter = _StubAdapter((options) async {
+          final path = options.path.replaceFirst(RegExp(r'^/'), '');
+          if (path == 'komplain') {
+            return _jsonResponse({
+              'data': [],
+              'meta': {'current_page': 1, 'last_page': 1, 'total': 0},
+            });
+          }
+          if (path == 'options') {
+            return _jsonResponse({
+              'data': {'units': ['Farmasi'], 'rooms': [], 'teknisi': []},
+            });
+          }
+          if (path == 'admin/dashboard-komplain') {
+            return _jsonResponse({
+              'data': {
+                'bulan': '${now.year}-$mm',
+                'summary': {
+                  'dibuat': 0,
+                  'ditugaskan': 0,
+                  'proses': 0,
+                  'pending': 0,
+                  'menunggu_ulasan': 0,
+                  'selesai': 0,
+                  'total': 0,
+                },
+                'teknisi_performa': [],
+                'teknisi_list': [
+                  {'id': 9, 'name': 'Budi Santoso (Teknisi IT)'},
+                ],
+                'statuses': [],
+              },
+            });
+          }
+          if (path == 'dashboard') {
+            return _jsonResponse({
+              'data': {
+                'latest_permintaans': [
+                  {
+                    'id': 25,
+                    'ticket_no': 'R00000008',
+                    'unit_kerja': 'Instalasi Farmasi',
+                    'permintaan': 'Pengembangan Aplikasi',
+                    'pic': 'Ns. Rina Kusuma (Unit RS)',
+                    'keterangan': 'Sudah selesai',
+                    'status_id': 3,
+                    'status': 'Selesai',
+                    'handled_by_user_ids': [9],
+                    'created_at': '09-$mm-${now.year} 13:19',
+                  },
+                ],
+              },
+            });
+          }
+          return _jsonResponse({'data': {}});
+        });
+
+        final client = _client(adapter);
+        final container = ProviderContainer(
+          overrides: [
+            apiClientProvider.overrideWithValue(client),
+            apiServiceProvider.overrideWithValue(ApiService(apiClient: client)),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authSessionProvider.notifier).signIn(
+              username: 'teknisi2',
+              displayName: 'Budi Santoso (Teknisi IT)',
+              userId: 9,
+              isAdmin: false,
+              isTeknisi: 1,
+              token: 'tok_budi',
+              expiresAt: DateTime.now().add(const Duration(hours: 8)),
+              rememberMe: false,
+            );
+        expect(container.read(authSessionProvider).displayName, 'Budi Santoso');
+
+        final sub =
+            container.listen(adminDashboardControllerProvider, (_, __) {});
+        addTearDown(sub.close);
+
+        final ctrl = container.read(adminDashboardControllerProvider.notifier);
+        await ctrl.loadAdminData(showFeedback: false, force: true);
+
+        var state = container.read(adminDashboardControllerProvider);
+        expect(state.selesaiCount, 1);
+        expect(state.prosesCount, 0);
+        expect(state.dibuatCount, 0);
+        expect(state.openFollowUpCount, 0);
+        expect(state.openTabCount, 0);
+        expect(state.prosesTabCount, 0);
+        expect(state.myHistoryTabCount, 1);
+        expect(state.tickets.single.pelapor, 'Ns. Rina Kusuma');
+        expect(state.liveTeknisiList, ['Budi Santoso']);
+
+        ctrl.setKomplainTab('histori');
+        await ctrl.loadMyHistoryTickets();
+        state = container.read(adminDashboardControllerProvider);
+        expect(state.filteredTickets.map((t) => t.ticketNo), ['R00000008']);
       },
     );
   });

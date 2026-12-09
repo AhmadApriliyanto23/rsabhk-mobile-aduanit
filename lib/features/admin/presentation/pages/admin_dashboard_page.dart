@@ -15,6 +15,7 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/motion/glass_tab_transition.dart';
 import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/core/utils/display_name_formatter.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
 import 'package:req_rsab/features/admin/presentation/pages/rating_report_page.dart';
 import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
@@ -561,7 +562,9 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         else if (records.isNotEmpty)
           ...records.map((rec) {
             final uid = int.tryParse(rec['user_id']?.toString() ?? '') ?? 0;
-            final name = rec['name']?.toString().trim() ?? 'Teknisi IT';
+            final name = cleanDisplayName(
+              rec['name']?.toString().trim() ?? 'Teknisi IT',
+            );
             final isMe = currentUserId > 0 && uid == currentUserId;
             final isEnd = int.tryParse(rec['is_end']?.toString() ?? '0') == 1;
             final prosesAt = _formatShortTimestamp(rec['proses_at']);
@@ -2462,7 +2465,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                widget.adminName,
+                                cleanDisplayName(widget.adminName),
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,

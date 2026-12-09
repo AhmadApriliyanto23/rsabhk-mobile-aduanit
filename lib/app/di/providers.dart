@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/session_storage.dart';
 import '../../core/firebase/firebase_bootstrap.dart';
 import '../../core/sync/app_sync_providers.dart';
+import '../../core/utils/display_name_formatter.dart';
 import '../../services/api_service.dart';
 
 /// State sesi autentikasi terpusat untuk Role Guard, Bearer Token, Profil, & UI.
@@ -129,7 +130,7 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     state = AuthSession(
       isAuthenticated: true,
       isAdmin: stored.isAdmin,
-      displayName: stored.displayName,
+      displayName: cleanDisplayName(stored.displayName),
       username: stored.username,
       userId: stored.userId,
       roleId: stored.roleId,
@@ -165,7 +166,7 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     state = AuthSession(
       isAuthenticated: true,
       isAdmin: isAdmin,
-      displayName: displayName,
+      displayName: cleanDisplayName(displayName),
       username: username,
       userId: userId,
       roleId: roleId,
@@ -229,9 +230,10 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
   }
 
   void updateProfile(UserProfile profile) {
+    final cleanedName = cleanDisplayName(profile.name);
     state = state.copyWith(
       profile: profile,
-      displayName: profile.name.isNotEmpty ? profile.name : state.displayName,
+      displayName: cleanedName.isNotEmpty ? cleanedName : state.displayName,
       isOnDuty: profile.isOnDuty,
     );
     _persistSession(state);

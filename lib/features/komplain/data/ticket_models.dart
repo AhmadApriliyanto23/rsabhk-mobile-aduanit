@@ -13,13 +13,72 @@ class DashboardData {
   dynamic operator [](String key) => raw[key];
 }
 
+/// Baris penugasan per-teknisi pada `assign_komplains` (selaras Web RSAB v4).
+class AssignRecordItem {
+  const AssignRecordItem({
+    required this.assignId,
+    required this.userId,
+    required this.name,
+    this.prosesAt,
+    this.selesaiAt,
+    this.isEnd = 0,
+    this.rating,
+    this.ulasan,
+  });
+
+  final int assignId;
+  final int userId;
+  final String name;
+  final String? prosesAt;
+  final String? selesaiAt;
+  final int isEnd;
+  final int? rating;
+  final String? ulasan;
+
+  bool get hasStarted => prosesAt != null && prosesAt!.isNotEmpty;
+  bool get isFinished => isEnd == 1;
+
+  factory AssignRecordItem.fromJson(Map<String, dynamic> map) {
+    return AssignRecordItem(
+      assignId: (map['assign_id'] as num?)?.toInt() ?? 0,
+      userId: (map['user_id'] as num?)?.toInt() ?? 0,
+      name: map['name']?.toString() ?? 'Teknisi IT',
+      prosesAt: map['proses_at']?.toString(),
+      selesaiAt: map['selesai_at']?.toString(),
+      isEnd: (map['is_end'] as num?)?.toInt() ?? 0,
+      rating: (map['rating'] as num?)?.toInt(),
+      ulasan: map['ulasan']?.toString(),
+    );
+  }
+}
+
 class KomplainItem {
   const KomplainItem({required this.raw});
   final Map<String, dynamic> raw;
 
   String get ticketNo => raw['ticket_no']?.toString() ?? '';
+  int get statusId => (raw['status_id'] as num?)?.toInt() ?? 1;
   String get status => raw['status']?.toString() ?? '';
+  String get displayStatus {
+    final ds = raw['display_status']?.toString().trim() ?? '';
+    return ds.isNotEmpty ? ds : status;
+  }
+
   String get keterangan => raw['keterangan']?.toString() ?? '';
+  int? get myAssignId => (raw['my_assign_id'] as num?)?.toInt();
+  int? get myIsEnd => (raw['my_is_end'] as num?)?.toInt();
+  bool get canStartProcess => raw['can_start_process'] == true;
+  bool get canFinishMyAssignment => raw['can_finish_my_assignment'] == true;
+
+  List<AssignRecordItem> get assignRecords {
+    final list = raw['assign_records'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map>()
+        .map((e) => AssignRecordItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   dynamic operator [](String key) => raw[key];
 }
 

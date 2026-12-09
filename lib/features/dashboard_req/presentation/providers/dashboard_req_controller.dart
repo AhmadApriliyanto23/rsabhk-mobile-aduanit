@@ -11,6 +11,7 @@ class DashboardReqState {
     this.tanggalAkhir,
     this.selectedStatus,
     this.selectedRuangan,
+    this.selectedKategori,
     this.apiStatuses = const [],
     this.apiRuangans,
     this.displayedTickets = const [],
@@ -25,6 +26,7 @@ class DashboardReqState {
   final DateTime? tanggalAkhir;
   final String? selectedStatus;
   final String? selectedRuangan;
+  final String? selectedKategori;
   final List<Map<String, dynamic>> apiStatuses;
   final List<String>? apiRuangans;
   final List<Map<String, dynamic>> displayedTickets;
@@ -33,15 +35,24 @@ class DashboardReqState {
   final String? optionsError;
   final String? ticketError;
 
+  static const List<String> kategoriOptions = [
+    'Semua Kategori',
+    'Hardware',
+    'Jaringan',
+    'Software',
+    'Sistem Aplikasi',
+  ];
+
   static const List<String> fallbackStatuses = [
     'Dibuat',
+    'Ditugaskan',
     'Proses',
     'Pending',
-    'Beri Ulasan',
+    'Menunggu Rating',
+    'Selesai',
+    'Selesai By User',
     'Batal',
     'Hangus',
-    'Selesai TL',
-    'Selesai',
   ];
 
   static const List<String> fallbackRuangans = [
@@ -164,6 +175,8 @@ class DashboardReqState {
     bool clearSelectedStatus = false,
     String? selectedRuangan,
     bool clearSelectedRuangan = false,
+    String? selectedKategori,
+    bool clearSelectedKategori = false,
     List<Map<String, dynamic>>? apiStatuses,
     List<String>? apiRuangans,
     List<Map<String, dynamic>>? displayedTickets,
@@ -184,6 +197,9 @@ class DashboardReqState {
       selectedRuangan: clearSelectedRuangan
           ? null
           : (selectedRuangan ?? this.selectedRuangan),
+      selectedKategori: clearSelectedKategori
+          ? null
+          : (selectedKategori ?? this.selectedKategori),
       apiStatuses: apiStatuses ?? this.apiStatuses,
       apiRuangans: apiRuangans ?? this.apiRuangans,
       displayedTickets: displayedTickets ?? this.displayedTickets,
@@ -225,6 +241,13 @@ class DashboardReqController extends Notifier<DashboardReqState> {
     state = state.copyWith(
       selectedRuangan: ruangan,
       clearSelectedRuangan: ruangan == null,
+    );
+  }
+
+  void setSelectedKategori(String? kategori) {
+    state = state.copyWith(
+      selectedKategori: kategori,
+      clearSelectedKategori: kategori == null || kategori == 'Semua Kategori',
     );
   }
 
@@ -283,6 +306,10 @@ class DashboardReqController extends Notifier<DashboardReqState> {
                 state.selectedRuangan == 'Semua Ruangan'
             ? null
             : state.selectedRuangan,
+        kategori: state.selectedKategori == null ||
+                state.selectedKategori == 'Semua Kategori'
+            ? null
+            : state.selectedKategori,
         tanggalAwal: dateStart,
         tanggalAkhir: dateEnd,
         page: 1,
@@ -376,6 +403,7 @@ class DashboardReqController extends Notifier<DashboardReqState> {
       clearTanggalAkhir: true,
       clearSelectedStatus: true,
       clearSelectedRuangan: true,
+      clearSelectedKategori: true,
     );
     return applyFilter();
   }
@@ -434,8 +462,10 @@ class DashboardReqController extends Notifier<DashboardReqState> {
       'kategori': extractValue(raw, const ['permintaan', 'kategori']),
       'kerusakan': extractValue(raw, const ['kerusakan', 'judul_kerusakan']),
       'teknisi': extractValue(raw, const ['teknisi', 'nama_teknisi']),
-      'status':
-          extractValue(raw, const ['status', 'status_name', 'nama_status']),
+      'status': extractValue(
+        raw,
+        const ['display_status', 'status', 'status_name', 'nama_status'],
+      ),
       'tanggal': parseApiDate(dateValue),
       'tanggalRaw': dateValue,
       'keterangan': item.keterangan.isNotEmpty ? item.keterangan : '-',
@@ -502,7 +532,8 @@ class DashboardReqController extends Notifier<DashboardReqState> {
       4 => 'Selesai',
       5 => 'Batal',
       6 => 'Hangus',
-      7 => 'Selesai TL',
+      7 => 'Selesai By User',
+      8 => 'Ditugaskan',
       _ => '-',
     };
   }

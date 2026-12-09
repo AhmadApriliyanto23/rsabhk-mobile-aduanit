@@ -64,11 +64,29 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
   static const List<String> _statusOptions = [
     'Dibuat',
+    'Ditugaskan',
     'Proses',
     'Pending',
-    'Selesai TL',
+    'Menunggu Rating',
     'Selesai',
+    'Selesai By User',
     'Batal',
+  ];
+
+  static const List<String> _kategoriOptions = [
+    'Semua Kategori',
+    'Hardware',
+    'Jaringan',
+    'Software',
+    'Sistem Aplikasi',
+  ];
+
+  static const List<(String key, String label)> _komplainTabOptions = [
+    ('semua', 'Semua'),
+    ('open', 'Open'),
+    ('ditugaskan', 'Ditugaskan'),
+    ('proses', 'Proses'),
+    ('histori', 'Histori'),
   ];
 
   static const List<String> _prioritasOptions = [
@@ -243,13 +261,19 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     switch (status.toLowerCase()) {
       case 'selesai':
       case 'selesai tl':
+      case 'selesai by user':
         return const Color(0xFFDCFCE7);
+      case 'menunggu rating':
+      case 'menunggu ulasan':
+        return const Color(0xFFCCFBF1);
+      case 'ditugaskan':
       case 'diproses':
       case 'proses':
         return const Color(0xFFE0F2FE);
       case 'menunggu':
       case 'dibuat':
       case 'pending':
+      case 'belum ditutup':
         return const Color(0xFFFEF3C7);
       case 'ditolak':
       case 'batal':
@@ -264,13 +288,20 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     switch (status.toLowerCase()) {
       case 'selesai':
       case 'selesai tl':
+      case 'selesai by user':
         return const Color(0xFF15803D); // WCAG AA >= 4.5:1 on #DCFCE7
+      case 'menunggu rating':
+      case 'menunggu ulasan':
+        return const Color(0xFF0F766E); // WCAG AA >= 4.5:1 on #CCFBF1
+      case 'ditugaskan':
+        return const Color(0xFF0E7490); // WCAG AA >= 4.5:1 on #E0F2FE
       case 'diproses':
       case 'proses':
         return const Color(0xFF0369A1); // WCAG AA >= 4.5:1 on #E0F2FE
       case 'menunggu':
       case 'dibuat':
       case 'pending':
+      case 'belum ditutup':
         return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
       case 'ditolak':
       case 'batal':
@@ -2115,6 +2146,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             unsentEncounters:
                                 adminState.remoteSerenicEncounters,
                             onSendAction: _handleSerenicSend,
+                            onSearch: _controller.searchSerenicEncounters,
                             onPostEncounter: (noreg) =>
                                 _handleSerenicEncounterAction(
                               noreg,
@@ -2260,6 +2292,13 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                 filter: 'Dibuat',
               ),
               (
+                label: 'Ditugaskan',
+                value: '${adminState.ditugaskanCount}',
+                color: const Color(0xFF0891B2),
+                icon: Icons.assignment_ind_outlined,
+                filter: 'Ditugaskan',
+              ),
+              (
                 label: 'Proses',
                 value: '${adminState.prosesCount}',
                 color: const Color(0xFF0E7490),
@@ -2274,11 +2313,11 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                 filter: 'Pending',
               ),
               (
-                label: 'Menunggu Ulasan',
+                label: 'Menunggu Rating',
                 value: '${adminState.menungguUlasanCount}',
-                color: const Color(0xFF16A34A),
-                icon: Icons.check_circle_rounded,
-                filter: 'Selesai TL',
+                color: const Color(0xFF0F766E),
+                icon: Icons.rate_review_outlined,
+                filter: 'Menunggu Rating',
               ),
               (
                 label: 'Selesai',
@@ -2346,11 +2385,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
             final m = adminState.appliedMonth;
             final ym =
                 '${m.year}-${m.month.toString().padLeft(2, '0')}';
+            final activeKategori =
+                adminState.selectedKategoriFilter == 'Semua Kategori'
+                    ? null
+                    : adminState.selectedKategoriFilter;
             showExportMonthlyReportSheet(
               context,
               api: ref.read(apiServiceProvider),
               bulan: ym,
               bulanLabel: bulanLabel,
+              kategori: activeKategori,
             );
           },
           onOpenImportExcel: () {
@@ -2362,6 +2406,17 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   _controller.loadAdminData(showFeedback: false),
             );
           },
+          onOpenToolsBackdate: ref.watch(authSessionProvider).isAdmin
+              ? () {
+                  LiquidHaptics.tap();
+                  showToolsFinishBackdateSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                    onFinished: () =>
+                        _controller.loadAdminData(showFeedback: false, force: true),
+                  );
+                }
+              : null,
           onOpenShiftTeknisi: () {
             LiquidHaptics.tap();
             showTeknisiShiftSheet(
@@ -2617,6 +2672,26 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                 ),
               ),
               const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: _komplainTabOptions.map((tab) {
+                    final isSelected = adminState.selectedKomplainTab == tab.$1;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: GlassChip(
+                        label: tab.$2,
+                        selected: isSelected,
+                        onSelected: (_) {
+                          LiquidHaptics.selection();
+                          _controller.setKomplainTab(tab.$1);
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 10),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final statusItems = <String>{
@@ -2670,8 +2745,24 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   );
                 },
               ),
+              const SizedBox(height: 10),
+              GlassDropdownField<String>(
+                fieldKey: const ValueKey('admin-filter-kategori-dropdown'),
+                value: _kategoriOptions.contains(adminState.selectedKategoriFilter)
+                    ? adminState.selectedKategoriFilter
+                    : 'Semua Kategori',
+                items: _kategoriOptions,
+                prefixIcon: Icons.category_outlined,
+                isActive: adminState.selectedKategoriFilter != 'Semua Kategori',
+                onChanged: (val) {
+                  if (val == null) return;
+                  _controller.setKategoriFilter(val);
+                },
+              ),
               if (adminState.selectedStatusFilter != 'Semua Status' ||
                   adminState.selectedUnitFilter != 'Semua Unit' ||
+                  adminState.selectedKategoriFilter != 'Semua Kategori' ||
+                  adminState.selectedKomplainTab != 'semua' ||
                   adminState.searchQuery.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Align(
@@ -2814,6 +2905,53 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     ];
   }
 
+  Future<void> _confirmStartProcess(AdminTicket ticket) async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: Text('Mulai Proses #${ticket.ticketNo}?'),
+      content: const Text(
+        'Apakah Anda yakin memproses tiket ini? Perhitungan KPI < 15 menit akan berjalan!',
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () => Navigator.pop(context, true),
+            label: 'Mulai Proses',
+          ),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    final err = await _controller.startProcessTicket(ticket: ticket);
+    if (!mounted) return;
+    if (err != null) {
+      showGlassSnackBar(
+        context,
+        message: err,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: 'Tiket #${ticket.ticketNo} mulai diproses. Timer KPI berjalan.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.play_circle_outline_rounded,
+    );
+  }
+
   Future<void> _confirmCompleteTicket(AdminTicket ticket) async {
     final confirmed = await showGlassDialog<bool>(
       context: context,
@@ -2946,19 +3084,23 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   Widget _buildTicketCard(AdminTicket ticket) {
     final session = ref.read(authSessionProvider);
     final isKomplain = ticket.jenis == 'Komplain';
+    final canStart = isKomplain && ticket.canStartProcess && !ticket.isExpired;
     final canComplete = isKomplain &&
-        !ticket.isClosedOrExpired &&
-        (session.userId == 0 ||
-            ticket.assignedTeknisiIds.contains(session.userId));
+        !canStart &&
+        (ticket.canFinishMyAssignment ||
+            (!ticket.isClosedOrExpired &&
+                (session.userId == 0 ||
+                    ticket.assignedTeknisiIds.contains(session.userId))));
 
     return AdminTicketCard(
       ticket: ticket,
-      statusBgColor: _statusBgColor(ticket.status),
-      statusTextColor: _statusTextColor(ticket.status),
+      statusBgColor: _statusBgColor(ticket.effectiveStatus),
+      statusTextColor: _statusTextColor(ticket.effectiveStatus),
       priorityBgColor: _priorityBgColor(ticket.prioritas),
       priorityTextColor: _priorityTextColor(ticket.prioritas),
       onTindakLanjut: () => _showTindakLanjutSheet(ticket),
       onDetailHistori: () => _showDetailHistoriDialog(ticket),
+      onStartProcess: canStart ? () => _confirmStartProcess(ticket) : null,
       onMarkComplete: canComplete ? () => _confirmCompleteTicket(ticket) : null,
       onPendingNote: (isKomplain && !ticket.isClosedOrExpired)
           ? () => _showPendingNoteDialog(ticket)

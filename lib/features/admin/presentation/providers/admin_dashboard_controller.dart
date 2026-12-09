@@ -13,6 +13,8 @@ class AdminDashboardState {
     this.unitFilterOptions = const ['Semua Unit'],
     this.selectedStatusFilter = 'Semua Status',
     this.selectedUnitFilter = 'Semua Unit',
+    this.selectedKategoriFilter = 'Semua Kategori',
+    this.selectedKomplainTab = 'semua',
     this.searchQuery = '',
     this.isRefreshing = false,
     this.isLoadingSectionData = false,
@@ -35,6 +37,8 @@ class AdminDashboardState {
   final List<String> unitFilterOptions;
   final String selectedStatusFilter;
   final String selectedUnitFilter;
+  final String selectedKategoriFilter;
+  final String selectedKomplainTab;
   final String searchQuery;
   final bool isRefreshing;
   final bool isLoadingSectionData;
@@ -112,6 +116,10 @@ class AdminDashboardState {
       ? remoteDashboard!.dibuat +
           _countPermintaan((s) => s == 'dibuat' || s == 'baru')
       : _countKomplain((s) => s == 'dibuat' || s == 'baru');
+
+  int get ditugaskanCount => (syncedFromApi && remoteDashboard != null)
+      ? remoteDashboard!.ditugaskan
+      : _countKomplain((s) => s == 'ditugaskan');
 
   int get prosesCount => (syncedFromApi && remoteDashboard != null)
       ? remoteDashboard!.proses +
@@ -199,8 +207,44 @@ class AdminDashboardState {
   List<AdminTicket> get filteredTickets {
     final query = searchQuery.trim().toLowerCase();
     return tickets.where((ticket) {
+      if (selectedKomplainTab != 'semua' && ticket.jenis == 'Komplain') {
+        final st = ticket.status.toLowerCase();
+        switch (selectedKomplainTab) {
+          case 'open':
+            if (ticket.statusId != 1 && st != 'dibuat') return false;
+            break;
+          case 'ditugaskan':
+            if (!ticket.canStartProcess &&
+                ticket.statusId != 8 &&
+                st != 'ditugaskan') {
+              return false;
+            }
+            break;
+          case 'proses':
+            if (ticket.statusId != 2 &&
+                !ticket.canFinishMyAssignment &&
+                st != 'proses') {
+              return false;
+            }
+            break;
+          case 'histori':
+            if (![3, 4, 5, 6, 7].contains(ticket.statusId) &&
+                !['pending', 'selesai', 'batal', 'selesai by user', 'hangus/expired']
+                    .contains(st)) {
+              return false;
+            }
+            break;
+        }
+      }
       if (selectedStatusFilter != 'Semua Status' &&
-          ticket.status.toLowerCase() != selectedStatusFilter.toLowerCase()) {
+          ticket.status.toLowerCase() != selectedStatusFilter.toLowerCase() &&
+          ticket.effectiveStatus.toLowerCase() !=
+              selectedStatusFilter.toLowerCase()) {
+        return false;
+      }
+      if (selectedKategoriFilter != 'Semua Kategori' &&
+          ticket.kategori.toLowerCase() !=
+              selectedKategoriFilter.toLowerCase()) {
         return false;
       }
       if (selectedUnitFilter != 'Semua Unit' &&
@@ -211,10 +255,11 @@ class AdminDashboardState {
         final haystack = [
           ticket.ticketNo,
           ticket.judul,
+          ticket.kategori,
           ticket.pelapor,
           ticket.unitKerja,
           ticket.teknisi ?? '',
-          ticket.status,
+          ticket.effectiveStatus,
           ticket.jenis,
         ].join(' ').toLowerCase();
         if (!haystack.contains(query)) return false;
@@ -230,6 +275,8 @@ class AdminDashboardState {
     List<String>? unitFilterOptions,
     String? selectedStatusFilter,
     String? selectedUnitFilter,
+    String? selectedKategoriFilter,
+    String? selectedKomplainTab,
     String? searchQuery,
     bool? isRefreshing,
     bool? isLoadingSectionData,
@@ -252,6 +299,9 @@ class AdminDashboardState {
       unitFilterOptions: unitFilterOptions ?? this.unitFilterOptions,
       selectedStatusFilter: selectedStatusFilter ?? this.selectedStatusFilter,
       selectedUnitFilter: selectedUnitFilter ?? this.selectedUnitFilter,
+      selectedKategoriFilter:
+          selectedKategoriFilter ?? this.selectedKategoriFilter,
+      selectedKomplainTab: selectedKomplainTab ?? this.selectedKomplainTab,
       searchQuery: searchQuery ?? this.searchQuery,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isLoadingSectionData: isLoadingSectionData ?? this.isLoadingSectionData,
@@ -301,6 +351,14 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     state = state.copyWith(selectedUnitFilter: unit);
   }
 
+  void setKategoriFilter(String kategori) {
+    state = state.copyWith(selectedKategoriFilter: kategori);
+  }
+
+  void setKomplainTab(String tab) {
+    state = state.copyWith(selectedKomplainTab: tab);
+  }
+
   void setSearchQuery(String query) {
     state = state.copyWith(searchQuery: query);
   }
@@ -309,6 +367,8 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     state = state.copyWith(
       selectedStatusFilter: 'Semua Status',
       selectedUnitFilter: 'Semua Unit',
+      selectedKategoriFilter: 'Semua Kategori',
+      selectedKomplainTab: 'semua',
       searchQuery: '',
     );
   }
@@ -533,6 +593,12 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
             keterangan: ketRaw,
             tanggal: tglRaw,
             status: statusRaw,
+            statusId: (raw['status_id'] as num?)?.toInt() ?? 1,
+            displayStatus: raw['display_status']?.toString(),
+            kategori: raw['permintaan']?.toString() ?? '',
+            myAssignId: (raw['my_assign_id'] as num?)?.toInt(),
+            canStartProcess: raw['can_start_process'] == true,
+            canFinishMyAssignment: raw['can_finish_my_assignment'] == true,
             teknisi:
                 teknisiRaw.isEmpty || teknisiRaw == '-' ? null : teknisiRaw,
             assignedTeknisiIds: assignedIds,
@@ -805,7 +871,38 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     return null;
   }
 
-  /// Fitur 2: Teknisi ter-assign mengklaim tiket selesai (-> Selesai TL / Menunggu Ulasan).
+  /// Flow Web RSAB v4: Teknisi klik "Mulai Proses" pada tiket Ditugaskan (8)
+  /// untuk memulai perhitungan KPI < 15 menit (`assign_komplains.proses_at`).
+  Future<String?> startProcessTicket({
+    required AdminTicket ticket,
+  }) async {
+    if (ticket.isExpired) {
+      return 'Tiket sudah hangus (melewati 24 jam) dan tidak dapat diproses.';
+    }
+    try {
+      await _api.startProcessKomplain(
+        ticket.ticketNo,
+        assignId: ticket.myAssignId,
+      );
+      if (!ref.mounted) return null;
+      await loadAdminData(showFeedback: false, force: true);
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Gagal memulai proses tiket. Periksa koneksi jaringan.';
+    }
+  }
+
+  Future<void> searchSerenicEncounters(String query) async {
+    try {
+      final list = await _api.getAdminSerenicUnsentEncounters(search: query);
+      if (!ref.mounted) return;
+      state = state.copyWith(remoteSerenicEncounters: list);
+    } catch (_) {}
+  }
+
+  /// Fitur 2: Teknisi ter-assign mengklaim tiket selesai (-> Selesai / Menunggu Rating).
   Future<String?> completeTicket({
     required AdminTicket ticket,
     String? catatan,
@@ -887,9 +984,10 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       'dibuat' => 1,
       'proses' || 'menunggu ulasan' => 2,
       'pending' => 3,
-      'selesai' => 4,
+      'selesai' || 'menunggu rating' => 4,
       'batal' => 5,
-      'selesai tl' => 7,
+      'selesai tl' || 'selesai by user' => 7,
+      'ditugaskan' || 'penugasan' => 8,
       _ => 2,
     };
   }
@@ -965,7 +1063,8 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       4 => 'Selesai',
       5 => 'Batal',
       6 => 'Hangus/Expired',
-      7 => 'Selesai TL',
+      7 => 'Selesai By User',
+      8 => 'Ditugaskan',
       _ => 'Dibuat',
     };
   }
@@ -1048,6 +1147,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
             'Antrean cetak gelang pasien macet di loket triase IGD sejak pagi.',
         tanggal: '20 Nov 2026',
         status: 'Proses',
+        statusId: 2,
         teknisi: techs[0],
         prioritas: 'Urgent',
         logs: [
@@ -1076,6 +1176,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
             'Ekspor rekap kunjungan per poliklinik periode Oktober 2026 untuk laporan mutu.',
         tanggal: '19 Nov 2026',
         status: 'Pending',
+        statusId: 3,
         teknisi: techs[4],
         prioritas: 'Normal',
         logs: [
@@ -1104,6 +1205,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
             'Akses SIMRS di nurse station terputus intermiten saat jam visite.',
         tanggal: '19 Nov 2026',
         status: 'Selesai',
+        statusId: 4,
         teknisi: techs[1],
         prioritas: 'Tinggi',
         rating: 5.0,

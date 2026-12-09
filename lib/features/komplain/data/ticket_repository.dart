@@ -254,6 +254,8 @@ class TicketRepository {
   Future<KomplainListResult> getKomplainList({
     String? search,
     int? statusId,
+    String? kategori,
+    String? tab,
     String? unitKerja,
     String? tanggalAwal,
     String? tanggalAkhir,
@@ -266,6 +268,12 @@ class TicketRepository {
     };
     if (search != null && search.isNotEmpty) query['search'] = search;
     if (statusId != null) query['status_id'] = statusId.toString();
+    if (kategori != null && kategori.trim().isNotEmpty) {
+      query['kategori'] = kategori.trim();
+    }
+    if (tab != null && tab.trim().isNotEmpty) {
+      query['tab'] = tab.trim();
+    }
     if (unitKerja != null && unitKerja.isNotEmpty) {
       query['unit_kerja'] = unitKerja;
     }

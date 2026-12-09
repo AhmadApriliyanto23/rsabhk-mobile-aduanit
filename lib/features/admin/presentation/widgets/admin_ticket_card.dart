@@ -15,6 +15,7 @@ class AdminTicketCard extends StatelessWidget {
     required this.priorityTextColor,
     required this.onTindakLanjut,
     required this.onDetailHistori,
+    this.onStartProcess,
     this.onMarkComplete,
     this.onPendingNote,
   });
@@ -26,6 +27,7 @@ class AdminTicketCard extends StatelessWidget {
   final Color priorityTextColor;
   final VoidCallback onTindakLanjut;
   final VoidCallback onDetailHistori;
+  final VoidCallback? onStartProcess;
   final VoidCallback? onMarkComplete;
   final VoidCallback? onPendingNote;
 
@@ -84,7 +86,7 @@ class AdminTicketCard extends StatelessWidget {
                 ),
               ),
               TicketPriorityBadge(priority: ticket.prioritas),
-              TicketStatusBadge(status: ticket.status),
+              TicketStatusBadge(status: ticket.effectiveStatus),
             ],
           ),
           const SizedBox(height: 10),
@@ -189,6 +191,13 @@ class AdminTicketCard extends StatelessWidget {
               final largeText =
                   MediaQuery.textScalerOf(context).scale(14) > 17.5;
               final actionButtons = [
+                if (onStartProcess != null && !ticket.isExpired)
+                  GlassButton(
+                    variant: GlassButtonVariant.primary,
+                    icon: Icons.play_circle_outline_rounded,
+                    label: 'Mulai Proses',
+                    onPressed: onStartProcess,
+                  ),
                 if (onMarkComplete != null && !ticket.isClosedOrExpired)
                   GlassButton(
                     variant: GlassButtonVariant.primary,
@@ -200,10 +209,16 @@ class AdminTicketCard extends StatelessWidget {
                   GlassButton(
                     variant: GlassButtonVariant.glass,
                     icon: Icons.pause_circle_outline_rounded,
-                    label: 'Belum Selesai',
+                    label: 'Pending',
                     onPressed: onPendingNote,
                   ),
               ];
+              final followUpLabel = ticket.isExpired
+                  ? 'Hangus (24j)'
+                  : (ticket.jenis == 'Komplain' &&
+                          ticket.status.toLowerCase() == 'dibuat')
+                      ? 'Penugasan'
+                      : 'Tindak Lanjut';
               if (constraints.maxWidth < 300 || largeText) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -219,7 +234,7 @@ class AdminTicketCard extends StatelessWidget {
                     GlassButton(
                       variant: GlassButtonVariant.primary,
                       icon: Icons.edit_note_rounded,
-                      label: ticket.isExpired ? 'Hangus (24j)' : 'Tindak Lanjut',
+                      label: followUpLabel,
                       onPressed: ticket.isExpired ? null : onTindakLanjut,
                     ),
                     const SizedBox(height: 8),
@@ -252,9 +267,7 @@ class AdminTicketCard extends StatelessWidget {
                         child: GlassButton(
                           variant: GlassButtonVariant.primary,
                           icon: Icons.edit_note_rounded,
-                          label: ticket.isExpired
-                              ? 'Hangus (24j)'
-                              : 'Tindak Lanjut',
+                          label: followUpLabel,
                           onPressed: ticket.isExpired ? null : onTindakLanjut,
                         ),
                       ),

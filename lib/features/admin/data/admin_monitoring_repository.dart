@@ -27,10 +27,14 @@ class AdminMonitoringRepository {
   Future<List<Map<String, dynamic>>> getSerenicUnsentEncounters({
     String? startDate,
     String? endDate,
+    String? search,
   }) async {
     final query = <String, String>{};
     if (startDate != null) query['start_date'] = startDate;
     if (endDate != null) query['end_date'] = endDate;
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
     final res = await _api.get(
       'admin/serenic/unsent-encounters',
       query: query.isEmpty ? null : query,
@@ -38,6 +42,22 @@ class AdminMonitoringRepository {
     return (res['data'] as List? ?? [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
+  }
+
+  Future<Map<String, dynamic>> getSerenicDetail({
+    required String service,
+    required String date,
+    String? search,
+    int page = 1,
+  }) async {
+    final query = <String, String>{
+      'service': service,
+      'date': date,
+      'page': page.toString(),
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+    };
+    final res = await _api.get('admin/serenic/detail', query: query);
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
   Future<Map<String, dynamic>> sendSerenicAction(String action) async {

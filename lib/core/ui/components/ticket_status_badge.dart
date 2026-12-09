@@ -21,19 +21,26 @@ class TicketStatusBadge extends StatelessWidget {
 
     final (IconData icon, Color lightBg, Color lightFg, Color darkBg, Color darkFg) =
         switch (lower) {
-      'selesai' => (
+      'selesai' || 'selesai by user' => (
           Icons.check_circle_outline_rounded,
           const Color(0xFFDCFCE7),
           const Color(0xFF15803D),
           const Color(0xFF14532D).withValues(alpha: 0.55),
           const Color(0xFF86EFAC),
         ),
-      'selesai tl' || 'menunggu ulasan' => (
+      'selesai tl' || 'menunggu ulasan' || 'menunggu rating' => (
           Icons.fact_check_outlined,
           const Color(0xFFCCFBF1),
           const Color(0xFF0F766E),
           const Color(0xFF134E4A).withValues(alpha: 0.55),
           const Color(0xFF5EEAD4),
+        ),
+      'ditugaskan' => (
+          Icons.assignment_ind_outlined,
+          const Color(0xFFE0F2FE),
+          const Color(0xFF0E7490),
+          const Color(0xFF164E63).withValues(alpha: 0.55),
+          const Color(0xFF67E8F9),
         ),
       'proses' || 'diproses' => (
           Icons.sync_rounded,
@@ -42,7 +49,7 @@ class TicketStatusBadge extends StatelessWidget {
           const Color(0xFF0C4A6E).withValues(alpha: 0.55),
           const Color(0xFF7DD3FC),
         ),
-      'pending' => (
+      'pending' || 'belum ditutup' => (
           Icons.pause_circle_outline_rounded,
           const Color(0xFFFEF3C7),
           const Color(0xFF92400E),

@@ -7,6 +7,7 @@ class AdminDashboardKomplainData {
   const AdminDashboardKomplainData({
     required this.bulan,
     required this.dibuat,
+    this.ditugaskan = 0,
     required this.proses,
     required this.pending,
     required this.menungguUlasan,
@@ -19,6 +20,7 @@ class AdminDashboardKomplainData {
 
   final String bulan;
   final int dibuat;
+  final int ditugaskan;
   final int proses;
   final int pending;
   final int menungguUlasan;
@@ -50,6 +52,7 @@ class AdminRepository {
     return AdminDashboardKomplainData(
       bulan: data['bulan']?.toString() ?? bulan,
       dibuat: (summary['dibuat'] as num?)?.toInt() ?? 0,
+      ditugaskan: (summary['ditugaskan'] as num?)?.toInt() ?? 0,
       proses: (summary['proses'] as num?)?.toInt() ?? 0,
       pending: (summary['pending'] as num?)?.toInt() ?? 0,
       menungguUlasan: (summary['menunggu_ulasan'] as num?)?.toInt() ?? 0,
@@ -261,12 +264,49 @@ class AdminRepository {
 
   Future<Map<String, dynamic>> exportMonthlyReport({
     required String bulan,
+    String? kategori,
   }) async {
+    final query = <String, dynamic>{'bulan': bulan};
+    if (kategori != null && kategori.trim().isNotEmpty) {
+      query['kategori'] = kategori.trim();
+    }
     final res = await _api.get(
       'admin/reports/export',
-      query: {'bulan': bulan},
+      query: query,
     );
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  /// Tools Admin: daftar penugasan teknisi (`is_end = 0`) yang belum ditutup.
+  Future<List<Map<String, dynamic>>> getUnclosedAssignments({
+    String? search,
+  }) async {
+    final query = <String, dynamic>{};
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+    final res = await _api.get(
+      'admin/tools/unclosed-assignments',
+      query: query.isEmpty ? null : query,
+    );
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  /// Tools Admin: selesaikan penugasan backdate (`is_end = 1`).
+  Future<Map<String, dynamic>> finishBackdateAssignment({
+    required int komplainId,
+    required int assignId,
+  }) async {
+    final res = await _api.postJson('admin/tools/finish-backdate', {
+      'komplain_id': komplainId,
+      'assign_id': assignId,
+    });
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    data['message'] = res['message']?.toString() ?? 'Penugasan berhasil ditutup.';
+    return data;
   }
 
   Future<List<Map<String, dynamic>>> getAuditLogs({int limit = 50}) async {

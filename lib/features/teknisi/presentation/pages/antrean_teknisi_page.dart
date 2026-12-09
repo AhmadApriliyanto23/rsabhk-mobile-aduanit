@@ -33,7 +33,8 @@ class _AntreanTeknisiView extends ConsumerStatefulWidget {
 }
 
 class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
-  int _tabIndex = 0; // 0: Antrean tersedia, 1: Tiket saya (aktif), 2: Tim aktif (join)
+  // 0: Ditugaskan (belum Mulai Proses), 1: Antrean tersedia, 2: Tiket saya (aktif), 3: Tim aktif (join)
+  int _tabIndex = 0;
   bool _isLoading = true;
   String? _error;
   TechnicianQueueResult? _result;
@@ -54,8 +55,15 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     try {
       final result = await ref.read(apiServiceProvider).getTechnicianQueue();
       if (!mounted) return;
+      final isFirstLoad = _result == null;
       setState(() {
         _result = result;
+        if (isFirstLoad &&
+            _tabIndex == 0 &&
+            result.assigned.isEmpty &&
+            result.available.isNotEmpty) {
+          _tabIndex = 1;
+        }
         _isLoading = false;
       });
     } catch (e) {
@@ -154,6 +162,26 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
         label: label,
         minLength: minLength,
       ),
+    );
+  }
+
+  Future<void> _startProcess(Map<String, dynamic> ticket) async {
+    final no = ticket['ticket_no']?.toString() ?? '';
+    final assignId = (ticket['my_assign_id'] as num?)?.toInt();
+    final confirmed = await _confirm(
+      title: 'Mulai Proses #$no',
+      message:
+          'Apakah Anda yakin memproses tiket ini? Perhitungan KPI < 15 menit akan berjalan!',
+      confirmLabel: 'Mulai Proses',
+    );
+    if (!confirmed || !mounted) return;
+    await _runAction(
+      key: _ticketKey(ticket),
+      successMessage: 'Tiket #$no mulai diproses. Timer KPI berjalan.',
+      action: () => ref
+          .read(apiServiceProvider)
+          .startProcessKomplain(no, assignId: assignId)
+          .then((_) {}),
     );
   }
 
@@ -291,6 +319,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
 
   void _openTicketDetail(
     Map<String, dynamic> ticket, {
+    bool isAssigned = false,
     required bool isAvailable,
     required bool isTeamActive,
   }) {
@@ -307,7 +336,33 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
           hasPendingNote ? () => _viewPendingNoteTxt(ticket) : null,
       actionBar: isExpired
           ? null
-          : isAvailable
+          : isAssigned
+              ? SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _startProcess(ticket);
+                    },
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      backgroundColor: const Color(0xFF0E7490),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.play_arrow_rounded,
+                      size: 20,
+                    ),
+                    label: const Text(
+                      'Mulai Proses Tiket',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                )
+              : isAvailable
               ? SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -410,6 +465,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
 
   Widget _buildCard(
     Map<String, dynamic> ticket, {
+    bool isAssigned = false,
     required bool isAvailable,
     bool isTeamActive = false,
   }) {
@@ -421,6 +477,10 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     final isExpired = ticket['is_expired'] == true;
     final paused = ticket['is_timer_paused'] == true;
     final remaining = (ticket['remaining_seconds'] as num?)?.toInt() ?? 0;
+    final statusLabel =
+        ticket['display_status']?.toString().trim().isNotEmpty == true
+            ? ticket['display_status'].toString()
+            : (ticket['status']?.toString() ?? '-');
 
     return GlassSurface(
       variant: GlassSurfaceVariant.frosted,
@@ -430,6 +490,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
       margin: const EdgeInsets.only(bottom: 12),
       onTap: () => _openTicketDetail(
         ticket,
+        isAssigned: isAssigned,
         isAvailable: isAvailable,
         isTeamActive: isTeamActive,
       ),
@@ -439,11 +500,13 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
           Row(
             children: [
               Icon(
-                isAvailable
-                    ? Icons.assignment_add
-                    : isTeamActive
-                        ? Icons.group_add_outlined
-                        : Icons.build_outlined,
+                isAssigned
+                    ? Icons.assignment_ind_outlined
+                    : isAvailable
+                        ? Icons.assignment_add
+                        : isTeamActive
+                            ? Icons.group_add_outlined
+                            : Icons.build_outlined,
                 size: 18,
                 color: DashboardV2Tokens.primaryIcon(context),
               ),
@@ -459,7 +522,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                 ),
               ),
               TicketStatusBadge(
-                status: ticket['status']?.toString() ?? '-',
+                status: statusLabel,
               ),
             ],
           ),
@@ -531,7 +594,38 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
             ),
           ],
           const SizedBox(height: 12),
-          if (isAvailable)
+          if (isAssigned)
+            Row(
+              children: [
+                Expanded(
+                  child: _ActionTileButton(
+                    icon: Icons.info_outline_rounded,
+                    label: 'Detail',
+                    height: 44,
+                    onPressed: () => _openTicketDetail(
+                      ticket,
+                      isAssigned: true,
+                      isAvailable: false,
+                      isTeamActive: false,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: _ActionTileButton(
+                    icon: Icons.play_arrow_rounded,
+                    label: isExpired ? 'Hangus (24j)' : 'Mulai Proses',
+                    height: 44,
+                    isPrimary: true,
+                    isLoading: busy,
+                    onPressed:
+                        busy || isExpired ? null : () => _startProcess(ticket),
+                  ),
+                ),
+              ],
+            )
+          else if (isAvailable)
             Row(
               children: [
                 Expanded(
@@ -661,14 +755,16 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final summary = _result?.summary ?? const {};
+    final assigned = _result?.assigned ?? const [];
     final available = _result?.available ?? const [];
     final mine = _result?.mine ?? const [];
     final teamActive = _result?.teamActive ?? const [];
-    final items = _tabIndex == 0
-        ? available
-        : _tabIndex == 1
-            ? mine
-            : teamActive;
+    final items = switch (_tabIndex) {
+      0 => assigned,
+      1 => available,
+      2 => mine,
+      _ => teamActive,
+    };
 
     final content = <Widget>[
       if (widget.embedded)
@@ -714,12 +810,20 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
         children: [
           Expanded(
             child: _SummaryChip(
+              icon: Icons.assignment_ind_outlined,
+              label: 'Ditugaskan',
+              value: '${summary['assigned'] ?? assigned.length}',
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _SummaryChip(
               icon: Icons.inbox_outlined,
               label: 'Tersedia',
               value: '${summary['available'] ?? 0}',
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: _SummaryChip(
               icon: Icons.timelapse_rounded,
@@ -727,7 +831,7 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
               value: '${summary['active'] ?? 0}',
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: _SummaryChip(
               icon: Icons.pause_circle_outline,
@@ -738,41 +842,32 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
         ],
       ),
       const SizedBox(height: 14),
-      GlassSurface(
-        variant: GlassSurfaceVariant.frosted,
-        tier: GlassSurfaceTier.simulated,
-        borderRadius: BorderRadius.circular(16),
-        padding: const EdgeInsets.all(4),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            Expanded(
-              child: GlassButton(
-                variant: _tabIndex == 0
-                    ? GlassButtonVariant.primary
-                    : GlassButtonVariant.ghost,
-                onPressed: () => setState(() => _tabIndex = 0),
-                label: 'Antrean (${available.length})',
-              ),
+            GlassChip(
+              label: 'Ditugaskan (${assigned.length})',
+              selected: _tabIndex == 0,
+              onSelected: (_) => setState(() => _tabIndex = 0),
             ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: GlassButton(
-                variant: _tabIndex == 1
-                    ? GlassButtonVariant.primary
-                    : GlassButtonVariant.ghost,
-                onPressed: () => setState(() => _tabIndex = 1),
-                label: 'Saya (${mine.length})',
-              ),
+            const SizedBox(width: 6),
+            GlassChip(
+              label: 'Antrean (${available.length})',
+              selected: _tabIndex == 1,
+              onSelected: (_) => setState(() => _tabIndex = 1),
             ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: GlassButton(
-                variant: _tabIndex == 2
-                    ? GlassButtonVariant.primary
-                    : GlassButtonVariant.ghost,
-                onPressed: () => setState(() => _tabIndex = 2),
-                label: 'Tim (${teamActive.length})',
-              ),
+            const SizedBox(width: 6),
+            GlassChip(
+              label: 'Saya (${mine.length})',
+              selected: _tabIndex == 2,
+              onSelected: (_) => setState(() => _tabIndex = 2),
+            ),
+            const SizedBox(width: 6),
+            GlassChip(
+              label: 'Tim (${teamActive.length})',
+              selected: _tabIndex == 3,
+              onSelected: (_) => setState(() => _tabIndex = 3),
             ),
           ],
         ),
@@ -809,11 +904,12 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 48),
           child: Text(
-            _tabIndex == 0
-                ? 'Tidak ada tiket menunggu klaim.'
-                : _tabIndex == 1
-                    ? 'Belum ada tiket aktif yang Anda klaim.'
-                    : 'Tidak ada tiket tim lain yang dapat diikuti saat ini.',
+            switch (_tabIndex) {
+              0 => 'Tidak ada tiket ditugaskan yang menunggu Mulai Proses.',
+              1 => 'Tidak ada tiket menunggu klaim.',
+              2 => 'Belum ada tiket aktif yang sedang Anda proses.',
+              _ => 'Tidak ada tiket tim lain yang dapat diikuti saat ini.',
+            },
             textAlign: TextAlign.center,
             style: TextStyle(
               color: DashboardV2Tokens.subtitleText(context),
@@ -824,8 +920,9 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
         ...items.map(
           (ticket) => _buildCard(
             ticket,
-            isAvailable: _tabIndex == 0,
-            isTeamActive: _tabIndex == 2,
+            isAssigned: _tabIndex == 0,
+            isAvailable: _tabIndex == 1,
+            isTeamActive: _tabIndex == 3,
           ),
         ),
     ];

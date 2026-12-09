@@ -4,23 +4,48 @@ import '../../../../core/ui/components/components.dart';
 
 /// Modul Monitoring Integrasi Serenic (Prerequisites, New/Completed Encounter,
 /// serta daftar & aksi Post/Update Encounter satuan sesuai Web RSAB).
-class AdminMonitoringSerenicSection extends StatelessWidget {
+class AdminMonitoringSerenicSection extends StatefulWidget {
   const AdminMonitoringSerenicSection({
     super.key,
     required this.unsentEncounters,
     required this.onSendAction,
     this.onPostEncounter,
     this.onUpdateEncounter,
+    this.onSearch,
   });
 
   final List<Map<String, dynamic>> unsentEncounters;
   final void Function(String action, String label) onSendAction;
   final void Function(String noregistrasi)? onPostEncounter;
   final void Function(String noregistrasi)? onUpdateEncounter;
+  final void Function(String query)? onSearch;
+
+  @override
+  State<AdminMonitoringSerenicSection> createState() =>
+      _AdminMonitoringSerenicSectionState();
+}
+
+class _AdminMonitoringSerenicSectionState
+    extends State<AdminMonitoringSerenicSection> {
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _triggerSearch() {
+    widget.onSearch?.call(_searchCtrl.text.trim());
+  }
 
   @override
   Widget build(BuildContext context) {
     final accent = DashboardV2Tokens.primaryIcon(context);
+    final unsentEncounters = widget.unsentEncounters;
+    final onSendAction = widget.onSendAction;
+    final onPostEncounter = widget.onPostEncounter;
+    final onUpdateEncounter = widget.onUpdateEncounter;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -116,6 +141,44 @@ class AdminMonitoringSerenicSection extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
+                if (widget.onSearch != null) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GlassTextFormField(
+                          controller: _searchCtrl,
+                          onFieldSubmitted: (_) => _triggerSearch(),
+                          decoration: InputDecoration(
+                            hintText: 'Cari No. Registrasi, No. REC, atau No. SEP...',
+                            prefixIcon: Icon(
+                              Icons.search_rounded,
+                              size: 19,
+                              color: accent,
+                            ),
+                            suffixIcon: _searchCtrl.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.close_rounded, size: 18),
+                                    onPressed: () {
+                                      setState(() => _searchCtrl.clear());
+                                      _triggerSearch();
+                                    },
+                                  )
+                                : null,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GlassButton(
+                        variant: GlassButtonVariant.primary,
+                        icon: Icons.search_rounded,
+                        label: 'Cari',
+                        onPressed: _triggerSearch,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Row(
                   children: [
                     Icon(Icons.info_outline_rounded, size: 16, color: accent),

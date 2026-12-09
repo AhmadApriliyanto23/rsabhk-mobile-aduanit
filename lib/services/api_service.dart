@@ -195,6 +195,8 @@ class ApiService {
   Future<KomplainListResult> getKomplainList({
     String? search,
     int? statusId,
+    String? kategori,
+    String? tab,
     String? unitKerja,
     String? tanggalAwal,
     String? tanggalAkhir,
@@ -204,6 +206,8 @@ class ApiService {
       tickets.getKomplainList(
         search: search,
         statusId: statusId,
+        kategori: kategori,
+        tab: tab,
         unitKerja: unitKerja,
         tanggalAwal: tanggalAwal,
         tanggalAkhir: tanggalAkhir,
@@ -465,10 +469,36 @@ class ApiService {
   Future<Map<String, dynamic>> getAdminTeknisiShift() =>
       admin.getTeknisiShift();
 
+  Future<Map<String, dynamic>> startProcessKomplain(
+    String ticketNo, {
+    int? assignId,
+    String? catatan,
+  }) =>
+      technician.startProcessKomplain(
+        ticketNo,
+        assignId: assignId,
+        catatan: catatan,
+      );
+
   Future<Map<String, dynamic>> exportAdminMonthlyReport({
     required String bulan,
+    String? kategori,
   }) =>
-      admin.exportMonthlyReport(bulan: bulan);
+      admin.exportMonthlyReport(bulan: bulan, kategori: kategori);
+
+  Future<List<Map<String, dynamic>>> getAdminUnclosedAssignments({
+    String? search,
+  }) =>
+      admin.getUnclosedAssignments(search: search);
+
+  Future<Map<String, dynamic>> finishAdminBackdateAssignment({
+    required int komplainId,
+    required int assignId,
+  }) =>
+      admin.finishBackdateAssignment(
+        komplainId: komplainId,
+        assignId: assignId,
+      );
 
   Future<List<Map<String, dynamic>>> getAdminAuditLogs({int limit = 50}) =>
       admin.getAuditLogs(limit: limit);
@@ -490,10 +520,25 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getAdminSerenicUnsentEncounters({
     String? startDate,
     String? endDate,
+    String? search,
   }) =>
       monitoring.getSerenicUnsentEncounters(
         startDate: startDate,
         endDate: endDate,
+        search: search,
+      );
+
+  Future<Map<String, dynamic>> getAdminSerenicDetail({
+    required String service,
+    required String date,
+    String? search,
+    int page = 1,
+  }) =>
+      monitoring.getSerenicDetail(
+        service: service,
+        date: date,
+        search: search,
+        page: page,
       );
 
   Future<Map<String, dynamic>> sendAdminSerenicAction(String action) =>

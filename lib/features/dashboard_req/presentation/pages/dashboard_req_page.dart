@@ -201,19 +201,22 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
   Color getStatusBgColor(String status) {
     switch (status) {
       case 'Selesai':
+      case 'Selesai By User':
         return const Color(0xFFDCFCE7);
+      case 'Ditugaskan':
       case 'Diproses':
       case 'Proses':
         return const Color(0xFFE0F2FE);
       case 'Menunggu':
       case 'Dibuat':
-        return const Color(0xFFFEF3C7);
       case 'Pending':
+      case 'Belum ditutup':
         return const Color(0xFFFEF3C7);
       case 'Beri Ulasan':
       case 'Menunggu Ulasan':
+      case 'Menunggu Rating':
       case 'Selesai TL':
-        return const Color(0xFFE0F2FE);
+        return const Color(0xFFCCFBF1);
       case 'Ditolak':
       case 'Batal':
       case 'Hangus':
@@ -228,19 +231,23 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
   Color getStatusTextColor(String status) {
     switch (status) {
       case 'Selesai':
+      case 'Selesai By User':
         return const Color(0xFF15803D); // WCAG AA >= 4.5:1 on #DCFCE7
+      case 'Ditugaskan':
+        return const Color(0xFF0E7490); // WCAG AA >= 4.5:1 on #E0F2FE
       case 'Diproses':
       case 'Proses':
         return const Color(0xFF0369A1); // WCAG AA >= 4.5:1 on #E0F2FE
       case 'Menunggu':
       case 'Dibuat':
-        return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
       case 'Pending':
+      case 'Belum ditutup':
         return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
       case 'Beri Ulasan':
       case 'Menunggu Ulasan':
+      case 'Menunggu Rating':
       case 'Selesai TL':
-        return const Color(0xFF0369A1); // WCAG AA >= 4.5:1 on #E0F2FE
+        return const Color(0xFF0F766E); // WCAG AA >= 4.5:1 on #CCFBF1
       case 'Ditolak':
       case 'Batal':
       case 'Hangus':
@@ -833,6 +840,22 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                 ),
               ),
             ],
+          ),
+
+          const SizedBox(height: 12),
+
+          buildFieldLabel('Kategori Komplain'),
+          GlassDropdownField<String>(
+            fieldKey: const ValueKey('dashboard-req-kategori-dropdown'),
+            value: reqState.selectedKategori ?? 'Semua Kategori',
+            hintText: 'Pilih Kategori',
+            prefixIcon: Icons.category_outlined,
+            isActive: reqState.selectedKategori != null,
+            items: DashboardReqState.kategoriOptions,
+            onChanged: (val) {
+              _controller.setSelectedKategori(val);
+              _applyFilter();
+            },
           ),
 
           const SizedBox(height: 16),

@@ -354,7 +354,8 @@ void main() {
       expect(find.text('Dashboard Monitoring Komplain IT'), findsOneWidget);
       expect(find.text('Periode Bulan'), findsOneWidget);
       expect(find.text('Tampilkan'), findsOneWidget);
-      expect(find.text('Menunggu Ulasan'), findsOneWidget);
+      expect(find.text('Ditugaskan'), findsOneWidget);
+      expect(find.text('Menunggu Rating'), findsOneWidget);
       expect(find.text('Total Periode'), findsOneWidget);
       expect(find.textContaining('Performa Teknisi -'), findsOneWidget);
     },

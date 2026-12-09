@@ -40,6 +40,12 @@ class AdminTicket {
     DateTime? periodMonth,
     this.teknisi,
     this.assignedTeknisiIds = const [],
+    this.statusId = 1,
+    this.displayStatus,
+    this.kategori = '',
+    this.myAssignId,
+    this.canStartProcess = false,
+    this.canFinishMyAssignment = false,
     this.completedBy,
     this.selesaiAt,
     this.pendingNote,
@@ -67,6 +73,12 @@ class AdminTicket {
   final String tanggal;
   final DateTime periodMonth;
   String status;
+  int statusId;
+  String? displayStatus;
+  String kategori;
+  int? myAssignId;
+  bool canStartProcess;
+  bool canFinishMyAssignment;
   String? teknisi;
   List<int> assignedTeknisiIds;
   String? completedBy;
@@ -84,11 +96,18 @@ class AdminTicket {
   int resolveMinutes;
   final List<AdminLogEntry> logs;
 
+  String get effectiveStatus =>
+      (displayStatus != null && displayStatus!.trim().isNotEmpty)
+          ? displayStatus!.trim()
+          : status;
+
   bool get isClosedOrExpired {
+    if (canFinishMyAssignment) return false;
     final st = status.toLowerCase();
     return isExpired ||
         st == 'selesai' ||
         st == 'selesai tl' ||
+        st == 'selesai by user' ||
         st == 'batal' ||
         st == 'ditolak' ||
         st.contains('hangus') ||

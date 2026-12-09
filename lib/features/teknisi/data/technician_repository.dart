@@ -2,6 +2,7 @@ import '../../../core/network/api_client.dart';
 
 class TechnicianQueueResult {
   const TechnicianQueueResult({
+    this.assigned = const [],
     required this.available,
     required this.mine,
     this.teamActive = const [],
@@ -9,12 +10,14 @@ class TechnicianQueueResult {
     required this.meta,
   });
 
+  final List<Map<String, dynamic>> assigned;
   final List<Map<String, dynamic>> available;
   final List<Map<String, dynamic>> mine;
   final List<Map<String, dynamic>> teamActive;
   final Map<String, dynamic> summary;
   final Map<String, dynamic> meta;
 
+  int get assignedCount => (summary['assigned'] as num?)?.toInt() ?? assigned.length;
   int get availableCount => (summary['available'] as num?)?.toInt() ?? 0;
   int get activeCount => (summary['active'] as num?)?.toInt() ?? 0;
   int get teamActiveCount => (summary['team_active'] as num?)?.toInt() ?? 0;
@@ -59,6 +62,7 @@ class TechnicianRepository {
             .toList();
 
     return TechnicianQueueResult(
+      assigned: normalize('assigned'),
       available: normalize('available'),
       mine: normalize('mine'),
       teamActive: normalize('team_active'),
@@ -82,6 +86,23 @@ class TechnicianRepository {
       summary: Map<String, dynamic>.from(data['summary'] as Map? ?? {}),
       meta: Map<String, dynamic>.from(res['meta'] as Map? ?? {}),
     );
+  }
+
+  /// Mulai proses tiket yang Ditugaskan (mengisi `assign_komplains.proses_at` untuk KPI < 15 menit).
+  Future<Map<String, dynamic>> startProcessKomplain(
+    String ticketNo, {
+    int? assignId,
+    String? catatan,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/mulai-proses',
+      {
+        if (assignId != null && assignId > 0) 'assign_id': assignId,
+        if (catatan != null && catatan.trim().isNotEmpty)
+          'catatan': catatan.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
   Future<Map<String, dynamic>> claimKomplain(String ticketNo) async {

@@ -140,8 +140,10 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
       final matchesFilter = switch (_activeFilter) {
         'needs_rating' => t['can_review'] == true,
         'rated' => t['rating'] != null,
-        'in_progress' => statusId == 1 || statusId == 2 || statusId == 3,
-        'done' => statusId == 4 || statusId == 5 || statusId == 6,
+        'in_progress' =>
+          statusId == 1 || statusId == 2 || statusId == 3 || statusId == 8,
+        'done' =>
+          statusId == 4 || statusId == 5 || statusId == 6 || statusId == 7,
         _ => true,
       };
       if (!matchesFilter) return false;
@@ -1079,7 +1081,10 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                 ),
               ),
               TicketStatusBadge(
-                status: ticket['status']?.toString() ?? '-',
+                status: (ticket['display_status']?.toString().trim().isNotEmpty ==
+                        true)
+                    ? ticket['display_status'].toString()
+                    : (ticket['status']?.toString() ?? '-'),
               ),
             ],
           ),

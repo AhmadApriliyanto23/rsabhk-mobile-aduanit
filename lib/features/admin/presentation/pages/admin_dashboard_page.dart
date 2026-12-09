@@ -580,6 +580,12 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   ? const Color(0xFF15803D).withValues(alpha: 0.28)
                   : const Color(0xFFDCFCE7);
               stateFg = isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
+            } else if (ticket.statusId == 4) {
+              stateLabel = 'Belum Update Selesai';
+              stateBg = isDark
+                  ? const Color(0xFFD97706).withValues(alpha: 0.26)
+                  : const Color(0xFFFEF3C7);
+              stateFg = isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E);
             } else if (prosesAt.isNotEmpty) {
               stateLabel = 'Mengerjakan • $prosesAt';
               stateBg = isDark
@@ -1048,7 +1054,30 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         ),
       ),
       actions: [
-        if (canJoin) ...[
+        if (isKomplain &&
+            ticket.statusId == 4 &&
+            ticket.canFinishMyAssignment &&
+            !ticket.isExpired) ...[
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.glass,
+              onPressed: () => Navigator.pop(context),
+              label: 'Tutup',
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.primary,
+              icon: Icons.check_circle_outline_rounded,
+              onPressed: () {
+                Navigator.pop(context);
+                _confirmCompleteTicket(ticket);
+              },
+              label: 'Selesai (Saya)',
+            ),
+          ),
+        ] else if (canJoin) ...[
           Expanded(
             child: GlassButton(
               variant: GlassButtonVariant.glass,
@@ -3593,11 +3622,19 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   }
 
   Future<void> _confirmCompleteTicket(AdminTicket ticket) async {
+    final isClosingOwnPart =
+        ticket.statusId == 4 && ticket.canFinishMyAssignment;
     final confirmed = await showGlassDialog<bool>(
       context: context,
-      title: const Text('Tandai Tiket Selesai?'),
+      title: Text(
+        isClosingOwnPart
+            ? 'Selesaikan Bagian Anda?'
+            : 'Tandai Tiket Selesai?',
+      ),
       content: Text(
-        'Tiket #${ticket.ticketNo} akan ditandai Menunggu Rating. Setelah pelapor memberikan rating, tiket otomatis dinyatakan Selesai. Lanjutkan?',
+        isClosingOwnPart
+            ? 'Tiket #${ticket.ticketNo} sudah berstatus Selesai oleh teknisi lain. Perbarui status Anda ke Selesai agar rating Anda masuk (hasil kerja tetap tercatat). Lanjutkan?'
+            : 'Tiket #${ticket.ticketNo} akan ditandai Menunggu Rating. Setelah pelapor memberikan rating, tiket otomatis dinyatakan Selesai. Lanjutkan?',
       ),
       actions: [
         Expanded(
@@ -3612,7 +3649,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
           child: GlassButton(
             variant: GlassButtonVariant.primary,
             onPressed: () => Navigator.pop(context, true),
-            label: 'Ya, Selesai',
+            label: isClosingOwnPart ? 'Ya, Selesaikan' : 'Ya, Selesai',
           ),
         ),
       ],
@@ -3633,7 +3670,9 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     LiquidHaptics.confirm();
     showGlassSnackBar(
       context,
-      message: 'Tiket #${ticket.ticketNo} berhasil ditandai Selesai TL.',
+      message: isClosingOwnPart
+          ? 'Penugasan Anda pada tiket #${ticket.ticketNo} berhasil ditandai Selesai.'
+          : 'Tiket #${ticket.ticketNo} berhasil ditandai Selesai (Menunggu Rating).',
       backgroundColor: LiquidGlassTokens.accentGreenAccessible,
       icon: Icons.check_circle_rounded,
     );
@@ -3789,6 +3828,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
             (!ticket.isClosedOrExpired &&
                 (session.userId == 0 || isMyTicket)));
     final canPending = isKomplain &&
+        ticket.statusId != 4 &&
         !ticket.isClosedOrExpired &&
         (isMyTicket || session.isAdmin || session.userId == 0);
 

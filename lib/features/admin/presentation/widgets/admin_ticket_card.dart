@@ -238,6 +238,31 @@ class AdminTicketCard extends StatelessWidget {
               ),
             ),
           ],
+          if (ticket.statusId == 4 && ticket.canFinishMyAssignment) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7)
+                    .withValues(alpha: isDark ? 0.16 : 0.85),
+                borderRadius: BorderRadius.circular(12),
+                border: const Border(
+                  left: BorderSide(color: Color(0xFFD97706), width: 3),
+                ),
+              ),
+              child: Text(
+                'Tiket sudah diselesaikan teknisi lain. Perbarui status Anda ke Selesai agar rating Anda masuk (hasil kerja tetap tercatat).',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFFFDE68A)
+                      : const Color(0xFF92400E),
+                ),
+              ),
+            ),
+          ],
           if (ticket.completedBy != null &&
               ticket.completedBy!.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -276,7 +301,10 @@ class AdminTicketCard extends StatelessWidget {
                   GlassButton(
                     variant: GlassButtonVariant.primary,
                     icon: Icons.check_circle_outline_rounded,
-                    label: 'Selesai',
+                    label: (ticket.statusId == 4 &&
+                            ticket.canFinishMyAssignment)
+                        ? 'Selesai (Bagian Saya)'
+                        : 'Selesai',
                     onPressed: onMarkComplete,
                   ),
                 if (onPendingNote != null && !ticket.isClosedOrExpired)

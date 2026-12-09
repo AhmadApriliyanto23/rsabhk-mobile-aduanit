@@ -39,6 +39,45 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
   String? _error;
   String _selectedFilter = 'Semua';
   TechnicianHistoryResult? _result;
+  String? _completingTicketNo;
+
+  Future<void> _completeMyAssignment(String ticketNo) async {
+    if (_completingTicketNo != null) return;
+    setState(() => _completingTicketNo = ticketNo);
+    try {
+      final res = await ref
+          .read(apiServiceProvider)
+          .completeAdminKomplain(ticketNo: ticketNo);
+      if (!mounted) return;
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: res['message']?.toString() ??
+            'Penugasan Anda pada tiket #$ticketNo berhasil ditandai Selesai.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+      await _load();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: e.message,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Gagal menandai selesai: $e',
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+    } finally {
+      if (mounted) setState(() => _completingTicketNo = null);
+    }
+  }
 
   @override
   void initState() {
@@ -439,7 +478,7 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Rating tiket hanya diberikan ke teknisi yang gabung ≤ 10 menit awal.',
+                      'Rating tidak masuk karena status Anda belum diperbarui ke Selesai sebelum/≤ 10 menit setelah ulasan (hasil kerja tetap tercatat).',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -458,6 +497,22 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
                 color: DashboardV2Tokens.subtitleText(context),
               ),
             ),
+          if (ticket['can_finish_my_assignment'] == true &&
+              (ticket['status_id'] as num?)?.toInt() == 4) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: GlassButton(
+                variant: GlassButtonVariant.primary,
+                icon: Icons.check_circle_outline_rounded,
+                isLoading: _completingTicketNo == no,
+                label: 'Selesai (Bagian Saya)',
+                onPressed: _completingTicketNo != null
+                    ? null
+                    : () => _completeMyAssignment(no),
+              ),
+            ),
+          ],
         ],
       ),
     );

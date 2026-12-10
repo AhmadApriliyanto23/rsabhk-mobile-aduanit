@@ -4,6 +4,8 @@ import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
+import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
@@ -319,6 +321,77 @@ void main() {
       } finally {
         handle.dispose();
       }
+    },
+  );
+
+  test(
+    'AdminDashboardState filters & computes all tab counts for 500 tickets within 60fps frame budget',
+    () {
+      const units = ['IGD', 'Farmasi', 'OSDM', 'Poli Anak', 'Laboratorium'];
+      const categories = ['Hardware', 'Jaringan', 'Software', 'Sistem Aplikasi'];
+      const statuses = [
+        (1, 'Dibuat'),
+        (8, 'Ditugaskan'),
+        (2, 'Proses'),
+        (3, 'Pending'),
+        (4, 'Selesai'),
+      ];
+
+      final tickets = List<AdminTicket>.generate(500, (i) {
+        final st = statuses[i % statuses.length];
+        return AdminTicket(
+          ticketNo: 'A${(i + 1).toString().padLeft(8, '0')}',
+          jenis: 'Komplain',
+          unitKerja: units[i % units.length],
+          pelapor: 'Pelapor $i',
+          noTelepon: '081234567890',
+          judul: 'Kerusakan perangkat ke-$i',
+          keterangan: 'Keterangan kendala unit ${units[i % units.length]}',
+          tanggal: '10-12-2026 10:00',
+          status: st.$2,
+          statusId: st.$1,
+          kategori: categories[i % categories.length],
+          teknisi: i % 2 == 0 ? 'Budi Santoso, Andi Pratama' : 'Citra Lestari',
+          assignedTeknisiIds: i % 2 == 0 ? const [10, 11] : const [12],
+        );
+      });
+
+      final state = AdminDashboardState(
+        draftMonth: DateTime(2026, 12),
+        appliedMonth: DateTime(2026, 12),
+        tickets: tickets,
+        selectedKomplainTab: 'proses',
+        selectedUnitFilter: 'Farmasi',
+        selectedKategoriFilter: 'Hardware',
+        searchQuery: 'perangkat',
+        currentUserId: 10,
+        syncedFromApi: true,
+      );
+
+      // Warm-up JIT
+      state.filteredTickets;
+
+      const iterations = 50;
+      final sw = Stopwatch()..start();
+      var checksum = 0;
+      for (var i = 0; i < iterations; i++) {
+        checksum += state.filteredTickets.length +
+            state.openTabCount +
+            state.ditugaskanTabCount +
+            state.prosesTabCount +
+            state.myHistoryTabCount +
+            state.allTabCount;
+      }
+      sw.stop();
+
+      final avgMs = sw.elapsedMicroseconds / 1000.0 / iterations;
+      // Harus jauh di bawah frame budget 16 ms (60 FPS)
+      expect(checksum, greaterThan(0));
+      expect(
+        avgMs,
+        lessThan(16.0),
+        reason: 'Rata-rata filter 500 tiket + 5 tab badge: ${avgMs.toStringAsFixed(2)} ms (target < 16 ms)',
+      );
     },
   );
 }

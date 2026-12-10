@@ -8,7 +8,8 @@ import 'package:flutter/foundation.dart'
         debugPrint,
         defaultTargetPlatform,
         kDebugMode,
-        kIsWeb;
+        kIsWeb,
+        kReleaseMode;
 
 /// Konfigurasi Base URL & timeout terpusat untuk komunikasi ke backend Laravel.
 class ApiConfig {
@@ -17,18 +18,60 @@ class ApiConfig {
     defaultValue: '',
   );
 
+  /// Opt-in eksplisit untuk build release di jaringan LAN internal non-HTTPS:
+  ///   flutter build apk --release --dart-define=API_BASE_URL=http://172.16.x.x/api/v1 --dart-define=ALLOW_INSECURE_HTTP=true
+  static const bool _allowInsecureHttp = bool.fromEnvironment(
+    'ALLOW_INSECURE_HTTP',
+    defaultValue: false,
+  );
+
   /// Base URL harus diakhiri dengan /api/v1 (tanpa trailing slash).
   /// Default lokal otomatis:
   /// - Android Emulator  : http://10.0.2.2:8000/api/v1
   /// - Web/iOS/Desktop   : http://127.0.0.1:8000/api/v1
-  /// Override untuk perangkat fisik / server staging:
-  ///   flutter run --dart-define=API_BASE_URL=http://172.16.111.242:8000/api/v1
+  /// Override untuk perangkat fisik / server staging / production:
+  ///   flutter build apk --release --dart-define=API_BASE_URL=https://permintaan-it.rsabhk.co.id/api/v1
   static String get baseUrl {
     if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000/api/v1';
     }
     return 'http://127.0.0.1:8000/api/v1';
+  }
+
+  /// Validasi URL backend untuk build release. Mengembalikan null jika aman,
+  /// atau pesan error yang jelas jika konfigurasi release tidak valid.
+  static String? validateBaseUrl(
+    String url, {
+    bool isRelease = kReleaseMode,
+    bool allowInsecureHttp = _allowInsecureHttp,
+  }) {
+    final trimmed = url.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (trimmed.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return 'API_BASE_URL tidak valid: "$url".';
+    }
+    if (!isRelease) return null;
+
+    final host = uri.host.toLowerCase();
+    const forbiddenReleaseHosts = {'10.0.2.2', '127.0.0.1', 'localhost', '::1'};
+    if (forbiddenReleaseHosts.contains(host)) {
+      return 'Build release tidak boleh memakai host lokal ($host). '
+          'Set --dart-define=API_BASE_URL=https://<domain-rsab>/api/v1 saat build.';
+    }
+    if (uri.scheme.toLowerCase() != 'https' && !allowInsecureHttp) {
+      return 'Build release wajib memakai HTTPS (diterima: $trimmed). '
+          'Gunakan HTTPS atau tambahkan --dart-define=ALLOW_INSECURE_HTTP=true khusus LAN internal.';
+    }
+    return null;
+  }
+
+  /// Melempar [StateError] bila build release dijalankan dengan API_BASE_URL yang tidak aman.
+  static void assertValidReleaseConfig() {
+    final err = validateBaseUrl(baseUrl);
+    if (err != null) {
+      throw StateError(err);
+    }
   }
 
   /// Granular timeout untuk kondisi jaringan internal rumah sakit.
@@ -94,6 +137,9 @@ class MobileApiClient {
   }) : _baseUri = Uri.parse(
           '${(baseUrl ?? ApiConfig.baseUrl).replaceFirst(RegExp(r'/$'), '')}/',
         ) {
+    if (kReleaseMode && baseUrl == null) {
+      ApiConfig.assertValidReleaseConfig();
+    }
     _dio = dio ??
         Dio(
           BaseOptions(

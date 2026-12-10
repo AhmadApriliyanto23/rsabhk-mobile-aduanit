@@ -838,5 +838,59 @@ void main() {
         expect(find.text('Ruang Teratai Lt. 3 • 081234567890'), findsOneWidget);
       },
     );
+
+    test('ApiConfig.validateBaseUrl guards release builds from localhost and insecure HTTP', () {
+      // Debug mode allows emulator/local HTTP URLs
+      expect(
+        ApiConfig.validateBaseUrl(
+          'http://10.0.2.2:8000/api/v1',
+          isRelease: false,
+        ),
+        isNull,
+      );
+
+      // Release mode rejects localhost/emulator hosts
+      expect(
+        ApiConfig.validateBaseUrl(
+          'http://10.0.2.2:8000/api/v1',
+          isRelease: true,
+        ),
+        isNotNull,
+      );
+      expect(
+        ApiConfig.validateBaseUrl(
+          'https://127.0.0.1:8000/api/v1',
+          isRelease: true,
+        ),
+        isNotNull,
+      );
+
+      // Release mode rejects plain HTTP unless explicitly opted in
+      expect(
+        ApiConfig.validateBaseUrl(
+          'http://172.16.111.242:8000/api/v1',
+          isRelease: true,
+          allowInsecureHttp: false,
+        ),
+        isNotNull,
+      );
+      expect(
+        ApiConfig.validateBaseUrl(
+          'http://172.16.111.242:8000/api/v1',
+          isRelease: true,
+          allowInsecureHttp: true,
+        ),
+        isNull,
+      );
+
+      // Release mode accepts HTTPS production domain
+      expect(
+        ApiConfig.validateBaseUrl(
+          'https://permintaan-it.rsabhk.co.id/api/v1',
+          isRelease: true,
+        ),
+        isNull,
+      );
+    });
   });
 }

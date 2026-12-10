@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/core/utils/display_name_formatter.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 const Color _kAccentTeal = Color(0xFF00796B);
@@ -1736,362 +1737,428 @@ Future<void> showToolsFinishBackdateSheet(
   required ApiService api,
   required VoidCallback onFinished,
 }) async {
-  final searchCtrl = TextEditingController();
-  List<Map<String, dynamic>>? items;
-  bool loading = true;
-  String? error;
-  int? busyAssignId;
-
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) {
-      return StatefulBuilder(
-        builder: (sheetCtx, setSheetState) {
-          final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
-          final textPrimary = isDark ? Colors.white : _kNavyText;
-          final textMuted =
-              isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
-          final cardBg =
-              isDark ? const Color(0xFF172B3F) : const Color(0xFFF8FAFC);
-          final border =
-              isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    builder: (ctx) => _ToolsFinishBackdateSheet(
+      parentContext: context,
+      api: api,
+      onFinished: onFinished,
+    ),
+  );
+}
 
-          Future<void> load({String? search}) async {
-            setSheetState(() {
-              loading = true;
-              error = null;
-            });
-            try {
-              final list = await api.getAdminUnclosedAssignments(
-                search: (search ?? searchCtrl.text).trim().isEmpty
-                    ? null
-                    : (search ?? searchCtrl.text).trim(),
-              );
-              if (sheetCtx.mounted) {
-                setSheetState(() {
-                  items = list;
-                  loading = false;
-                });
-              }
-            } catch (e) {
-              if (sheetCtx.mounted) {
-                setSheetState(() {
-                  error = '$e';
-                  loading = false;
-                });
-              }
-            }
-          }
+class _ToolsFinishBackdateSheet extends StatefulWidget {
+  const _ToolsFinishBackdateSheet({
+    required this.parentContext,
+    required this.api,
+    required this.onFinished,
+  });
 
-          if (loading && items == null && error == null) {
-            load();
-          }
+  final BuildContext parentContext;
+  final ApiService api;
+  final VoidCallback onFinished;
 
-          Future<void> confirmFinish(Map<String, dynamic> row) async {
-            final komplainId = (row['komplain_id'] as num?)?.toInt() ?? 0;
-            final assignId = (row['assign_id'] as num?)?.toInt() ?? 0;
-            final ticketNo = row['ticket_no']?.toString() ?? '-';
-            final techName = row['teknisi_name']?.toString() ?? 'Teknisi';
-            if (komplainId <= 0 || assignId <= 0) return;
+  @override
+  State<_ToolsFinishBackdateSheet> createState() =>
+      _ToolsFinishBackdateSheetState();
+}
 
-            final confirmed = await showDialog<bool>(
-              context: sheetCtx,
-              builder: (dCtx) => AlertDialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                title: const Text(
-                  'Tutup Penugasan (Backdate)?',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                content: Text(
-                  'Penugasan $techName pada tiket #$ticketNo akan ditutup otomatis (is_end = 1) menggunakan waktu proses backdate sesuai alur Web RSAB. Lanjutkan?',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dCtx, false),
-                    child: const Text('Batal'),
-                  ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _kAccentTeal,
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () => Navigator.pop(dCtx, true),
-                    child: const Text('Ya, Selesai'),
-                  ),
-                ],
-              ),
-            );
-            if (confirmed != true || !sheetCtx.mounted) return;
+class _ToolsFinishBackdateSheetState extends State<_ToolsFinishBackdateSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  List<Map<String, dynamic>>? _items;
+  bool _loading = true;
+  String? _error;
+  int? _busyAssignId;
 
-            setSheetState(() => busyAssignId = assignId);
-            try {
-              final res = await api.finishAdminBackdateAssignment(
-                komplainId: komplainId,
-                assignId: assignId,
-              );
-              onFinished();
-              if (context.mounted) {
-                showGlassSnackBar(
-                  context,
-                  message: res['message']?.toString() ??
-                      'Penugasan #$ticketNo berhasil ditutup (backdate).',
-                  backgroundColor: LiquidGlassTokens.accentGreenAccessible,
-                  icon: Icons.check_circle_rounded,
-                );
-              }
-              if (sheetCtx.mounted) {
-                setSheetState(() => busyAssignId = null);
-                await load();
-              }
-            } catch (e) {
-              if (sheetCtx.mounted) {
-                setSheetState(() => busyAssignId = null);
-              }
-              if (context.mounted) {
-                showGlassSnackBar(
-                  context,
-                  message: 'Gagal menyelesaikan penugasan: $e',
-                  backgroundColor: LiquidGlassTokens.accentRed,
-                );
-              }
-            }
-          }
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-          return _buildSolidSheetShell(
-            context: sheetCtx,
-            icon: Icons.build_circle_outlined,
-            iconColor: const Color(0xFF0E7490),
-            title: 'Tools Admin: Selesai Tiket',
-            subtitle: items == null
-                ? 'Memuat penugasan belum ditutup...'
-                : '${items!.length} penugasan teknisi berstatus belum ditutup (is_end = 0)',
-            body: Column(
-              mainAxisSize: MainAxisSize.min,
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  String _formatAssignTimestamp(dynamic raw) {
+    final text = raw?.toString().trim() ?? '';
+    if (text.isEmpty) return 'Belum dimulai';
+    final parsed = DateTime.tryParse(text);
+    if (parsed == null) return text;
+    final local = parsed.toLocal();
+    final dd = local.day.toString().padLeft(2, '0');
+    final mm = local.month.toString().padLeft(2, '0');
+    final hh = local.hour.toString().padLeft(2, '0');
+    final min = local.minute.toString().padLeft(2, '0');
+    return '$dd-$mm-${local.year} $hh:$min';
+  }
+
+  Future<void> _load({String? search}) async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final query = (search ?? _searchCtrl.text).trim();
+    try {
+      final list = await widget.api.getAdminUnclosedAssignments(
+        search: query.isEmpty ? null : query,
+      );
+      if (!mounted) return;
+      setState(() {
+        _items = list;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _confirmFinish(Map<String, dynamic> row) async {
+    final komplainId = (row['komplain_id'] as num?)?.toInt() ?? 0;
+    final assignId = (row['assign_id'] as num?)?.toInt() ?? 0;
+    final ticketNo = row['ticket_no']?.toString() ?? '-';
+    final techName = cleanDisplayName(
+      row['teknisi_name']?.toString() ?? 'Teknisi',
+    );
+    if (komplainId <= 0 || assignId <= 0) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: const Text(
+          'Tutup Penugasan (Backdate)?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'Penugasan $techName pada tiket #$ticketNo akan ditutup (is_end = 1) sesuai alur Tools Admin Web RSAB. Lanjutkan?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: _kAccentTeal,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dCtx, true),
+            child: const Text('Ya, Selesai'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busyAssignId = assignId);
+    try {
+      final res = await widget.api.finishAdminBackdateAssignment(
+        komplainId: komplainId,
+        assignId: assignId,
+      );
+      widget.onFinished();
+      if (widget.parentContext.mounted) {
+        showGlassSnackBar(
+          widget.parentContext,
+          message: res['message']?.toString() ??
+              'Penugasan #$ticketNo berhasil ditutup (backdate).',
+          backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+          icon: Icons.check_circle_rounded,
+        );
+      }
+      if (!mounted) return;
+      setState(() => _busyAssignId = null);
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busyAssignId = null);
+      }
+      if (widget.parentContext.mounted) {
+        showGlassSnackBar(
+          widget.parentContext,
+          message: 'Gagal menyelesaikan penugasan: $e',
+          backgroundColor: LiquidGlassTokens.accentRed,
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? Colors.white : _kNavyText;
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final cardBg =
+        isDark ? const Color(0xFF172B3F) : const Color(0xFFF8FAFC);
+    final border =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+
+    return _buildSolidSheetShell(
+      context: context,
+      icon: Icons.build_circle_outlined,
+      iconColor: const Color(0xFF0E7490),
+      title: 'Tools Admin: Selesai Tiket',
+      subtitle: _items == null
+          ? 'Memuat penugasan belum ditutup...'
+          : '${_items!.length} penugasan teknisi berstatus belum ditutup (is_end = 0)',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: searchCtrl,
-                          style: TextStyle(color: textPrimary, fontSize: 13.5),
-                          onSubmitted: (v) => load(search: v),
-                          decoration: _solidInputDecoration(
-                            isDark: isDark,
-                            hint: 'Cari no. tiket, unit, atau teknisi...',
-                            prefixIcon: Icons.search_rounded,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: loading ? null : () => load(),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _kAccentTeal,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(48, 46),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text('Cari'),
-                      ),
-                    ],
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    style: TextStyle(color: textPrimary, fontSize: 13.5),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (v) => _load(search: v),
+                    decoration: _solidInputDecoration(
+                      isDark: isDark,
+                      hint: 'Cari no. tiket, unit, atau teknisi...',
+                      prefixIcon: Icons.search_rounded,
+                    ).copyWith(
+                      suffixIcon: _searchCtrl.text.trim().isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Bersihkan pencarian',
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: textMuted,
+                              ),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                _load(search: '');
+                              },
+                            )
+                          : null,
+                    ),
                   ),
                 ),
-                Flexible(
-                  child: loading
-                      ? const Padding(
-                          padding: EdgeInsets.all(32),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      : error != null
-                          ? Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Text(
-                                error!,
-                                style: TextStyle(color: textPrimary),
-                              ),
-                            )
-                          : (items ?? const []).isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.all(28),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.verified_rounded,
-                                        size: 46,
-                                        color: Color(0xFF15803D),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Semua Penugasan Sudah Tertutup',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                          color: textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Tidak ada tiket selesai yang memiliki assign teknisi menggantung.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          color: textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : ListView.separated(
-                                  shrinkWrap: true,
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    4,
-                                    16,
-                                    16,
-                                  ),
-                                  itemCount: items!.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(height: 10),
-                                  itemBuilder: (_, i) {
-                                    final row = items![i];
-                                    final assignId =
-                                        (row['assign_id'] as num?)?.toInt() ??
-                                            0;
-                                    final busy = busyAssignId == assignId;
-                                    final ticketNo =
-                                        row['ticket_no']?.toString() ?? '-';
-                                    final techName =
-                                        row['teknisi_name']?.toString() ?? '-';
-                                    final unit =
-                                        row['unit_kerja']?.toString() ?? '-';
-                                    final kerusakan =
-                                        row['kerusakan']?.toString() ?? '-';
-                                    final status =
-                                        row['status']?.toString() ?? '-';
-                                    final prosesAt =
-                                        row['proses_at']?.toString();
-
-                                    return Container(
-                                      padding: const EdgeInsets.all(13),
-                                      decoration: BoxDecoration(
-                                        color: cardBg,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(color: border),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  '#$ticketNo • $unit',
-                                                  style: TextStyle(
-                                                    fontSize: 13.5,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: textPrimary,
-                                                  ),
-                                                ),
-                                              ),
-                                              TicketStatusBadge(
-                                                status: status,
-                                                compact: true,
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            kerusakan,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: textPrimary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  'Teknisi: $techName\nMulai Proses: ${prosesAt != null && prosesAt.isNotEmpty ? prosesAt : "Belum dimulai"}',
-                                                  style: TextStyle(
-                                                    fontSize: 11.5,
-                                                    color: textMuted,
-                                                    height: 1.35,
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              FilledButton.icon(
-                                                onPressed: busy
-                                                    ? null
-                                                    : () => confirmFinish(row),
-                                                style: FilledButton.styleFrom(
-                                                  backgroundColor: _kAccentTeal,
-                                                  foregroundColor: Colors.white,
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 12,
-                                                    vertical: 8,
-                                                  ),
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                      10,
-                                                    ),
-                                                  ),
-                                                ),
-                                                icon: busy
-                                                    ? const SizedBox(
-                                                        width: 14,
-                                                        height: 14,
-                                                        child:
-                                                            CircularProgressIndicator(
-                                                          strokeWidth: 2,
-                                                          color: Colors.white,
-                                                        ),
-                                                      )
-                                                    : const Icon(
-                                                        Icons
-                                                            .check_circle_outline_rounded,
-                                                        size: 16,
-                                                      ),
-                                                label: const Text(
-                                                  'Selesai',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _loading ? null : () => _load(),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _kAccentTeal,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(48, 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text('Cari'),
                 ),
               ],
             ),
-          );
-        },
-      );
-    },
-  );
-  searchCtrl.dispose();
+          ),
+          Flexible(
+            child: _loading
+                ? const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : _error != null
+                    ? Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: textPrimary),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () => _load(),
+                              icon: const Icon(Icons.refresh_rounded, size: 16),
+                              label: const Text('Coba Lagi'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : (_items ?? const []).isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.all(28),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 46,
+                                  color: Color(0xFF15803D),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Semua Penugasan Sudah Tertutup',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Tidak ada tiket selesai yang memiliki assign teknisi menggantung.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ListView.separated(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.fromLTRB(
+                              16,
+                              4,
+                              16,
+                              16,
+                            ),
+                            itemCount: _items!.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (_, i) {
+                              final row = _items![i];
+                              final assignId =
+                                  (row['assign_id'] as num?)?.toInt() ?? 0;
+                              final busy = _busyAssignId == assignId;
+                              final ticketNo =
+                                  row['ticket_no']?.toString() ?? '-';
+                              final techName = cleanDisplayName(
+                                row['teknisi_name']?.toString() ?? '-',
+                              );
+                              final unit = row['unit_kerja']?.toString() ?? '-';
+                              final kerusakan =
+                                  row['kerusakan']?.toString() ?? '-';
+                              final status = row['status']?.toString() ?? '-';
+                              final prosesLabel = _formatAssignTimestamp(
+                                row['assign_proses_at'] ?? row['proses_at'],
+                              );
+
+                              return Container(
+                                padding: const EdgeInsets.all(13),
+                                decoration: BoxDecoration(
+                                  color: cardBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '#$ticketNo • $unit',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                              color: textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        TicketStatusBadge(
+                                          status: status,
+                                          compact: true,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      kerusakan,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            'Teknisi: $techName\nMulai Proses: $prosesLabel',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: textMuted,
+                                              height: 1.35,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        FilledButton.icon(
+                                          onPressed: busy
+                                              ? null
+                                              : () => _confirmFinish(row),
+                                          style: FilledButton.styleFrom(
+                                            backgroundColor: _kAccentTeal,
+                                            foregroundColor: Colors.white,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 8,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                          ),
+                                          icon: busy
+                                              ? const SizedBox(
+                                                  width: 14,
+                                                  height: 14,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    color: Colors.white,
+                                                  ),
+                                                )
+                                              : const Icon(
+                                                  Icons
+                                                      .check_circle_outline_rounded,
+                                                  size: 16,
+                                                ),
+                                          label: const Text(
+                                            'Selesai',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
 }

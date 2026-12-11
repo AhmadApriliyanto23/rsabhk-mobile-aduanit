@@ -256,11 +256,17 @@ class MobileApiClient {
   Map<String, dynamic> decodeResponse(Response<dynamic> response) {
     final statusCode = response.statusCode ?? 0;
     final decoded = _parseBody(response.data, statusCode);
+    debugPrint('[API] <-- ${response.statusCode} ${response.requestOptions.method} '
+        '${response.requestOptions.uri} (${response.extra['__req_start_ms'] ?? 0}ms) '
+        'decoded: $decoded');
 
-    if (statusCode < 200 || statusCode >= 300 || decoded['success'] != true) {
+    final isHttpSuccess = statusCode >= 200 && statusCode < 300;
+    final isApiSuccess = decoded['status'] == true;
+
+    if (!isHttpSuccess || !isApiSuccess) {
       throw ApiException(
         statusCode,
-        decoded['message']?.toString() ?? 'Request gagal.',
+        decoded['msg']?.toString() ?? 'Request gagal.',
         errors: decoded['errors'],
       );
     }

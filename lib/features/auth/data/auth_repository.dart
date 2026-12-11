@@ -33,7 +33,7 @@ class AuthRepository {
     required String username,
     required String password,
   }) async {
-    final res = await _api.postJson('login', {
+    final res = await _api.postJson('/auth/login', {
       'username': username,
       'password': password,
     });

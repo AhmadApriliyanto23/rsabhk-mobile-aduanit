@@ -3,55 +3,266 @@ import 'dart:async' show unawaited;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/session_storage.dart';
-import '../../core/network/api_client.dart';
-import '../../features/admin/data/admin_monitoring_repository.dart';
-import '../../features/admin/data/admin_repository.dart';
-import '../../features/auth/data/auth_repository.dart';
-import '../../features/ticket/data/ticket_repository.dart';
+import '../../core/firebase/firebase_bootstrap.dart';
+import '../../core/sync/app_sync_providers.dart';
+import '../../core/utils/display_name_formatter.dart';
+import '../../services/api_service.dart';
 
-/// State sesi autentikasi terpusat untuk Role Guard, Bearer Token, & UI.
-///
-/// Ini adalah SATU-SATUNYA sumber token. [MobileApiClient] membaca token dari
-/// sini lewat [apiClientProvider], jadi tidak ada state token kedua.
+/// State sesi autentikasi terpusat untuk Role Guard, Bearer Token, Profil, & UI.
 class AuthSession {
   const AuthSession({
     required this.isAuthenticated,
     required this.isAdmin,
     required this.displayName,
     required this.username,
+    this.userId = 0,
+    this.roleId = 0,
+    this.isTeknisi = 0,
+    this.isOnDuty = false,
+    this.profile,
     this.email = '',
     this.token = '',
     this.expiresAt,
+    this.rememberMe = false,
   });
 
   const AuthSession.unauthenticated()
-    : isAuthenticated = false,
-      isAdmin = false,
-      displayName = '',
-      username = '',
-      email = '',
-      token = '',
-      expiresAt = null;
+      : isAuthenticated = false,
+        isAdmin = false,
+        displayName = '',
+        username = '',
+        userId = 0,
+        roleId = 0,
+        isTeknisi = 0,
+        isOnDuty = false,
+        profile = null,
+        email = '',
+        token = '',
+        expiresAt = null,
+        rememberMe = false;
 
   final bool isAuthenticated;
   final bool isAdmin;
   final String displayName;
   final String username;
+  final int userId;
+  final int roleId;
+  final int isTeknisi;
+  final bool isOnDuty;
+  final UserProfile? profile;
   final String email;
   final String token;
   final DateTime? expiresAt;
-}
+  final bool rememberMe;
 
-// ---------------------------------------------------------------------------
-//  Infrastruktur
-// ---------------------------------------------------------------------------
+  bool get isTechnician => isTeknisi == 1;
+
+  bool get needsProfileSetup =>
+      isAuthenticated &&
+      !isAdmin &&
+      !isTechnician &&
+      token.isNotEmpty &&
+      (profile == null || !profile!.isCompleteForAutofill);
+
+  AuthSession copyWith({
+    bool? isAuthenticated,
+    bool? isAdmin,
+    String? displayName,
+    String? username,
+    int? userId,
+    int? roleId,
+    int? isTeknisi,
+    bool? isOnDuty,
+    UserProfile? profile,
+    String? email,
+    String? token,
+    DateTime? expiresAt,
+    bool? rememberMe,
+  }) {
+    return AuthSession(
+      isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+      isAdmin: isAdmin ?? this.isAdmin,
+      displayName: displayName ?? this.displayName,
+      username: username ?? this.username,
+      userId: userId ?? this.userId,
+      roleId: roleId ?? this.roleId,
+      isTeknisi: isTeknisi ?? this.isTeknisi,
+      isOnDuty: isOnDuty ?? this.isOnDuty,
+      profile: profile ?? this.profile,
+      email: email ?? this.email,
+      token: token ?? this.token,
+      expiresAt: expiresAt ?? this.expiresAt,
+      rememberMe: rememberMe ?? this.rememberMe,
+    );
+  }
+}
 
 final secureSessionStorageProvider = Provider<SecureSessionStorage>((ref) {
   return SecureSessionStorage();
 });
 
-/// HTTP client tunggal aplikasi. Override di test untuk memasang
-/// `httpClientAdapter` palsu tanpa menyentuh kode halaman.
+class AuthSessionNotifier extends Notifier<AuthSession> {
+  @override
+  AuthSession build() {
+    ApiService.instance.onUnauthorized = () {
+      if (state.isAuthenticated) {
+        signOut(revokeRemote: false);
+      }
+    };
+    return const AuthSession.unauthenticated();
+  }
+
+  /// Pulihkan sesi tersimpan dari Android Keystore / iOS Keychain saat startup.
+  Future<bool> restoreSession() async {
+    final stored = await ref.read(secureSessionStorageProvider).read();
+    if (stored == null) return false;
+
+    // Token kosong/kedaluwarsa tidak boleh dipulihkan sebagai sesi valid.
+    if (stored.token.isEmpty) {
+      await ref.read(secureSessionStorageProvider).clear();
+      return false;
+    }
+    if (stored.expiresAt != null &&
+        !stored.expiresAt!.isAfter(DateTime.now())) {
+      await ref.read(secureSessionStorageProvider).clear();
+      return false;
+    }
+
+    ApiService.instance.setAuthToken(stored.token);
+    state = AuthSession(
+      isAuthenticated: true,
+      isAdmin: stored.isAdmin,
+      displayName: cleanDisplayName(stored.displayName),
+      username: stored.username,
+      userId: stored.userId,
+      roleId: stored.roleId,
+      isTeknisi: stored.isTeknisi,
+      isOnDuty: stored.isOnDuty,
+      profile: stored.profileJson != null
+          ? UserProfile.fromJson(stored.profileJson!)
+          : null,
+      email: stored.email,
+      token: stored.token,
+      expiresAt: stored.expiresAt,
+      rememberMe: true,
+    );
+    return true;
+  }
+
+  void signIn({
+    required String username,
+    required String displayName,
+    required bool isAdmin,
+    int userId = 0,
+    int roleId = 0,
+    int isTeknisi = 0,
+    bool isOnDuty = false,
+    UserProfile? profile,
+    String email = '',
+    String token = '',
+    DateTime? expiresAt,
+    bool rememberMe = false,
+    String? firebaseCustomToken,
+  }) {
+    ApiService.instance.setAuthToken(token);
+    state = AuthSession(
+      isAuthenticated: true,
+      isAdmin: isAdmin,
+      displayName: cleanDisplayName(displayName),
+      username: username,
+      userId: userId,
+      roleId: roleId,
+      isTeknisi: isTeknisi,
+      isOnDuty: isOnDuty,
+      profile: profile,
+      email: email,
+      token: token,
+      expiresAt: expiresAt,
+      rememberMe: rememberMe,
+    );
+
+    _persistSession(state);
+    _syncFirebaseSession(
+      userId: userId,
+      firebaseCustomToken: firebaseCustomToken,
+    );
+  }
+
+  void _syncFirebaseSession({
+    required int userId,
+    String? firebaseCustomToken,
+  }) {
+    if (!FirebaseBootstrap.isReady) return;
+    FirebaseBootstrap.signInWithCustomTokenSafely(firebaseCustomToken)
+        .then((signedIn) {
+      if (!signedIn) return;
+      ref.read(mobileAppConfigProvider.notifier).sync().catchError((_) {});
+      if (userId > 0) {
+        ref
+            .read(userPreferencesProvider.notifier)
+            .syncForUser(userId.toString())
+            .catchError((_) {});
+      }
+    }).catchError((_) {});
+  }
+
+  /// Simpan ulang data sesi agar profil/status on-duty tidak hilang setelah
+  /// restart. Hanya akun dengan "Ingat Saya" yang disimpan permanen.
+  void _persistSession(AuthSession session) {
+    final storage = ref.read(secureSessionStorageProvider);
+    if (!session.rememberMe || session.token.isEmpty) {
+      storage.clear();
+      return;
+    }
+    storage.save(
+      StoredSession(
+        userId: session.userId,
+        token: session.token,
+        username: session.username,
+        displayName: session.displayName,
+        isAdmin: session.isAdmin,
+        roleId: session.roleId,
+        isTeknisi: session.isTeknisi,
+        isOnDuty: session.isOnDuty,
+        email: session.email,
+        profileJson: session.profile?.toJson(),
+        expiresAt: session.expiresAt,
+      ),
+    );
+  }
+
+  void updateProfile(UserProfile profile) {
+    final cleanedName = cleanDisplayName(profile.name);
+    state = state.copyWith(
+      profile: profile,
+      displayName: cleanedName.isNotEmpty ? cleanedName : state.displayName,
+      isOnDuty: profile.isOnDuty,
+    );
+    _persistSession(state);
+  }
+
+  void setOnDuty(bool isOnDuty) {
+    state = state.copyWith(isOnDuty: isOnDuty);
+    _persistSession(state);
+  }
+
+  void signOut({bool revokeRemote = true}) {
+    final token = state.token;
+    ApiService.instance.setAuthToken(null);
+    // Hapus sebelum state berubah agar ganti akun tidak memulihkan role lama.
+    // sengaja fire-and-forget: platform channel tidak bisa di-await di widget test.
+    ref.read(secureSessionStorageProvider).clear();
+    FirebaseBootstrap.signOutSafely().catchError((_) {});
+    ref.read(firestorePrefsRepositoryProvider).clearUserCache().catchError((_) => 0);
+    ref.read(userPreferencesProvider.notifier).resetInMemory();
+    state = const AuthSession.unauthenticated();
+    if (revokeRemote && token.isNotEmpty) {
+      // Fire-and-forget lewat authRepositoryProvider agar satu sumber DI Riverpod.
+      unawaited(ref.read(authRepositoryProvider).logout(token: token));
+    }
+  }
+}
+
 final apiClientProvider = Provider<MobileApiClient>((ref) {
   return MobileApiClient(
     tokenProvider: () => ref.read(authSessionProvider).token,
@@ -64,9 +275,9 @@ final apiClientProvider = Provider<MobileApiClient>((ref) {
   );
 });
 
-// ---------------------------------------------------------------------------
-//  Repository per domain
-// ---------------------------------------------------------------------------
+final apiServiceProvider = Provider<ApiService>((ref) {
+  return ApiService(apiClient: ref.watch(apiClientProvider));
+});
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(ref.watch(apiClientProvider));
@@ -76,93 +287,29 @@ final ticketRepositoryProvider = Provider<TicketRepository>((ref) {
   return TicketRepository(ref.watch(apiClientProvider));
 });
 
+final technicianRepositoryProvider = Provider<TechnicianRepository>((ref) {
+  return TechnicianRepository(ref.watch(apiClientProvider));
+});
+
+final qrRepositoryProvider = Provider<QrRepository>((ref) {
+  return QrRepository(ref.watch(apiClientProvider));
+});
+
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {
   return AdminRepository(ref.watch(apiClientProvider));
 });
 
-final adminMonitoringRepositoryProvider = Provider<AdminMonitoringRepository>((
-  ref,
-) {
-  return AdminMonitoringRepository(ref.watch(apiClientProvider));
+final adminMonitoringRepositoryProvider = Provider<AdminMonitoringRepository>(
+  (ref) {
+    return AdminMonitoringRepository(ref.watch(apiClientProvider));
+  },
+);
+
+final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
+  return NotificationRepository(ref.watch(apiClientProvider));
 });
 
-// ---------------------------------------------------------------------------
-//  Sesi
-// ---------------------------------------------------------------------------
-
-class AuthSessionNotifier extends Notifier<AuthSession> {
-  /// PENTING: build() harus murni & tidak boleh melempar. Provider ini dibaca
-  /// redirect GoRouter; bila build() gagal, setiap navigasi berakhir dengan
-  /// "ProviderException ... exception during redirect".
-  @override
-  AuthSession build() => const AuthSession.unauthenticated();
-
-  /// Pulihkan sesi tersimpan dari Android Keystore / iOS Keychain saat startup.
-  Future<bool> restoreSession() async {
-    final stored = await ref.read(secureSessionStorageProvider).read();
-    if (stored == null) return false;
-
-    state = AuthSession(
-      isAuthenticated: true,
-      isAdmin: stored.isAdmin,
-      displayName: stored.displayName,
-      username: stored.username,
-      email: stored.email,
-      token: stored.token,
-      expiresAt: stored.expiresAt,
-    );
-    return true;
-  }
-
-  void signIn({
-    required String username,
-    required String displayName,
-    required bool isAdmin,
-    String email = '',
-    String token = '',
-    DateTime? expiresAt,
-    bool rememberMe = false,
-  }) {
-    state = AuthSession(
-      isAuthenticated: true,
-      isAdmin: isAdmin,
-      displayName: displayName,
-      username: username,
-      email: email,
-      token: token,
-      expiresAt: expiresAt,
-    );
-
-    final storage = ref.read(secureSessionStorageProvider);
-    if (rememberMe && token.isNotEmpty) {
-      storage.save(
-        StoredSession(
-          token: token,
-          username: username,
-          displayName: displayName,
-          isAdmin: isAdmin,
-          email: email,
-          expiresAt: expiresAt,
-        ),
-      );
-    } else {
-      storage.clear();
-    }
-  }
-
-  void signOut({bool revokeRemote = true}) {
-    final token = state.token;
-    ref.read(secureSessionStorageProvider).clear();
-    state = const AuthSession.unauthenticated();
-
-    // Revoke di server berjalan di latar belakang dengan token lama, sehingga
-    // UI langsung kembali ke halaman login tanpa menunggu jaringan.
-    if (revokeRemote && token.isNotEmpty) {
-      unawaited(ref.read(authRepositoryProvider).logout(token: token));
-    }
-  }
-}
-
-final authSessionProvider = NotifierProvider<AuthSessionNotifier, AuthSession>(
+final authSessionProvider =
+    NotifierProvider<AuthSessionNotifier, AuthSession>(
   AuthSessionNotifier.new,
 );

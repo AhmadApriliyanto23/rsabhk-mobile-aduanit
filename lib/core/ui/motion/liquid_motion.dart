@@ -32,8 +32,8 @@ class LiquidStaggeredEntrance extends StatefulWidget {
     super.key,
     required this.child,
     this.index = 0,
-    this.slideOffset = const Offset(0, 0.04),
-    this.itemDuration = const Duration(milliseconds: 260),
+    this.slideOffset = const Offset(0, 0.025),
+    this.itemDuration = const Duration(milliseconds: 210),
   });
 
   final Widget child;
@@ -106,7 +106,7 @@ class LiquidContentTransition extends StatelessWidget {
   const LiquidContentTransition({
     super.key,
     required this.child,
-    this.duration = const Duration(milliseconds: 260),
+    this.duration = const Duration(milliseconds: 200),
     this.alignment = Alignment.topCenter,
   });
 

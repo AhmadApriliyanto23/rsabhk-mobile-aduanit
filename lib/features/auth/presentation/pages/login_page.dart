@@ -1,24 +1,30 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
-import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/auth/presentation/pages/register_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
-import 'package:req_rsab/core/network/api_client.dart';
+import 'package:req_rsab/services/api_service.dart';
 
-class LoginPage extends ConsumerStatefulWidget {
+class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
+  /// Fallback mock HANYA untuk widget test yang menyuntik flag ini secara
+  /// eksplisit. Produksi selalu memakai `is_admin`/`is_teknisi` dari server;
+  /// role tidak pernah ditebak dari string username.
+  static bool enableMockFallback = false;
+  static bool mockFallbackIsAdmin = false;
+
   @override
-  ConsumerState<LoginPage> createState() => _LoginPageState();
+  State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends ConsumerState<LoginPage> {
+class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController unitController = TextEditingController();
@@ -30,31 +36,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   bool _logoPrecached = false;
 
   static const String _logoAsset = 'icons/logo-fullname.png';
-
-  static bool _isAdminAccount(String username) {
-    final normalized = username.trim().toLowerCase();
-    return normalized == 'admin' ||
-        normalized == 'admin.it' ||
-        normalized == 'admin_it' ||
-        normalized == 'it' ||
-        normalized == 'teknisi' ||
-        normalized.startsWith('admin.') ||
-        normalized.startsWith('admin_') ||
-        normalized.startsWith('admin ') ||
-        normalized.contains('admin it') ||
-        normalized.contains('teknisi');
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (GoRouter.maybeOf(context) != null) {
-        ref.read(authSessionProvider.notifier).restoreSession();
-      }
-    });
-  }
 
   @override
   void didChangeDependencies() {
@@ -86,27 +67,39 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final password = passwordController.text;
 
     bool isAdmin = false;
+    int userId = 0;
+    int roleId = 0;
+    int isTeknisi = 0;
+    bool isOnDuty = false;
+    UserProfile? userProfile;
     String displayName = username;
     String email = '';
     String token = '';
     DateTime? expiresAt;
+    String? firebaseCustomToken;
 
     try {
-      final user = await ref
-          .read(authRepositoryProvider)
-          .login(username: username, password: password);
+      final user = await ApiService.instance.login(
+        username: username,
+        password: password,
+      );
       isAdmin = user.isAdmin;
+      userId = user.id;
+      roleId = user.roleId;
+      isTeknisi = user.isTeknisi;
+      isOnDuty = user.isOnDuty;
+      userProfile = user.profile;
       displayName = user.name.isNotEmpty ? user.name : user.username;
       email = user.email;
       token = user.token;
       expiresAt = user.expiresAt;
+      firebaseCustomToken = user.firebaseCustomToken;
     } on ApiException catch (e) {
       if (!mounted) return;
-      // Di flutter_test, mock HTTP bawaan mengembalikan statusCode 400 tanpa body.
-      // Di luar lingkungan test, SEMUA error (401/422/429/timeout/offline) wajib
-      // ditolak dengan pesan jelas tanpa silent fallback.
-      if (kDebugMode && e.statusCode == 400) {
-        isAdmin = _isAdminAccount(username);
+      // Fallback hanya jika test menyuntik flag eksplisit; di produksi SEMUA
+      // error (401/422/429/timeout/offline) ditolak tanpa silent fallback.
+      if (LoginPage.enableMockFallback && e.statusCode == 400) {
+        isAdmin = LoginPage.mockFallbackIsAdmin;
       } else {
         setState(() => _isLoading = false);
         showGlassSnackBar(
@@ -126,8 +119,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       setState(() => _isLoading = false);
       showGlassSnackBar(
         context,
-        message:
-            'Tidak dapat terhubung ke server. Periksa koneksi jaringan Anda.',
+        message: 'Tidak dapat terhubung ke server. Periksa koneksi jaringan Anda.',
         backgroundColor: LiquidGlassTokens.accentRed,
         icon: Icons.cloud_off_rounded,
       );
@@ -138,6 +130,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     setState(() {
       _isLoading = false;
     });
+
+    ApiService.instance.setAuthToken(token);
     LiquidHaptics.confirm();
     showGlassSnackBar(
       context,
@@ -151,16 +145,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     // Masuk otomatis ke AdminDashboardPage atau HomePage sesuai role akun
     if (GoRouter.maybeOf(context) != null) {
-      ref
+      ProviderScope.containerOf(context, listen: false)
           .read(authSessionProvider.notifier)
           .signIn(
             username: username,
             displayName: displayName,
             isAdmin: isAdmin,
+            userId: userId,
+            roleId: roleId,
+            isTeknisi: isTeknisi,
+            isOnDuty: isOnDuty,
+            profile: userProfile,
             email: email,
             token: token,
             expiresAt: expiresAt,
             rememberMe: _rememberMe,
+            firebaseCustomToken: firebaseCustomToken,
           );
       return;
     }
@@ -218,9 +218,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       horizontal: 16,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.90,
-                                      ),
+                                      color: Colors.white.withValues(alpha: 0.90),
                                       borderRadius: BorderRadius.circular(28),
                                       border: Border.all(
                                         color: Colors.white.withValues(
@@ -243,13 +241,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           semanticLabel:
                                               'Logo Kemenkes RSAB Harapan Kita',
                                           fit: BoxFit.contain,
-                                          errorBuilder:
-                                              (context, error, stackTrace) {
-                                                return const SizedBox(
-                                                  width: 96,
-                                                  height: 38,
-                                                );
-                                              },
+                                          errorBuilder: (
+                                            context,
+                                            error,
+                                            stackTrace,
+                                          ) {
+                                            return const SizedBox(
+                                              width: 96,
+                                              height: 38,
+                                            );
+                                          },
                                         ),
                                       ),
                                     ),
@@ -278,9 +279,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   style: TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
-                                    color: DashboardV2Tokens.primaryText(
-                                      context,
-                                    ),
+                                    color: DashboardV2Tokens.primaryText(context),
                                     letterSpacing: -0.4,
                                   ),
                                   textAlign: TextAlign.center,
@@ -292,9 +291,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,
-                                  color: DashboardV2Tokens.subtitleText(
-                                    context,
-                                  ),
+                                  color: DashboardV2Tokens.subtitleText(context),
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -307,7 +304,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 controller: unitController,
                                 textInputAction: TextInputAction.next,
                                 decoration: InputDecoration(
-                                  hintText: 'Masukkan Username / Nama Unit',
+                                  hintText: 'Masukkan username atau nama unit',
                                   prefixIcon: Icon(
                                     Icons.person_outline_rounded,
                                     size: 20,
@@ -349,12 +346,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       ),
                                       transitionBuilder: (child, anim) =>
                                           ScaleTransition(
-                                            scale: anim,
-                                            child: FadeTransition(
-                                              opacity: anim,
-                                              child: child,
-                                            ),
-                                          ),
+                                        scale: anim,
+                                        child: FadeTransition(
+                                          opacity: anim,
+                                          child: child,
+                                        ),
+                                      ),
                                       child: Icon(
                                         _obscurePassword
                                             ? Icons.visibility_off_outlined
@@ -424,11 +421,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                                             .shrinkWrap,
                                                     visualDensity:
                                                         VisualDensity.compact,
-                                                    shape: RoundedRectangleBorder(
+                                                    shape:
+                                                        RoundedRectangleBorder(
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                            6,
-                                                          ),
+                                                        6,
+                                                      ),
                                                     ),
                                                     onChanged: (val) {
                                                       LiquidHaptics.selection();
@@ -445,10 +443,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                                   style: TextStyle(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w500,
-                                                    color:
-                                                        DashboardV2Tokens.subtitleText(
-                                                          context,
-                                                        ),
+                                                    color: DashboardV2Tokens
+                                                        .subtitleText(context),
                                                   ),
                                                 ),
                                               ],
@@ -464,7 +460,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         LiquidHaptics.tap();
                                         showGlassSnackBar(
                                           context,
-                                          message: 'Silakan hubungi administrator IT untuk reset password.',
+                                          message:
+                                              'Silakan hubungi administrator IT untuk reset password.',
                                           icon: Icons.info_outline_rounded,
                                         );
                                       },
@@ -498,6 +495,34 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 label: 'Masuk ke Akun',
                                 icon: Icons.login_rounded,
                                 height: 50,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+
+                              const SizedBox(height: 10),
+
+                              // 5. Tombol Buat Akun Unit / Pengguna Baru
+                              GlassButton(
+                                variant: GlassButtonVariant.glass,
+                                onPressed: _isLoading
+                                    ? null
+                                    : () {
+                                        LiquidHaptics.tap();
+                                        final router = GoRouter.maybeOf(context);
+                                        if (router != null) {
+                                          router.push(AppRoutes.register);
+                                          return;
+                                        }
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                const RegisterPage(),
+                                          ),
+                                        );
+                                      },
+                                label: 'Buat Akun Unit / Pengguna',
+                                icon: Icons.person_add_alt_1_rounded,
+                                height: 48,
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ],

@@ -60,7 +60,7 @@ class _GlassButtonState extends State<GlassButton> {
     switch (widget.variant) {
       case GlassButtonVariant.primary:
         solidBg = highContrast
-            ? const Color(0xFF082C68)
+            ? const Color(0xFF004D47)
             : null;
         bgGradient = highContrast
             ? null
@@ -69,8 +69,8 @@ class _GlassButtonState extends State<GlassButton> {
                 end: Alignment.bottomRight,
                 colors: isDark
                     ? const [
-                        Color(0xFF0066D6),
-                        Color(0xFF093A80),
+                        Color(0xFF009688),
+                        Color(0xFF005B54),
                       ]
                     : const [
                         DashboardV2Tokens.tintedGradientStart,
@@ -84,7 +84,7 @@ class _GlassButtonState extends State<GlassButton> {
         );
         shadows = const [
           BoxShadow(
-            color: Color.fromRGBO(30, 70, 150, 0.24),
+            color: Color.fromRGBO(0, 107, 102, 0.24),
             blurRadius: 18,
             offset: Offset(0, 8),
           ),

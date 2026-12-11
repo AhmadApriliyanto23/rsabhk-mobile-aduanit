@@ -22,61 +22,66 @@ class DashboardV2Tokens {
   DashboardV2Tokens._();
 
   // ---------------------------------------------------------------------------
-  // 1. AURORA BACKGROUND (390x844 reference)
+  // 1. AURORA BACKGROUND — STANDAR KEMENKES RI & PALET WEB RSAB (390x844)
   // ---------------------------------------------------------------------------
   static const Size referenceCanvas = Size(390, 844);
 
   static const List<Color> auroraBaseLight = [
-    Color(0xFFE3EEFB),
-    Color(0xFFDCEBF8),
-    Color(0xFFE4EEF9),
+    Color(0xFFF4FBFA), // Kemenkes Turqoise mist lembut
+    Color(0xFFEEF8F7), // Kemenkes glass canvas
+    Color(0xFFFFFFFF), // Putih bersih (#FFFFFF)
   ];
 
   static const List<Color> auroraBaseDark = [
-    Color(0xFF0A1120),
-    Color(0xFF0D1629),
-    Color(0xFF090F1D),
+    Color(0xFF05181C), // Deep Kemenkes Teal-Slate
+    Color(0xFF072328),
+    Color(0xFF041418),
   ];
 
+  /// 6 Orb Liquid Glass 100% berbasis 4 Warna Resmi Kemenkes RI:
+  /// - Turqoise Gelap (#00B9AD)
+  /// - Turqoise Medium (#60C0D0)
+  /// - Hijau Kuning (#CDDC29)
+  /// - Abu-Abu / Netral Klinis (#686969)
   static const List<AuroraOrbSpec> auroraOrbs = [
-    // Ungu kanan atas
+    // 1. Kemenkes Hijau Kuning (#CDDC29) lembut kanan atas
     AuroraOrbSpec(
-      color: Color.fromRGBO(139, 92, 246, 0.60),
+      color: Color.fromRGBO(205, 220, 41, 0.24),
       diameter: 280,
       left: 230,
       top: -50,
     ),
-    // Cyan kiri atas
+    // 2. Kemenkes Turqoise Gelap (#00B9AD) kiri atas
     AuroraOrbSpec(
-      color: Color.fromRGBO(34, 211, 238, 0.65),
+      color: Color.fromRGBO(0, 185, 173, 0.30),
       diameter: 310,
       left: -100,
       top: 120,
     ),
-    // Biru tengah kanan
+    // 3. Kemenkes Turqoise Medium (#60C0D0) tengah kanan
     AuroraOrbSpec(
-      color: Color.fromRGBO(37, 99, 235, 0.55),
+      color: Color.fromRGBO(96, 192, 208, 0.26),
       diameter: 320,
       left: 190,
       top: 330,
     ),
-    // Teal kiri tengah-bawah
+    // 4. Kemenkes Turqoise Gelap (#00B9AD) kiri tengah-bawah
     AuroraOrbSpec(
-      color: Color.fromRGBO(20, 184, 166, 0.60),
+      color: Color.fromRGBO(0, 185, 173, 0.24),
       diameter: 320,
       left: -110,
       top: 460,
     ),
-    // Ungu kanan bawah
+    // 5. Kemenkes Turqoise Medium (#60C0D0) kanan bawah
     AuroraOrbSpec(
-      color: Color.fromRGBO(124, 58, 237, 0.45),
+      color: Color.fromRGBO(96, 192, 208, 0.22),
       diameter: 260,
       left: 220,
       top: 630,
     ),
-    // Biru bawah tengah
+    // 6. Kemenkes Hijau Kuning (#CDDC29) lembut bawah tengah
     AuroraOrbSpec(
-      color: Color.fromRGBO(59, 130, 246, 0.55),
+      color: Color.fromRGBO(205, 220, 41, 0.18),
       diameter: 300,
       left: 50,
       top: 680,
@@ -84,28 +89,28 @@ class DashboardV2Tokens {
   ];
 
   // ---------------------------------------------------------------------------
-  // 2. TIPOGRAFI & IKON (WCAG AA >= 4.5:1 Verified)
+  // 2. TIPOGRAFI & IKON — KEMENKES RI (#00B9AD, #0E7490) & NAVY RSAB (#041434)
   // ---------------------------------------------------------------------------
-  static const Color eyebrowBlue = Color(0xFF0B3B73);
-  static const Color eyebrowBlueDark = Color(0xFF93C5FD);
+  static const Color eyebrowBlue = Color(0xFF0C647D); // Clinical Cyan-Teal (6.5:1 on white, >= 4.5:1 WCAG AA)
+  static const Color eyebrowBlueDark = Color(0xFF67E8F9); // Cyan Cerah untuk Dark Mode (>12:1 on #041434)
 
-  static const Color textPrimary = Color(0xFF0A2540);
-  static const Color textPrimaryDark = Color(0xFFF8FAFC);
+  static const Color textPrimary = Color(0xFF041434); // Web Navy Gelap (#041434 — 18.1:1 on white)
+  static const Color textPrimaryDark = Color(0xFFFFFFFF); // Putih (#FFFFFF)
 
-  static const Color textSubheading = Color(0xFF1E3A5F);
-  static const Color textSubheadingDark = Color(0xFFCBD5E1);
+  static const Color textSubheading = Color(0xFF00615A); // Turunan Kemenkes #00B9AD (7.28:1 on white)
+  static const Color textSubheadingDark = Color(0xFF60C0D0); // Kemenkes Turqoise Medium (#60C0D0)
 
-  static const Color textSubtitle = Color(0xFF2A3E5C);
+  static const Color textSubtitle = Color(0xFF4F5252); // Turunan Kemenkes Abu-Abu #686969 (7.85:1)
   static const Color textSubtitleDark = Color(0xFFCBD5E1);
 
-  static const Color iconPrimary = Color(0xFF0B5CAD);
-  static const Color iconPrimaryDark = Color(0xFF60A5FA);
+  static const Color iconPrimary = Color(0xFF006B64); // Kemenkes Turqoise Accessible (6.18:1)
+  static const Color iconPrimaryDark = Color(0xFF00B9AD); // Kemenkes Turqoise Resmi (#00B9AD)
 
-  static const Color chevron = Color(0xFF3E5675);
-  static const Color chevronDark = Color(0xFF94A3B8);
+  static const Color chevron = Color(0xFF5A5B5B); // Kemenkes Abu-Abu (#686969 darkened for 6.5:1 on #EEF9F7)
+  static const Color chevronDark = Color(0xFF9CA4B4); // Web Abu Kebiruan (#9CA4B4)
 
-  static const Color tintedSubtitle = Color(0xFFEAF2FC);
-  static const Color tintedArrowIcon = Color(0xFF0A3A6B);
+  static const Color tintedSubtitle = Color(0xFFEAFBFA);
+  static const Color tintedArrowIcon = Color(0xFF041434); // Web Navy Gelap (#041434)
 
   static Color eyebrow(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
@@ -146,27 +151,27 @@ class DashboardV2Tokens {
 
   static const double blurStandard = 16.0;
 
-  static const Color tintedGradientStart = Color.fromRGBO(9, 58, 128, 0.88);
-  static const Color tintedGradientEnd = Color.fromRGBO(8, 44, 104, 0.90);
+  static const Color tintedGradientStart = Color.fromRGBO(0, 125, 117, 0.94);
+  static const Color tintedGradientEnd = Color.fromRGBO(0, 90, 84, 0.96);
 
-  static const Color fallbackWhite = Color.fromRGBO(255, 255, 255, 0.85);
-  static const Color fallbackDark = Color.fromRGBO(19, 26, 41, 0.90);
+  static const Color fallbackWhite = Color.fromRGBO(255, 255, 255, 0.88);
+  static const Color fallbackDark = Color.fromRGBO(11, 29, 34, 0.92);
 
   static const BoxShadow glassShadow = BoxShadow(
-    offset: Offset(0, 18),
-    blurRadius: 40,
-    color: Color.fromRGBO(30, 70, 150, 0.20),
+    offset: Offset(0, 10),
+    blurRadius: 26,
+    color: Color.fromRGBO(0, 107, 100, 0.10),
   );
 
   static const BoxShadow logoCapsuleShadow = BoxShadow(
     offset: Offset(0, 10),
     blurRadius: 24,
-    color: Color.fromRGBO(30, 70, 150, 0.14),
+    color: Color.fromRGBO(0, 107, 102, 0.14),
   );
 
   static const BoxShadow navActiveShadow = BoxShadow(
     offset: Offset(0, 8),
     blurRadius: 18,
-    color: Color.fromRGBO(30, 70, 150, 0.28),
+    color: Color.fromRGBO(0, 107, 102, 0.26),
   );
 }

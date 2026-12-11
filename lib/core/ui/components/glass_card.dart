@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../glass/glass_surface.dart';
-import '../glass/liquid_glass_surface.dart';
 import '../motion/liquid_motion.dart';
 import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';

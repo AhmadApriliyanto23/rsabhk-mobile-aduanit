@@ -1,59 +1,91 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
-import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/motion/glass_tab_transition.dart';
-import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
+import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/core/utils/display_name_formatter.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
+import 'package:req_rsab/features/admin/presentation/pages/rating_report_page.dart';
+import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_master_sections.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_serenic_section.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_monitoring_smart_section.dart';
+import 'package:req_rsab/features/admin/presentation/widgets/admin_reliability_sheets.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_technician_performance_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_ticket_card.dart';
 import 'package:req_rsab/features/admin/presentation/widgets/admin_tindak_lanjut_sheet.dart';
-import 'package:req_rsab/core/network/api_client.dart';
-import 'package:req_rsab/features/admin/data/admin_repository.dart';
-import 'package:req_rsab/features/ticket/data/ticket_models.dart';
+import 'package:req_rsab/features/notifications/presentation/widgets/notification_bell_button.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
+import 'package:req_rsab/services/api_service.dart';
 
 /// Panel Admin IT (Liquid Glass v2) — Dashboard Monitoring Komplain IT,
-/// Performa Teknisi, Master Data, & Tindak Lanjut Tiket.
-class AdminDashboardPage extends ConsumerStatefulWidget {
-  const AdminDashboardPage({super.key, this.adminName = 'Admin IT'});
+/// Performa Teknisi, Master Data, & Tindak Lanjut Tiket dengan state terpusat
+/// di [AdminDashboardController] (Riverpod).
+class AdminDashboardPage extends StatelessWidget {
+  const AdminDashboardPage({
+    super.key,
+    this.adminName = 'Admin IT',
+  });
 
   final String adminName;
 
   @override
-  ConsumerState<AdminDashboardPage> createState() => _AdminDashboardPageState();
+  Widget build(BuildContext context) {
+    return EnsureProviderScope(
+      child: _AdminDashboardView(adminName: adminName),
+    );
+  }
 }
 
-class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
+class _AdminDashboardView extends ConsumerStatefulWidget {
+  const _AdminDashboardView({required this.adminName});
+
+  final String adminName;
+
+  @override
+  ConsumerState<_AdminDashboardView> createState() =>
+      _AdminDashboardViewState();
+}
+
+class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     with WidgetsBindingObserver {
   static const String _logoAsset = 'icons/logo-fullname.png';
 
   static const List<String> _statusOptions = [
     'Dibuat',
+    'Ditugaskan',
     'Proses',
     'Pending',
-    'Selesai TL',
+    'Menunggu Rating',
     'Selesai',
+    'Selesai By User',
     'Batal',
   ];
 
-  static const List<String> _prioritasOptions = ['Normal', 'Tinggi', 'Urgent'];
+  static const List<String> _kategoriOptions = [
+    'Semua Kategori',
+    'Hardware',
+    'Jaringan',
+    'Software',
+    'Sistem Aplikasi',
+  ];
 
-  static const List<String> _daftarTeknisi = [
-    'Andi Pratama — Hardware & Jaringan',
-    'Budi Santoso — Infrastruktur & Server',
-    'Citra Lestari — SIMRS & Aplikasi',
-    'Dedi Kurniawan — Helpdesk & Support',
-    'Eka Wijaya — Database & Integrasi',
+  static const List<String> _prioritasOptions = [
+    'Normal',
+    'Tinggi',
+    'Urgent',
   ];
 
   static const List<String> _monthNames = [
@@ -71,48 +103,110 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     'Desember',
   ];
 
+  static final AdminTicket _skeletonPlaceholderTicket = AdminTicket(
+    ticketNo: 'KMP-2026-0000',
+    jenis: 'Komplain',
+    unitKerja: 'Unit Layanan RSAB',
+    pelapor: 'Memuat data tiket...',
+    noTelepon: '-',
+    judul: 'Memuat daftar tiket masuk',
+    keterangan: 'Sinkronisasi data dari server...',
+    tanggal: 'Hari ini',
+    status: 'Proses',
+    prioritas: 'Normal',
+    logs: const [],
+  );
+
   final TextEditingController _searchController = TextEditingController();
 
-  int _currentTabIndex =
-      0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
+  int _currentTabIndex = 0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
   AdminSection _activeSection = AdminSection.dashboardKomplain;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
-  bool _isRefreshing = false;
-  bool _isLoadingAdminData = false;
-  bool _syncedFromApi = false;
-  String _selectedStatusFilter = 'Semua Status';
-  String _selectedUnitFilter = 'Semua Unit';
-  late DateTime _draftMonth = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-  );
-  late DateTime _appliedMonth = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-  );
-  AdminDashboardKomplainData? _remoteDashboard;
-  List<String> _liveTeknisiList = const [];
-  Map<String, dynamic>? _remoteMonitoringSmart;
-  List<Map<String, dynamic>> _remoteUsers = const [];
-  List<Map<String, dynamic>> _remoteAplikasi = const [];
-  List<Map<String, dynamic>> _remoteSerenicEncounters = const [];
-  bool _isLoadingSectionData = false;
+  bool _isAppForeground = true;
+  bool _isLivePollingEnabled = true;
+  Timer? _livePollingTimer;
+  int _slaAlertCount = 0;
 
-  List<String> _unitFilterOptions = ['Semua Unit'];
-  List<AdminTicket> _tickets = [];
+  Future<void> _loadSlaAlertBadge() async {
+    try {
+      final data =
+          await ref.read(apiServiceProvider).getAdminSlaAlerts(thresholdMinutes: 240);
+      if (!mounted) return;
+      setState(() {
+        _slaAlertCount = (data['total'] as num?)?.toInt() ?? 0;
+      });
+    } catch (_) {
+      // Abaikan jika offline / fallback mock
+    }
+  }
+
+  AdminDashboardController get _controller =>
+      ref.read(adminDashboardControllerProvider.notifier);
+
+  Duration? get _activePollingInterval => switch (_activeSection) {
+        AdminSection.monitoringSmart => const Duration(seconds: 10),
+        AdminSection.dashboardKomplain ||
+        AdminSection.listPermintaan =>
+          const Duration(seconds: 25),
+        _ => null,
+      };
+
+  void _syncPollingTimer() {
+    _livePollingTimer?.cancel();
+    _livePollingTimer = null;
+
+    if (!mounted || !_isAppForeground || !_isLivePollingEnabled) return;
+    final synced = ref.read(adminDashboardControllerProvider).syncedFromApi;
+    if (!synced) return;
+
+    final interval = _activePollingInterval;
+    if (interval == null) return;
+
+    _livePollingTimer = Timer.periodic(interval, (_) {
+      if (!mounted || !_isAppForeground || !_isLivePollingEnabled) {
+        _livePollingTimer?.cancel();
+        _livePollingTimer = null;
+        return;
+      }
+      if (_activeSection == AdminSection.monitoringSmart) {
+        _controller.loadSectionData(AdminSection.monitoringSmart, silent: true);
+      } else if (_activeSection == AdminSection.dashboardKomplain ||
+          _activeSection == AdminSection.listPermintaan) {
+        _controller.loadAdminData(showFeedback: false, force: true);
+      }
+    });
+  }
+
+  void _toggleLivePolling() {
+    LiquidHaptics.selection();
+    setState(() => _isLivePollingEnabled = !_isLivePollingEnabled);
+    _syncPollingTimer();
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadAdminData(showFeedback: false);
+    Future.microtask(() async {
+      if (!mounted) return;
+      await _controller.loadAdminData(showFeedback: false);
+      if (mounted) {
+        _syncPollingTimer();
+        _loadSlaAlertBadge();
+      }
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) {
-      _loadAdminData(showFeedback: false);
+    _isAppForeground = state == AppLifecycleState.resumed;
+    if (_isAppForeground && mounted) {
+      _controller.loadSectionData(_activeSection, silent: true);
+      _syncPollingTimer();
+    } else {
+      _livePollingTimer?.cancel();
+      _livePollingTimer = null;
     }
   }
 
@@ -127,573 +221,56 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
 
   @override
   void dispose() {
+    _livePollingTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
   }
 
-  List<AdminTicket> _buildSeedTickets() {
-    return [
-      AdminTicket(
-        ticketNo: 'REQ-2026-0104',
-        jenis: 'Permintaan',
-        unitKerja: 'Instalasi Farmasi',
-        pelapor: 'Apt. Nadia Kusuma',
-        noTelepon: '081234567890',
-        judul: 'Pengembangan Modul E-Resep Farmasi',
-        keterangan: 'Penambahan validasi dosis otomatis dan cetak etiket obat rawat jalan.',
-        tanggal: '20 Nov 2026',
-        status: 'Dibuat',
-        prioritas: 'Tinggi',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Belum Ditugaskan',
-            catatan: 'Tiket permintaan layanan baru diterima sistem.',
-            waktu: '20 Nov 2026 • 08:45',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'KMP-2026-0219',
-        jenis: 'Komplain',
-        unitKerja: 'Instalasi Gawat Darurat',
-        pelapor: 'Ns. Raka Pratama',
-        noTelepon: '081398765432',
-        judul: 'Printer Thermal IGD Tidak Merespon',
-        keterangan:
-            'Antrean cetak gelang pasien macet di loket triase IGD sejak pagi.',
-        tanggal: '20 Nov 2026',
-        status: 'Proses',
-        teknisi: _daftarTeknisi[0],
-        prioritas: 'Urgent',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Helpdesk IT',
-            catatan: 'Laporan kerusakan perangkat diterima.',
-            waktu: '20 Nov 2026 • 09:05',
-          ),
-          AdminLogEntry(
-            status: 'Proses',
-            teknisi: _daftarTeknisi[0],
-            catatan: 'Teknisi menuju IGD untuk pengecekan kabel USB & spooler.',
-            waktu: '20 Nov 2026 • 09:15',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'REQ-2026-0102',
-        jenis: 'Permintaan',
-        unitKerja: 'Instalasi Rekam Medik',
-        pelapor: 'Sari Wulandari',
-        noTelepon: '082112233445',
-        judul: 'Permintaan Data Kunjungan Pasien Rawat Jalan',
-        keterangan: 'Ekspor rekap kunjungan per poliklinik periode Oktober 2026 untuk laporan mutu.',
-        tanggal: '19 Nov 2026',
-        status: 'Pending',
-        teknisi: _daftarTeknisi[4],
-        prioritas: 'Normal',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Belum Ditugaskan',
-            catatan: 'Permintaan data masuk antrean verifikasi.',
-            waktu: '19 Nov 2026 • 14:10',
-          ),
-          AdminLogEntry(
-            status: 'Pending',
-            teknisi: _daftarTeknisi[4],
-            catatan: 'Menunggu persetujuan kepala instalasi untuk ekspor data.',
-            waktu: '19 Nov 2026 • 15:30',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'KMP-2026-0215',
-        jenis: 'Komplain',
-        unitKerja: 'Ruang Teratai',
-        pelapor: 'dr. Fania Rahma',
-        noTelepon: '085786472830',
-        judul: 'Koneksi Jaringan WiFi Ruang Teratai Terputus',
-        keterangan:
-            'Akses SIMRS di nurse station terputus intermiten saat jam visite.',
-        tanggal: '19 Nov 2026',
-        status: 'Selesai',
-        teknisi: _daftarTeknisi[1],
-        prioritas: 'Tinggi',
-        rating: 5.0,
-        processMinutes: 10,
-        resolveMinutes: 25,
-        logs: [
-          AdminLogEntry(
-            status: 'Proses',
-            teknisi: _daftarTeknisi[1],
-            catatan: 'Restart PoE switch lantai 3 dan pembaruan channel AP.',
-            waktu: '19 Nov 2026 • 10:20',
-          ),
-          AdminLogEntry(
-            status: 'Selesai',
-            teknisi: _daftarTeknisi[1],
-            catatan:
-                'Koneksi stabil kembali dan sudah dikonfirmasi perawat jaga.',
-            waktu: '19 Nov 2026 • 11:05',
-          ),
-        ],
-      ),
-    ];
-  }
-
-  void _rebuildUnitOptions() {
-    final units =
-        _tickets
-            .map((t) => t.unitKerja.trim())
-            .where((u) => u.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
-    _unitFilterOptions = ['Semua Unit', ...units];
-  }
-
-  String _statusNameFromId(dynamic statusId, dynamic rawStatus) {
-    final text = rawStatus?.toString().trim() ?? '';
-    if (text.isNotEmpty && text != 'null') return text;
-    final id = int.tryParse(statusId?.toString() ?? '');
-    return switch (id) {
-      1 => 'Dibuat',
-      2 => 'Proses',
-      3 => 'Pending',
-      4 => 'Selesai',
-      5 => 'Batal',
-      7 => 'Selesai TL',
-      _ => 'Dibuat',
-    };
-  }
-
-  DateTime _parseTicketMonth(String rawDate) {
-    final trimmed = rawDate.trim();
-    // Format DD-MM-YYYY HH:mm
-    final dmy = RegExp(r'^(\d{2})-(\d{2})-(\d{4})').firstMatch(trimmed);
-    if (dmy != null) {
-      final month = int.tryParse(dmy.group(2)!) ?? _appliedMonth.month;
-      final year = int.tryParse(dmy.group(3)!) ?? _appliedMonth.year;
-      return DateTime(year, month);
-    }
-    // Format YYYY-MM-DD
-    final ymd = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(trimmed);
-    if (ymd != null) {
-      final year = int.tryParse(ymd.group(1)!) ?? _appliedMonth.year;
-      final month = int.tryParse(ymd.group(2)!) ?? _appliedMonth.month;
-      return DateTime(year, month);
-    }
-    return DateTime(DateTime.now().year, DateTime.now().month);
-  }
-
-  Future<void> _loadAdminData({bool showFeedback = true}) async {
-    if (_isLoadingAdminData && !showFeedback) return;
-    _isLoadingAdminData = true;
-    if (showFeedback && mounted) {
-      setState(() => _isRefreshing = true);
-    }
-
-    try {
-      final results = await Future.wait([
-        ref
-            .read(ticketRepositoryProvider)
-            .getKomplainList(page: 1, perPage: 50),
-        ref.read(ticketRepositoryProvider).getOptions(),
-        ref
-            .read(adminRepositoryProvider)
-            .getDashboardKomplain(bulan: _formatApiMonth(_appliedMonth)),
-        ref.read(ticketRepositoryProvider).getDashboard(),
-      ]);
-
-      final listResult = results[0] as KomplainListResult;
-      final options = results[1] as FormOptions;
-      final remoteDash = results[2] as AdminDashboardKomplainData;
-      final overallDash = results[3] as DashboardData;
-
-      if (!mounted) return;
-
-      final liveTickets = <AdminTicket>[];
-
-      for (final item in listResult.items) {
-        final raw = item.raw;
-        final ticketNo = item.ticketNo.isNotEmpty
-            ? item.ticketNo
-            : _readRaw(raw, const ['no_tiket', 'ticketNo'], '-');
-        if (ticketNo == '-' || ticketNo.isEmpty) continue;
-
-        final statusRaw = _statusNameFromId(
-          raw['status_id'],
-          _readRaw(raw, const ['status', 'status_name', 'nama_status'], ''),
-        );
-        final unitRaw = _readRaw(raw, const [
-          'unit_kerja_internal',
-          'lokasi_external',
-          'unit_kerja',
-          'ruangan',
-        ], 'Unit Layanan RSAB');
-        final pelaporRaw = _readRaw(raw, const [
-          'pic_internal',
-          'pic_eksternal',
-          'pic',
-          'nama_pengusul',
-        ], 'Pelapor RSAB');
-        final phoneRaw = _readRaw(raw, const [
-          'no_telepon',
-          'no_telpon',
-          'telepon',
-        ], '-');
-        final judulRaw = _readRaw(raw, const [
-          'kerusakan',
-          'judul_kerusakan',
-          'permintaan',
-        ], 'Tiket Komplain IT');
-        final ketRaw = _readRaw(raw, const [
-          'keterangan',
-          'deskripsi',
-        ], 'Tidak ada keterangan tambahan.');
-        final tglRaw = _readRaw(raw, const [
-          'created_at',
-          'tanggal',
-          'tanggal_dibuat',
-        ], 'Hari ini');
-        final teknisiRaw = _readRaw(raw, const ['teknisi', 'nama_teknisi'], '');
-
-        liveTickets.add(
-          AdminTicket(
-            ticketNo: ticketNo,
-            jenis: 'Komplain',
-            unitKerja: unitRaw,
-            pelapor: pelaporRaw,
-            noTelepon: phoneRaw,
-            judul: judulRaw,
-            keterangan: ketRaw,
-            tanggal: tglRaw,
-            status: statusRaw,
-            teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
-                ? null
-                : teknisiRaw,
-            prioritas: 'Normal',
-            periodMonth: _parseTicketMonth(tglRaw),
-            logs: [
-              AdminLogEntry(
-                status: statusRaw,
-                teknisi: teknisiRaw.isEmpty || teknisiRaw == '-'
-                    ? 'Belum Ditugaskan'
-                    : teknisiRaw,
-                catatan: 'Data disinkronkan real-time dari database server.',
-                waktu: tglRaw,
-              ),
-            ],
-          ),
-        );
-      }
-
-      // Gabungkan tiket dari tabel `permintaans` (latest_permintaans) agar
-      // submit Form Permintaan IT juga langsung tampil di Dashboard & List Permintaan.
-      final rawPermintaans = overallDash.raw['latest_permintaans'];
-      if (rawPermintaans is List) {
-        for (final entry in rawPermintaans) {
-          if (entry is! Map) continue;
-          final raw = Map<String, dynamic>.from(entry);
-          final ticketNo = _readRaw(raw, const ['ticket_no', 'no_tiket'], '-');
-          if (ticketNo == '-' || ticketNo.isEmpty) continue;
-
-          final statusRaw = _statusNameFromId(raw['status_id'], raw['status']);
-          final unitRaw = _readRaw(raw, const [
-            'unit_kerja',
-          ], 'Unit Layanan RSAB');
-          final pelaporRaw = _readRaw(raw, const ['pic'], 'Pelapor RSAB');
-          final judulRaw = _readRaw(raw, const [
-            'permintaan',
-          ], 'Permintaan Layanan IT');
-          final ketRaw = _readRaw(raw, const [
-            'keterangan',
-          ], 'Tidak ada keterangan tambahan.');
-          final tglRaw = _readRaw(raw, const ['created_at'], 'Hari ini');
-
-          liveTickets.add(
-            AdminTicket(
-              ticketNo: ticketNo,
-              jenis: 'Permintaan',
-              unitKerja: unitRaw,
-              pelapor: pelaporRaw,
-              noTelepon: _readRaw(raw, const ['no_telpon', 'no_telepon'], '-'),
-              judul: judulRaw,
-              keterangan: ketRaw,
-              tanggal: tglRaw,
-              status: statusRaw,
-              teknisi: null,
-              prioritas: 'Normal',
-              periodMonth: _parseTicketMonth(tglRaw),
-              logs: [
-                AdminLogEntry(
-                  status: statusRaw,
-                  teknisi: 'Belum Ditugaskan',
-                  catatan:
-                      'Permintaan IT disinkronkan real-time dari database.',
-                  waktu: tglRaw,
-                ),
-              ],
-            ),
-          );
-        }
-      }
-
-      setState(() {
-        // Saat Live API aktif, tampilkan 100% data real-time (Komplain + Permintaan)
-        // tanpa mencampur tiket dummy seed agar sinkron dengan Dashboard.
-        _tickets = liveTickets;
-
-        final combinedUnits = <String>{
-          ..._tickets.map((t) => t.unitKerja),
-          ...options.units,
-          ...options.ruangans,
-        }..removeWhere((u) => u.trim().isEmpty || u == 'Semua Ruangan');
-        final sortedUnits = combinedUnits.toList()..sort();
-        _unitFilterOptions = ['Semua Unit', ...sortedUnits];
-        _remoteDashboard = remoteDash;
-        _liveTeknisiList = remoteDash.teknisiList
-            .map((t) {
-              final name = t['name']?.toString().trim() ?? '';
-              final email = t['email']?.toString().trim() ?? '';
-              return email.isNotEmpty ? '$name — $email' : name;
-            })
-            .where((e) => e.isNotEmpty)
-            .toList();
-        _syncedFromApi = true;
-        _isRefreshing = false;
-      });
-
-      if (showFeedback && mounted) {
-        LiquidHaptics.confirm();
-        showGlassSnackBar(
-          context,
-          message: 'Data tiket Admin berhasil disegarkan.',
-          backgroundColor: LiquidGlassTokens.accentGreenAccessible,
-          icon: Icons.check_circle_rounded,
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        // Fallback data lokal HANYA jika server tidak terjangkau / offline
-        if (_tickets.isEmpty && !_syncedFromApi) {
-          _tickets = _buildSeedTickets();
-          _rebuildUnitOptions();
-        }
-        _isRefreshing = false;
-        _syncedFromApi = false;
-      });
-      if (showFeedback) {
-        showGlassSnackBar(
-          context,
-          message: 'Server belum terjangkau, menampilkan data lokal Admin.',
-          icon: Icons.cloud_off_rounded,
-        );
-      }
-    } finally {
-      _isLoadingAdminData = false;
+  Future<void> _refreshAdminData({bool showFeedback = true}) async {
+    final synced = await _controller.loadAdminData(showFeedback: showFeedback);
+    if (!showFeedback || !mounted) return;
+    if (synced) {
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: 'Data tiket Admin berhasil disegarkan.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    } else {
+      showGlassSnackBar(
+        context,
+        message: 'Server belum terjangkau, menampilkan data lokal Admin.',
+        icon: Icons.cloud_off_rounded,
+      );
     }
   }
-
-  String _readRaw(
-    Map<String, dynamic> raw,
-    List<String> keys,
-    String fallback,
-  ) {
-    for (final key in keys) {
-      final val = raw[key];
-      if (val is Map) {
-        final nested = val['name'] ?? val['nama'] ?? val['label'];
-        if (nested != null && nested.toString().trim().isNotEmpty) {
-          return nested.toString().trim();
-        }
-      } else if (val != null && val.toString().trim().isNotEmpty) {
-        return val.toString().trim();
-      }
-    }
-    return fallback;
-  }
-
-  int get _openFollowUpCount => _tickets.where((t) {
-    final s = t.status.toLowerCase();
-    return s != 'selesai' && s != 'batal';
-  }).length;
 
   String _formatMonthYear(DateTime dt) =>
       '${_monthNames[dt.month - 1]} ${dt.year}';
-
-  String _formatApiMonth(DateTime dt) =>
-      '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
-
-  List<AdminTicket> get _komplainInAppliedMonth => _tickets.where((t) {
-    return t.jenis == 'Komplain' &&
-        t.periodMonth.year == _appliedMonth.year &&
-        t.periodMonth.month == _appliedMonth.month;
-  }).toList();
-
-  List<AdminTicket> get _permintaanInAppliedMonth => _tickets.where((t) {
-    return t.jenis == 'Permintaan' &&
-        t.periodMonth.year == _appliedMonth.year &&
-        t.periodMonth.month == _appliedMonth.month;
-  }).toList();
-
-  int _countKomplainStatus(bool Function(String s) predicate) {
-    return _komplainInAppliedMonth
-        .where((t) => predicate(t.status.toLowerCase()))
-        .length;
-  }
-
-  int _countPermintaanStatus(bool Function(String s) predicate) {
-    return _permintaanInAppliedMonth
-        .where((t) => predicate(t.status.toLowerCase()))
-        .length;
-  }
-
-  int get _komplainDibuatCount => (_syncedFromApi && _remoteDashboard != null)
-      ? _remoteDashboard!.dibuat +
-            _countPermintaanStatus((s) => s == 'dibuat' || s == 'baru')
-      : _countKomplainStatus((s) => s == 'dibuat' || s == 'baru');
-
-  int get _komplainProsesCount => (_syncedFromApi && _remoteDashboard != null)
-      ? _remoteDashboard!.proses +
-            _countPermintaanStatus((s) => s == 'proses' || s == 'diproses')
-      : _countKomplainStatus((s) => s == 'proses' || s == 'diproses');
-
-  int get _komplainPendingCount => (_syncedFromApi && _remoteDashboard != null)
-      ? _remoteDashboard!.pending +
-            _countPermintaanStatus((s) => s == 'pending' || s == 'menunggu')
-      : _countKomplainStatus((s) => s == 'pending' || s == 'menunggu');
-
-  int get _komplainMenungguUlasanCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-      ? _remoteDashboard!.menungguUlasan +
-            _countPermintaanStatus(
-              (s) => s == 'selesai tl' || s == 'menunggu ulasan',
-            )
-      : _countKomplainStatus(
-          (s) => s == 'selesai tl' || s == 'menunggu ulasan',
-        );
-
-  int get _komplainSelesaiCount => (_syncedFromApi && _remoteDashboard != null)
-      ? _remoteDashboard!.selesai +
-            _countPermintaanStatus((s) => s == 'selesai')
-      : _countKomplainStatus((s) => s == 'selesai');
-
-  int get _komplainTotalPeriodeCount =>
-      (_syncedFromApi && _remoteDashboard != null)
-      ? _remoteDashboard!.total + _permintaanInAppliedMonth.length
-      : _komplainInAppliedMonth.length;
-
-  List<TechnicianPerfRow> get _technicianPerformanceRows {
-    if (_syncedFromApi && _remoteDashboard != null) {
-      return _remoteDashboard!.teknisiPerforma.map((row) {
-        final ratingRaw = row['rating_rata_rata'];
-        final rating = ratingRaw == null
-            ? null
-            : double.tryParse(ratingRaw.toString());
-        return TechnicianPerfRow(
-          namaTeknisi: row['name']?.toString() ?? 'Teknisi IT',
-          totalSelesai:
-              int.tryParse(row['total_komplain']?.toString() ?? '0') ?? 0,
-          ratingRataRata: rating,
-          jumlahUlasan:
-              int.tryParse(row['jumlah_ulasan']?.toString() ?? '0') ?? 0,
-          prosesUnder15:
-              int.tryParse(row['kurang_15_menit']?.toString() ?? '0') ?? 0,
-          prosesOverEq15:
-              int.tryParse(row['lebih_15_menit']?.toString() ?? '0') ?? 0,
-          selesaiUnder30:
-              int.tryParse(row['proses_kurang_30_menit']?.toString() ?? '0') ??
-              0,
-          selesaiOverEq30:
-              int.tryParse(row['proses_lebih_30_menit']?.toString() ?? '0') ??
-              0,
-        );
-      }).toList();
-    }
-
-    final completed = _komplainInAppliedMonth
-        .where((t) => t.status.toLowerCase() == 'selesai')
-        .toList();
-    if (completed.isEmpty) return const [];
-
-    final grouped = <String, List<AdminTicket>>{};
-    for (final ticket in completed) {
-      final tech = (ticket.teknisi ?? 'Belum Ditugaskan').split(' — ').first;
-      grouped.putIfAbsent(tech, () => []).add(ticket);
-    }
-
-    final rows = grouped.entries.map((entry) {
-      final list = entry.value;
-      final rated = list.where((t) => t.rating != null).toList();
-      final avgRating = rated.isEmpty
-          ? null
-          : rated.map((t) => t.rating!).reduce((a, b) => a + b) / rated.length;
-      return TechnicianPerfRow(
-        namaTeknisi: entry.key,
-        totalSelesai: list.length,
-        ratingRataRata: avgRating,
-        jumlahUlasan: rated.length,
-        prosesUnder15: list.where((t) => t.processMinutes < 15).length,
-        prosesOverEq15: list.where((t) => t.processMinutes >= 15).length,
-        selesaiUnder30: list.where((t) => t.resolveMinutes < 30).length,
-        selesaiOverEq30: list.where((t) => t.resolveMinutes >= 30).length,
-      );
-    }).toList();
-
-    rows.sort((a, b) => b.totalSelesai.compareTo(a.totalSelesai));
-    return rows;
-  }
-
-  List<AdminTicket> get _filteredTickets {
-    final query = _searchController.text.trim().toLowerCase();
-
-    return _tickets.where((ticket) {
-      if (_selectedStatusFilter != 'Semua Status' &&
-          ticket.status.toLowerCase() != _selectedStatusFilter.toLowerCase()) {
-        return false;
-      }
-
-      if (_selectedUnitFilter != 'Semua Unit' &&
-          ticket.unitKerja.toLowerCase() != _selectedUnitFilter.toLowerCase()) {
-        return false;
-      }
-
-      if (query.isNotEmpty) {
-        final haystack = [
-          ticket.ticketNo,
-          ticket.judul,
-          ticket.pelapor,
-          ticket.unitKerja,
-          ticket.teknisi ?? '',
-          ticket.status,
-          ticket.jenis,
-        ].join(' ').toLowerCase();
-        if (!haystack.contains(query)) return false;
-      }
-
-      return true;
-    }).toList();
-  }
 
   Color _statusBgColor(String status) {
     switch (status.toLowerCase()) {
       case 'selesai':
       case 'selesai tl':
+      case 'selesai by user':
         return const Color(0xFFDCFCE7);
+      case 'menunggu rating':
+      case 'menunggu ulasan':
+        return const Color(0xFFCCFBF1);
+      case 'ditugaskan':
       case 'diproses':
       case 'proses':
         return const Color(0xFFE0F2FE);
       case 'menunggu':
       case 'dibuat':
       case 'pending':
+      case 'belum ditutup':
         return const Color(0xFFFEF3C7);
       case 'ditolak':
       case 'batal':
+      case 'hangus/expired':
         return const Color(0xFFFEE2E2);
       default:
         return const Color(0xFFF1F5F9);
@@ -704,16 +281,24 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     switch (status.toLowerCase()) {
       case 'selesai':
       case 'selesai tl':
+      case 'selesai by user':
         return const Color(0xFF15803D); // WCAG AA >= 4.5:1 on #DCFCE7
+      case 'menunggu rating':
+      case 'menunggu ulasan':
+        return const Color(0xFF0F766E); // WCAG AA >= 4.5:1 on #CCFBF1
+      case 'ditugaskan':
+        return const Color(0xFF0E7490); // WCAG AA >= 4.5:1 on #E0F2FE
       case 'diproses':
       case 'proses':
         return const Color(0xFF0369A1); // WCAG AA >= 4.5:1 on #E0F2FE
       case 'menunggu':
       case 'dibuat':
       case 'pending':
+      case 'belum ditutup':
         return const Color(0xFF92400E); // WCAG AA >= 4.5:1 on #FEF3C7
       case 'ditolak':
       case 'batal':
+      case 'hangus/expired':
         return const Color(0xFFB91C1C); // WCAG AA >= 4.5:1 on #FEE2E2
       default:
         return const Color(0xFF334155); // WCAG AA >= 4.5:1 on #F1F5F9
@@ -751,14 +336,11 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
 
   void _resetFilters() {
     LiquidHaptics.selection();
-    setState(() {
-      _searchController.clear();
-      _selectedStatusFilter = 'Semua Status';
-      _selectedUnitFilter = 'Semua Unit';
-    });
+    _searchController.clear();
+    _controller.resetFilters();
   }
 
-  Future<void> _showUnitFilterSheet() async {
+  Future<void> _showUnitFilterSheet(AdminDashboardState adminState) async {
     final picked = await showGlassBottomSheet<String>(
       context: context,
       builder: (ctx) {
@@ -795,30 +377,28 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                itemCount: _unitFilterOptions.length,
+                itemCount: adminState.unitFilterOptions.length,
                 separatorBuilder: (context, index) => Divider(
                   height: 1,
                   color: (isDark ? Colors.white : DashboardV2Tokens.textPrimary)
                       .withValues(alpha: 0.08),
                 ),
                 itemBuilder: (context, index) {
-                  final unit = _unitFilterOptions[index];
-                  final isSelected = _selectedUnitFilter == unit;
+                  final unit = adminState.unitFilterOptions[index];
+                  final isSelected = adminState.selectedUnitFilter == unit;
                   return ListTile(
                     minTileHeight: 52,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    tileColor: isSelected
-                        ? accent.withValues(alpha: 0.12)
-                        : null,
+                    tileColor:
+                        isSelected ? accent.withValues(alpha: 0.12) : null,
                     title: Text(
                       unit,
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected
                             ? accent
                             : DashboardV2Tokens.primaryText(ctx),
@@ -843,264 +423,629 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
 
     if (picked != null && mounted) {
       LiquidHaptics.selection();
-      setState(() => _selectedUnitFilter = picked);
+      _controller.setUnitFilter(picked);
     }
-  }
-
-  int _resolveStatusId(String statusName) {
-    final normalized = statusName.trim().toLowerCase();
-    for (final st in _remoteDashboard?.statuses ?? const []) {
-      final name = st['name']?.toString().trim().toLowerCase() ?? '';
-      final id = (st['id'] as num?)?.toInt();
-      if (id != null && name == normalized) return id;
-    }
-    return switch (normalized) {
-      'dibuat' => 1,
-      'proses' || 'menunggu ulasan' => 2,
-      'pending' => 3,
-      'selesai' => 4,
-      'batal' => 5,
-      'selesai tl' => 7,
-      _ => 2,
-    };
-  }
-
-  List<int>? _resolveTeknisiIds(String? teknisiLabel) {
-    if (teknisiLabel == null || teknisiLabel.trim().isEmpty) return null;
-    final cleanName = teknisiLabel.split(' — ').first.trim().toLowerCase();
-    for (final tech in _remoteDashboard?.teknisiList ?? const []) {
-      final name = tech['name']?.toString().trim().toLowerCase() ?? '';
-      final id = (tech['id'] as num?)?.toInt();
-      if (id != null && name == cleanName) {
-        return [id];
-      }
-    }
-    return null;
   }
 
   Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
+    final adminState = ref.read(adminDashboardControllerProvider);
     final result = await showGlassBottomSheet<TindakLanjutResult>(
       context: context,
       builder: (_) => AdminTindakLanjutSheet(
         ticket: ticket,
         statusOptions: _statusOptions,
-        daftarTeknisi: _daftarTeknisi,
+        daftarTeknisi: adminState.daftarTeknisi,
         prioritasOptions: _prioritasOptions,
       ),
     );
 
     if (result == null || !mounted) return;
 
-    if (_syncedFromApi) {
-      try {
-        await ref
-            .read(adminRepositoryProvider)
-            .submitTindakLanjut(
-              ticketNo: ticket.ticketNo,
-              statusId: _resolveStatusId(result.status),
-              teknisiIds: _resolveTeknisiIds(result.teknisi),
-              catatan: result.catatan.isEmpty
-                  ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
-                  : result.catatan,
-            );
-      } on ApiException catch (e) {
-        if (!mounted) return;
-        showGlassSnackBar(
-          context,
-          message: 'Gagal menyimpan ke server: ${e.message}',
-          backgroundColor: LiquidGlassTokens.accentRed,
-          icon: Icons.error_outline_rounded,
-        );
-        return;
-      } catch (_) {
-        if (!mounted) return;
-        showGlassSnackBar(
-          context,
-          message: 'Gagal menyimpan tindak lanjut ke server. Periksa koneksi.',
-          backgroundColor: LiquidGlassTokens.accentRed,
-          icon: Icons.cloud_off_rounded,
-        );
-        return;
-      }
-    }
+    final errorMessage = await _controller.submitTindakLanjut(
+      ticket: ticket,
+      result: result,
+      formattedNowTime: _formatNowTime(),
+    );
 
     if (!mounted) return;
-    LiquidHaptics.confirm();
-    setState(() {
-      ticket.status = result.status;
-      ticket.teknisi = result.teknisi;
-      ticket.prioritas = result.prioritas;
-      ticket.logs.insert(
-        0,
-        AdminLogEntry(
-          status: result.status,
-          teknisi: result.teknisi ?? 'Belum Ditugaskan',
-          catatan: result.catatan.isEmpty
-              ? 'Status diperbarui ke ${result.status} oleh Admin IT.'
-              : result.catatan,
-          waktu: _formatNowTime(),
-        ),
+    if (errorMessage != null) {
+      showGlassSnackBar(
+        context,
+        message: errorMessage,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
       );
-    });
+      return;
+    }
+
+    LiquidHaptics.confirm();
+    final successMessage = _controller.lastSubmitSuccessMessage ??
+        'Tindak lanjut tiket #${ticket.ticketNo} berhasil disimpan.';
     showGlassSnackBar(
       context,
-      message: 'Tindak lanjut tiket #${ticket.ticketNo} berhasil disimpan.',
+      message: successMessage,
       backgroundColor: LiquidGlassTokens.accentGreenAccessible,
       icon: Icons.check_circle_rounded,
     );
+  }
 
-    if (_syncedFromApi) {
-      _loadAdminData(showFeedback: false);
+  String _formatShortTimestamp(dynamic raw) {
+    final text = raw?.toString().trim() ?? '';
+    if (text.isEmpty) return '';
+    final parsed = DateTime.tryParse(text);
+    if (parsed != null) {
+      final local = parsed.toLocal();
+      final dd = local.day.toString().padLeft(2, '0');
+      final mm = local.month.toString().padLeft(2, '0');
+      final hh = local.hour.toString().padLeft(2, '0');
+      final min = local.minute.toString().padLeft(2, '0');
+      return '$dd/$mm $hh:$min';
     }
+    return text.length > 16 ? text.substring(0, 16) : text;
+  }
+
+  Widget _buildAssignedTechniciansSection(
+    BuildContext context, {
+    required AdminTicket ticket,
+    required Map<String, dynamic>? remoteDetail,
+    required int currentUserId,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    final rawRecords = (remoteDetail?['assign_records'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final records = rawRecords.isNotEmpty ? rawRecords : ticket.assignRecords;
+
+    final fallbackNames = <String>[];
+    if (records.isEmpty) {
+      final remoteTechs = remoteDetail?['teknisi'];
+      if (remoteTechs is List) {
+        for (final item in remoteTechs) {
+          final n = item is Map
+              ? (item['name']?.toString().trim() ?? '')
+              : item.toString().trim();
+          if (n.isNotEmpty && !fallbackNames.contains(n)) {
+            fallbackNames.add(n);
+          }
+        }
+      }
+      if (fallbackNames.isEmpty) {
+        fallbackNames.addAll(ticket.assignedTeknisiNames);
+      }
+    }
+
+    final totalCount = records.isNotEmpty ? records.length : fallbackNames.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.groups_2_outlined, size: 16, color: accent),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                totalCount > 0
+                    ? 'Teknisi yang Mengerjakan ($totalCount)'
+                    : 'Teknisi yang Mengerjakan',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (totalCount == 0)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'Belum ada teknisi yang ditugaskan.',
+              style: TextStyle(
+                fontSize: 12,
+                color: DashboardV2Tokens.subtitleText(context),
+              ),
+            ),
+          )
+        else if (records.isNotEmpty)
+          ...records.map((rec) {
+            final uid = int.tryParse(rec['user_id']?.toString() ?? '') ?? 0;
+            final name = cleanDisplayName(
+              rec['name']?.toString().trim() ?? 'Teknisi IT',
+            );
+            final isMe = currentUserId > 0 && uid == currentUserId;
+            final isEnd = int.tryParse(rec['is_end']?.toString() ?? '0') == 1;
+            final prosesAt = _formatShortTimestamp(rec['proses_at']);
+            final selesaiAt = _formatShortTimestamp(rec['selesai_at']);
+            final ratingVal = int.tryParse(rec['rating']?.toString() ?? '');
+
+            final String stateLabel;
+            final Color stateBg;
+            final Color stateFg;
+            if (isEnd) {
+              stateLabel = selesaiAt.isNotEmpty ? 'Selesai • $selesaiAt' : 'Selesai';
+              stateBg = isDark
+                  ? const Color(0xFF15803D).withValues(alpha: 0.28)
+                  : const Color(0xFFDCFCE7);
+              stateFg = isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
+            } else if (ticket.statusId == 4) {
+              stateLabel = 'Belum Update Selesai';
+              stateBg = isDark
+                  ? const Color(0xFFD97706).withValues(alpha: 0.26)
+                  : const Color(0xFFFEF3C7);
+              stateFg = isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E);
+            } else if (prosesAt.isNotEmpty) {
+              stateLabel = 'Mengerjakan • $prosesAt';
+              stateBg = isDark
+                  ? LiquidGlassTokens.kemenkesTeal.withValues(alpha: 0.28)
+                  : const Color(0xFFCCFBF1);
+              stateFg = isDark
+                  ? LiquidGlassTokens.kemenkesTurquoiseMedium
+                  : const Color(0xFF0F766E);
+            } else {
+              stateLabel = 'Menunggu Mulai';
+              stateBg = isDark
+                  ? const Color(0xFF0284C7).withValues(alpha: 0.24)
+                  : const Color(0xFFE0F2FE);
+              stateFg = isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1);
+            }
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.07)
+                    : Colors.white.withValues(alpha: 0.82),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: isMe
+                      ? LiquidGlassTokens.kemenkesTurquoise
+                          .withValues(alpha: isDark ? 0.55 : 0.45)
+                      : (isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : const Color(0xFFE2E8F0)),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.engineering_rounded, size: 16, color: accent),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                      ),
+                      if (isMe)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: LiquidGlassTokens.kemenkesTeal
+                                .withValues(alpha: isDark ? 0.30 : 0.14),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            'Anda',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? LiquidGlassTokens.kemenkesTurquoiseMedium
+                                  : LiquidGlassTokens.kemenkesTeal,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: stateBg,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          stateLabel,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: stateFg,
+                          ),
+                        ),
+                      ),
+                      if (ratingVal != null && ratingVal > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7)
+                                .withValues(alpha: isDark ? 0.22 : 0.90),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 12,
+                                color: Color(0xFFD97706),
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                '$ratingVal/5',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: isDark
+                                      ? const Color(0xFFFDE68A)
+                                      : const Color(0xFF92400E),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          })
+        else
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: fallbackNames
+                .map(
+                  (name) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : LiquidGlassTokens.kemenkesTurquoise
+                              .withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.engineering_rounded,
+                          size: 14,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+      ],
+    );
   }
 
   Future<void> _showDetailHistoriDialog(AdminTicket ticket) async {
-    final Future<TicketDetail?> remoteDetailFuture = () async {
-      try {
-        if (ticket.jenis == 'Permintaan') {
-          return await ref
-              .read(ticketRepositoryProvider)
-              .getPermintaanStatus(ticket.ticketNo);
-        }
-        return await ref
-            .read(ticketRepositoryProvider)
-            .getKomplainStatus(ticket.ticketNo);
-      } catch (_) {
-        return null;
-      }
-    }();
+    final session = ref.read(authSessionProvider);
+    final isKomplain = ticket.jenis == 'Komplain';
+    final canJoin = isKomplain &&
+        !ticket.isExpired &&
+        session.isTechnician &&
+        !ticket.isAssignedToUser(session.userId) &&
+        (ticket.canJoin || [2, 3, 8].contains(ticket.statusId));
+    final remoteDetailFuture = _controller.fetchTicketDetail(ticket);
 
     await showGlassDialog<void>(
       context: context,
-      title: Text('#${ticket.ticketNo}'),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '#${ticket.ticketNo}',
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          TicketStatusBadge(status: ticket.effectiveStatus, compact: true),
+        ],
+      ),
       content: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 380),
+        constraints: const BoxConstraints(maxHeight: 420),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildDialogInfoRow('Jenis Tiket', ticket.jenis),
+              _buildDialogInfoRow(
+                'Jenis & Kategori',
+                ticket.kategori.trim().isNotEmpty && isKomplain
+                    ? '${ticket.jenis} • ${ticket.kategori}'
+                    : ticket.jenis,
+              ),
               _buildDialogInfoRow('Pelapor', ticket.pelapor),
               _buildDialogInfoRow('Unit / Ruangan', ticket.unitKerja),
               _buildDialogInfoRow('No. Telepon', ticket.noTelepon),
-              _buildDialogInfoRow(
-                'Teknisi IT',
-                ticket.teknisi ?? 'Belum Ditugaskan',
-              ),
+              _buildDialogInfoRow('Tanggal Dibuat', ticket.tanggal),
               _buildDialogInfoRow('Prioritas', ticket.prioritas),
-              _buildDialogInfoRow('Status Saat Ini', ticket.status),
               _buildDialogInfoRow('Judul / Layanan', ticket.judul),
               _buildDialogInfoRow('Keterangan', ticket.keterangan),
-              const Divider(height: 24),
-              Text(
-                'Histori Tindak Lanjut',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  color: DashboardV2Tokens.primaryText(context),
+              if (ticket.pendingNote != null &&
+                  ticket.pendingNote!.trim().isNotEmpty)
+                _buildDialogInfoRow(
+                  'Catatan Kendala Pending',
+                  '${ticket.pendingNote} (${ticket.pendingNoteBy ?? 'Teknisi'})',
                 ),
-              ),
-              const SizedBox(height: 10),
-              ...ticket.logs.map(
-                (log) => Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.white.withValues(alpha: 0.78),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white.withValues(alpha: 0.16)
-                          : Colors.white,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _statusBgColor(log.status),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              log.status,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: _statusTextColor(log.status),
-                              ),
-                            ),
-                          ),
-                          Text(
-                            log.waktu,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: DashboardV2Tokens.chevronColor(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Teknisi: ${log.teknisi}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: DashboardV2Tokens.primaryText(context),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        log.catatan,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: DashboardV2Tokens.subtitleText(context),
-                        ),
-                      ),
-                    ],
-                  ),
+              if (ticket.completedBy != null &&
+                  ticket.completedBy!.trim().isNotEmpty)
+                _buildDialogInfoRow(
+                  'Diselesaikan Oleh',
+                  '${ticket.completedBy}${ticket.selesaiAt != null ? ' • ${ticket.selesaiAt}' : ''}',
                 ),
-              ),
+              const Divider(height: 22),
               FutureBuilder<TicketDetail?>(
                 future: remoteDetailFuture,
                 builder: (context, snapshot) {
+                  final remoteDetail = snapshot.data?.detail;
                   final remoteHistory = snapshot.data?.history;
-                  if (remoteHistory == null || remoteHistory.isEmpty) {
-                    return const SizedBox.shrink();
-                  }
+                  final detailFiles =
+                      (remoteDetail?['file_dukung_urls'] as List? ?? [])
+                          .whereType<Map>()
+                          .map((e) => Map<String, dynamic>.from(e))
+                          .toList();
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: remoteHistory.map((item) {
-                      final st =
-                          item['status'] ??
-                          item['status_name'] ??
-                          item['nama_status'] ??
-                          'Riwayat Server';
-                      final note = item['keterangan'] ?? item['catatan'] ?? '';
-                      final dt = item['created_at'] ?? item['tanggal'] ?? '';
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          '• $st ($dt) ${note.toString().isNotEmpty ? "- $note" : ""}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: DashboardV2Tokens.subtitleText(context),
+                    children: [
+                      if (isKomplain) ...[
+                        _buildAssignedTechniciansSection(
+                          context,
+                          ticket: ticket,
+                          remoteDetail: remoteDetail,
+                          currentUserId: session.userId,
+                        ),
+                        const Divider(height: 22),
+                      ],
+                      Text(
+                        'Histori Tindak Lanjut',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          color: DashboardV2Tokens.primaryText(context),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ...ticket.logs.map(
+                        (log) => Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).brightness ==
+                                    Brightness.dark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.white.withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.white.withValues(alpha: 0.16)
+                                  : Colors.white,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  TicketStatusBadge(
+                                    status: log.status,
+                                    compact: true,
+                                  ),
+                                  Text(
+                                    log.waktu,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      color: DashboardV2Tokens.chevronColor(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Teknisi: ${log.teknisi}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: DashboardV2Tokens.primaryText(context),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                log.catatan,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color:
+                                      DashboardV2Tokens.subtitleText(context),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    }).toList(),
+                      ),
+                      if (detailFiles.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: detailFiles.map((f) {
+                            final name = f['name']?.toString() ?? 'Lampiran';
+                            final url = f['url']?.toString() ?? '';
+                            return ActionChip(
+                              avatar: const Icon(
+                                Icons.attach_file_rounded,
+                                size: 15,
+                              ),
+                              label: Text(
+                                name,
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                              onPressed: url.isEmpty
+                                  ? null
+                                  : () async {
+                                      await Clipboard.setData(
+                                        ClipboardData(text: url),
+                                      );
+                                      if (context.mounted) {
+                                        showGlassSnackBar(
+                                          context,
+                                          message:
+                                              'Tautan unduh "$name" disalin.',
+                                          backgroundColor: LiquidGlassTokens
+                                              .accentGreenAccessible,
+                                          icon: Icons.download_rounded,
+                                        );
+                                      }
+                                    },
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                      if (remoteHistory != null)
+                        ...remoteHistory.map((item) {
+                          final st = item['status'] ??
+                              item['status_name'] ??
+                              item['nama_status'] ??
+                              'Riwayat Server';
+                          final actor = item['user_name']?.toString().trim();
+                          final note =
+                              item['keterangan'] ?? item['catatan'] ?? '';
+                          final dt =
+                              item['created_at'] ?? item['tanggal'] ?? '';
+                          final histFiles =
+                              (item['file_urls'] as List? ?? [])
+                                  .whereType<Map>()
+                                  .map((e) => Map<String, dynamic>.from(e))
+                                  .toList();
+                          final actorPrefix = (actor != null && actor.isNotEmpty)
+                              ? ' • $actor'
+                              : '';
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '• $st$actorPrefix ($dt)${note.toString().isNotEmpty ? " - $note" : ""}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color:
+                                        DashboardV2Tokens.subtitleText(context),
+                                  ),
+                                ),
+                                if (histFiles.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: histFiles.map((f) {
+                                        final name =
+                                            f['name']?.toString() ?? 'Hasil';
+                                        final url = f['url']?.toString() ?? '';
+                                        return ActionChip(
+                                          avatar: const Icon(
+                                            Icons.file_present_rounded,
+                                            size: 14,
+                                          ),
+                                          label: Text(
+                                            name,
+                                            style:
+                                                const TextStyle(fontSize: 11),
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                          onPressed: url.isEmpty
+                                              ? null
+                                              : () async {
+                                                  await Clipboard.setData(
+                                                    ClipboardData(text: url),
+                                                  );
+                                                  if (context.mounted) {
+                                                    showGlassSnackBar(
+                                                      context,
+                                                      message:
+                                                          'Tautan unduh "$name" disalin.',
+                                                      backgroundColor:
+                                                          LiquidGlassTokens
+                                                              .accentGreenAccessible,
+                                                      icon: Icons
+                                                          .download_rounded,
+                                                    );
+                                                  }
+                                                },
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
                   );
                 },
               ),
@@ -1109,25 +1054,576 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
         ),
       ),
       actions: [
-        Expanded(
-          child: GlassButton(
-            variant: GlassButtonVariant.glass,
-            onPressed: () {
-              Navigator.pop(context);
-              _showTindakLanjutSheet(ticket);
-            },
-            label: 'Tindak Lanjut',
+        if (isKomplain &&
+            ticket.statusId == 4 &&
+            ticket.canFinishMyAssignment &&
+            !ticket.isExpired) ...[
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.glass,
+              onPressed: () => Navigator.pop(context),
+              label: 'Tutup',
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: GlassButton(
-            onPressed: () => Navigator.pop(context),
-            label: 'Tutup',
+          const SizedBox(width: 8),
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.primary,
+              icon: Icons.check_circle_outline_rounded,
+              onPressed: () {
+                Navigator.pop(context);
+                _confirmCompleteTicket(ticket);
+              },
+              label: 'Selesai (Saya)',
+            ),
           ),
-        ),
+        ] else if (canJoin) ...[
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.glass,
+              onPressed: () {
+                Navigator.pop(context);
+                _showTindakLanjutSheet(ticket);
+              },
+              label: 'Tindak Lanjut',
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.primary,
+              icon: Icons.group_add_rounded,
+              onPressed: () {
+                Navigator.pop(context);
+                _confirmJoinTicket(ticket);
+              },
+              label: 'Gabung',
+            ),
+          ),
+        ] else ...[
+          if (isKomplain) ...[
+            Expanded(
+              child: GlassButton(
+                variant: GlassButtonVariant.glass,
+                onPressed: () {
+                  Navigator.pop(context);
+                  _showEditKomplainDialog(ticket);
+                },
+                label: 'Edit Data',
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: GlassButton(
+              variant: GlassButtonVariant.primary,
+              onPressed: ticket.isExpired
+                  ? null
+                  : () {
+                      Navigator.pop(context);
+                      _showTindakLanjutSheet(ticket);
+                    },
+              label: 'Tindak Lanjut',
+            ),
+          ),
+        ],
       ],
     );
+  }
+
+  Future<void> _showEditKomplainDialog(AdminTicket ticket) async {
+    final isPhoneMasked = ticket.noTelepon.contains('*');
+    final unitCtrl = TextEditingController(text: ticket.unitKerja);
+    final picCtrl = TextEditingController(text: ticket.pelapor);
+    final phoneCtrl = TextEditingController(
+      text: isPhoneMasked ? '' : ticket.noTelepon,
+    );
+    final titleCtrl = TextEditingController(text: ticket.judul);
+    final descCtrl = TextEditingController(text: ticket.keterangan);
+    final reasonCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    bool saving = false;
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final media = MediaQuery.of(sheetCtx);
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+        final surfaceColor = isDark ? const Color(0xFF0F1E2E) : Colors.white;
+        final textPrimary = isDark ? Colors.white : const Color(0xFF041434);
+        final textMuted =
+            isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+        final fieldFill =
+            isDark ? const Color(0xFF172B3F) : const Color(0xFFF8FAFC);
+        final borderColor =
+            isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
+        final dividerColor =
+            isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+        const accentTeal = Color(0xFF00796B);
+
+        Widget buildField({
+          required String label,
+          required TextEditingController controller,
+          required String hint,
+          IconData? prefixIcon,
+          int minLines = 1,
+          int maxLines = 1,
+          TextInputType? keyboardType,
+          String? Function(String?)? validator,
+          String? helperText,
+        }) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: controller,
+                minLines: minLines,
+                maxLines: maxLines,
+                keyboardType: keyboardType,
+                validator: validator,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: textPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: hint,
+                  helperText: helperText,
+                  helperMaxLines: 2,
+                  helperStyle: TextStyle(fontSize: 11.5, color: textMuted),
+                  hintStyle: TextStyle(
+                    fontSize: 13.5,
+                    color: textMuted.withValues(alpha: 0.8),
+                  ),
+                  prefixIcon: prefixIcon != null
+                      ? Icon(prefixIcon, size: 19, color: accentTeal)
+                      : null,
+                  filled: true,
+                  fillColor: fieldFill,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 13,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor, width: 1.2),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor, width: 1.2),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF00B9AD),
+                      width: 1.8,
+                    ),
+                  ),
+                  errorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: LiquidGlassTokens.accentRed,
+                      width: 1.4,
+                    ),
+                  ),
+                  focusedErrorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: LiquidGlassTokens.accentRed,
+                      width: 1.8,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 540,
+                maxHeight: media.size.height * 0.88,
+              ),
+              child: Material(
+                color: surfaceColor,
+                elevation: 16,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: StatefulBuilder(
+                  builder: (ctx, setSheetState) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Drag handle
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 4),
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: borderColor,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                        ),
+                        // Sticky Header
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: accentTeal.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  Icons.edit_note_rounded,
+                                  color: accentTeal,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Edit Data Komplain',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            accentTeal.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '#${ticket.ticketNo}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: accentTeal,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Tutup',
+                                onPressed: saving
+                                    ? null
+                                    : () => Navigator.pop(ctx, false),
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  color: textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Divider(height: 1, color: dividerColor),
+                        // Scrollable Form Body
+                        Flexible(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                            child: Form(
+                              key: formKey,
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final wide = constraints.maxWidth >= 420;
+                                  final unitField = buildField(
+                                    label: 'Unit Kerja *',
+                                    controller: unitCtrl,
+                                    hint: 'Contoh: IGD / Farmasi / Poli Anak',
+                                    prefixIcon: Icons.apartment_rounded,
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
+                                            ? 'Unit kerja wajib diisi'
+                                            : null,
+                                  );
+                                  final picField = buildField(
+                                    label: 'Nama Pelapor *',
+                                    controller: picCtrl,
+                                    hint: 'Nama lengkap pelapor',
+                                    prefixIcon: Icons.person_outline_rounded,
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
+                                            ? 'Nama pelapor wajib diisi'
+                                            : null,
+                                  );
+
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'IDENTITAS PELAPOR',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.8,
+                                          color: accentTeal,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      if (wide)
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(child: unitField),
+                                            const SizedBox(width: 12),
+                                            Expanded(child: picField),
+                                          ],
+                                        )
+                                      else ...[
+                                        unitField,
+                                        const SizedBox(height: 14),
+                                        picField,
+                                      ],
+                                      const SizedBox(height: 14),
+                                      buildField(
+                                        label: isPhoneMasked
+                                            ? 'No. Telepon (Opsional ubah)'
+                                            : 'No. Telepon *',
+                                        controller: phoneCtrl,
+                                        hint: isPhoneMasked
+                                            ? 'Saat ini: ${ticket.noTelepon} (kosongkan jika tetap)'
+                                            : 'Contoh: 08123456789',
+                                        prefixIcon: Icons.phone_outlined,
+                                        keyboardType: TextInputType.phone,
+                                        validator: (v) {
+                                          if (isPhoneMasked) return null;
+                                          return (v == null || v.trim().isEmpty)
+                                              ? 'No. telepon wajib diisi'
+                                              : null;
+                                        },
+                                      ),
+                                      const SizedBox(height: 20),
+                                      Divider(height: 1, color: dividerColor),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'DETAIL LAPORAN & AUDIT',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.8,
+                                          color: accentTeal,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      buildField(
+                                        label: 'Judul Kerusakan *',
+                                        controller: titleCtrl,
+                                        hint: 'Ringkasan kendala / perangkat',
+                                        prefixIcon:
+                                            Icons.build_circle_outlined,
+                                        validator: (v) =>
+                                            (v == null || v.trim().isEmpty)
+                                                ? 'Judul kerusakan wajib diisi'
+                                                : null,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      buildField(
+                                        label: 'Keterangan Detail *',
+                                        controller: descCtrl,
+                                        hint:
+                                            'Jelaskan kronologi atau detail kendala',
+                                        minLines: 3,
+                                        maxLines: 5,
+                                        validator: (v) =>
+                                            (v == null || v.trim().isEmpty)
+                                                ? 'Keterangan wajib diisi'
+                                                : null,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      buildField(
+                                        label:
+                                            'Catatan / Alasan Edit (Opsional)',
+                                        controller: reasonCtrl,
+                                        hint:
+                                            'Misal: Koreksi typo unit kerja / detail kendala',
+                                        prefixIcon: Icons.history_edu_rounded,
+                                        helperText:
+                                            'Setiap perubahan otomatis tercatat di riwayat audit tiket.',
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Sticky Footer Action Bar
+                        Divider(height: 1, color: dividerColor),
+                        SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: saving
+                                        ? null
+                                        : () => Navigator.pop(ctx, false),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(48),
+                                      foregroundColor: textPrimary,
+                                      side: BorderSide(color: borderColor),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Batal',
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  flex: 2,
+                                  child: FilledButton(
+                                    onPressed: saving
+                                        ? null
+                                        : () async {
+                                            if (!(formKey.currentState
+                                                    ?.validate() ??
+                                                false)) {
+                                              return;
+                                            }
+                                            setSheetState(() => saving = true);
+                                            try {
+                                              final phoneToSend =
+                                                  phoneCtrl.text.trim();
+                                              await ref
+                                                  .read(apiServiceProvider)
+                                                  .updateAdminKomplain(
+                                                    ticketNo: ticket.ticketNo,
+                                                    unitKerja: unitCtrl.text,
+                                                    pic: picCtrl.text,
+                                                    noTelepon:
+                                                        phoneToSend.isNotEmpty
+                                                            ? phoneToSend
+                                                            : null,
+                                                    kerusakan: titleCtrl.text,
+                                                    keterangan: descCtrl.text,
+                                                    alasanEdit: reasonCtrl.text,
+                                                  );
+                                              if (ctx.mounted) {
+                                                Navigator.pop(ctx, true);
+                                              }
+                                            } catch (e) {
+                                              setSheetState(
+                                                () => saving = false,
+                                              );
+                                              if (mounted) {
+                                                showGlassSnackBar(
+                                                  context,
+                                                  message:
+                                                      'Gagal memperbarui tiket: $e',
+                                                  backgroundColor:
+                                                      LiquidGlassTokens
+                                                          .accentRed,
+                                                  icon: Icons
+                                                      .error_outline_rounded,
+                                                );
+                                              }
+                                            }
+                                          },
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(48),
+                                      backgroundColor: accentTeal,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    child: saving
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Text(
+                                            'Simpan Perubahan',
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    unitCtrl.dispose();
+    picCtrl.dispose();
+    phoneCtrl.dispose();
+    titleCtrl.dispose();
+    descCtrl.dispose();
+    reasonCtrl.dispose();
+
+    if (saved == true && mounted) {
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: 'Data komplain #${ticket.ticketNo} berhasil diperbarui.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+      await _controller.loadAdminData(showFeedback: false, force: true);
+    }
   }
 
   Widget _buildDialogInfoRow(String label, String value) {
@@ -1157,96 +1653,89 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     );
   }
 
-  Future<void> _showMonthPickerSheet() async {
-    final months = List<DateTime>.generate(12, (i) => DateTime(2026, i + 1));
-    final picked = await showGlassBottomSheet<DateTime>(
-      context: context,
-      builder: (ctx) {
-        final accent = DashboardV2Tokens.primaryIcon(ctx);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 16, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Pilih Periode Bulan',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: DashboardV2Tokens.primaryText(ctx),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Tutup',
-                    icon: Icon(
-                      Icons.close_rounded,
-                      color: DashboardV2Tokens.primaryText(ctx),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                itemCount: months.length,
-                itemBuilder: (context, index) {
-                  final m = months[index];
-                  final isSelected =
-                      m.year == _draftMonth.year &&
-                      m.month == _draftMonth.month;
-                  return ListTile(
-                    minTileHeight: 50,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    tileColor: isSelected
-                        ? accent.withValues(alpha: 0.12)
-                        : null,
-                    title: Text(
-                      _formatMonthYear(m),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: isSelected
-                            ? accent
-                            : DashboardV2Tokens.primaryText(ctx),
-                      ),
-                    ),
-                    trailing: isSelected
-                        ? Icon(
-                            Icons.check_circle_rounded,
-                            color: accent,
-                            size: 20,
-                          )
-                        : null,
-                    onTap: () => Navigator.pop(ctx, m),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
+  Future<void> _showMonthPickerSheet(DateTime draftMonth) async {
+    final picked = await showCalendarMonthPicker(
+      context,
+      initialMonth: draftMonth,
+      title: 'Pilih Periode Bulan',
     );
 
     if (picked != null && mounted) {
       LiquidHaptics.selection();
-      setState(() => _draftMonth = picked);
+      _controller.setDraftMonth(picked);
+      await _controller.applyDraftMonth();
     }
+  }
+
+  /// Tombol "Kelola di Daftar Tiket" / "Buka Laporan Rating" dari notifikasi.
+  /// Berpindah section secara utuh (bukan hanya highlight nav), mereset filter
+  /// lama, lalu memilih tab yang memuat tiket tersebut agar tidak tampil kosong.
+  void _openNotificationTarget(Map<String, dynamic> notif) {
+    final type = notif['type']?.toString() ?? '';
+    final ticketNo = notif['ticket_no']?.toString().trim() ?? '';
+    if (!mounted) return;
+
+    if (type == 'ticket_rated') {
+      _selectSection(AdminSection.laporanRating);
+      return;
+    }
+
+    final session = ref.read(authSessionProvider);
+    final state = ref.read(adminDashboardControllerProvider);
+    AdminTicket? target;
+    for (final t in state.tickets) {
+      if (t.ticketNo == ticketNo) {
+        target = t;
+        break;
+      }
+    }
+
+    String tab;
+    if (target == null) {
+      tab = session.isAdmin ? 'semua' : 'proses';
+    } else if (target.isHistoryStatus) {
+      tab = session.isAdmin ? 'semua' : 'histori';
+    } else if (target.statusId == 1) {
+      tab = 'open';
+    } else if (target.statusId == 8 || target.canStartProcess) {
+      tab = 'ditugaskan';
+    } else {
+      tab = 'proses';
+    }
+
+    _controller.resetFilters();
+    _controller.setKomplainTab(tab);
+    _searchController.text = ticketNo;
+    _controller.setSearchQuery(ticketNo);
+    _selectSection(AdminSection.listPermintaan);
   }
 
   void _openFilteredTicketsFromStat(String statusFilter) {
     LiquidHaptics.selection();
+    final session = ref.read(authSessionProvider);
+    final normalized = statusFilter.trim().toLowerCase();
+    switch (normalized) {
+      case 'dibuat':
+        _controller.setKomplainTab('open');
+        break;
+      case 'ditugaskan':
+        _controller.setKomplainTab('ditugaskan');
+        break;
+      case 'proses':
+      case 'pending':
+        _controller.setKomplainTab('proses');
+        _controller.setStatusFilter(statusFilter);
+        break;
+      case 'menunggu rating':
+      case 'selesai':
+        _controller.setKomplainTab(session.isAdmin ? 'semua' : 'histori');
+        _controller.setStatusFilter(statusFilter);
+        break;
+      default:
+        _controller.setKomplainTab(session.isAdmin ? 'semua' : 'open');
+        _controller.setStatusFilter('Semua Status');
+    }
     setState(() {
-      _selectedStatusFilter = statusFilter;
       _activeSection = AdminSection.listPermintaan;
       _currentTabIndex = 1;
       _isNavVisible = true;
@@ -1260,62 +1749,20 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
       _currentTabIndex = switch (section) {
         AdminSection.dashboardKomplain || AdminSection.laporanKomplain => 0,
         AdminSection.listPermintaan => 1,
-        AdminSection.monitoringSmart || AdminSection.monitoringSerenic => 2,
-        AdminSection.masterUser || AdminSection.masterAplikasi => 3,
+        AdminSection.laporanRating => 2,
+        AdminSection.monitoringSmart || AdminSection.monitoringSerenic => 3,
+        AdminSection.masterUser || AdminSection.masterAplikasi => 4,
       };
       _isNavVisible = true;
     });
-    _loadSectionData(section);
-  }
-
-  Future<void> _loadSectionData(AdminSection section) async {
-    if (section == AdminSection.dashboardKomplain ||
-        section == AdminSection.listPermintaan) {
-      await _loadAdminData(showFeedback: false);
-    } else if (section == AdminSection.monitoringSmart) {
-      if (mounted) setState(() => _isLoadingSectionData = true);
-      try {
-        final data = await ref
-            .read(adminMonitoringRepositoryProvider)
-            .getMonitoringSmart();
-        if (!mounted) return;
-        setState(() {
-          _remoteMonitoringSmart = data;
-          _isLoadingSectionData = false;
-        });
-      } catch (_) {
-        if (mounted) setState(() => _isLoadingSectionData = false);
-      }
-    } else if (section == AdminSection.monitoringSerenic) {
-      try {
-        final list = await ref
-            .read(adminMonitoringRepositoryProvider)
-            .getSerenicUnsentEncounters();
-        if (mounted) setState(() => _remoteSerenicEncounters = list);
-      } catch (_) {}
-    } else if (section == AdminSection.masterUser) {
-      try {
-        final users = await ref
-            .read(adminMonitoringRepositoryProvider)
-            .getUsers();
-        if (mounted) setState(() => _remoteUsers = users);
-      } catch (_) {}
-    } else if (section == AdminSection.masterAplikasi) {
-      try {
-        final apps = await ref
-            .read(adminMonitoringRepositoryProvider)
-            .getAplikasi();
-        if (mounted) setState(() => _remoteAplikasi = apps);
-      } catch (_) {}
-    }
+    _controller.loadSectionData(section);
+    _syncPollingTimer();
   }
 
   Future<void> _handleCancelSmartQuery(String mode, String label) async {
     LiquidHaptics.tap();
     try {
-      final res = await ref
-          .read(adminMonitoringRepositoryProvider)
-          .cancelMonitoringSmartQuery(mode: mode);
+      final res = await _controller.cancelSmartQuery(mode);
       if (!mounted) return;
       final count = res['canceled_count'] ?? 0;
       showGlassSnackBar(
@@ -1324,7 +1771,6 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.check_circle_rounded,
       );
-      _loadSectionData(AdminSection.monitoringSmart);
     } on ApiException catch (e) {
       if (!mounted) return;
       showGlassSnackBar(
@@ -1346,9 +1792,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
   Future<void> _handleSerenicSend(String action, String label) async {
     LiquidHaptics.tap();
     try {
-      await ref
-          .read(adminMonitoringRepositoryProvider)
-          .sendSerenicAction(action);
+      await _controller.sendSerenicAction(action);
       if (!mounted) return;
       showGlassSnackBar(
         context,
@@ -1356,7 +1800,6 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
         backgroundColor: LiquidGlassTokens.accentGreenAccessible,
         icon: Icons.check_circle_rounded,
       );
-      _loadSectionData(AdminSection.monitoringSerenic);
     } on ApiException catch (e) {
       if (!mounted) return;
       showGlassSnackBar(
@@ -1375,30 +1818,384 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     }
   }
 
+  Future<void> _handleSerenicEncounterAction(
+    String noRegistrasi, {
+    required bool isUpdate,
+  }) async {
+    LiquidHaptics.tap();
+    final api = ref.read(apiServiceProvider);
+    final label = isUpdate ? 'Update Encounter' : 'Post Encounter';
+    try {
+      final res = isUpdate
+          ? await api.updateAdminSerenicEncounter([noRegistrasi])
+          : await api.postAdminSerenicEncounter([noRegistrasi]);
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: res['message']?.toString() ??
+            '$label ($noRegistrasi) berhasil diproses.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+      _controller.loadSectionData(AdminSection.monitoringSerenic);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: e.message,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: '$label gagal: layanan Serenic tidak terjangkau.',
+        icon: Icons.cloud_off_rounded,
+      );
+    }
+  }
+
+  Future<void> _showAplikasiFormDialog({Map<String, dynamic>? existing}) async {
+    final isEdit = existing != null;
+    final namaCtrl = TextEditingController(
+      text: existing?['nama_aplikasi']?.toString() ?? '',
+    );
+    final urlCtrl = TextEditingController(
+      text: existing?['url']?.toString() ?? '',
+    );
+    final ketCtrl = TextEditingController(
+      text: existing?['keterangan']?.toString() ?? '',
+    );
+    final formKey = GlobalKey<FormState>();
+    PlatformFile? pickedGambar;
+    PlatformFile? pickedJuknis;
+    bool saving = false;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (innerCtx, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: Text(
+                isEdit ? 'Edit Aplikasi SIMRS' : 'Tambah Aplikasi SIMRS',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              content: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextFormField(
+                        controller: namaCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama Aplikasi *',
+                          hintText: 'Contoh: SIMRS SmartV1',
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Nama aplikasi wajib diisi'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: urlCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'URL / Alamat Aplikasi',
+                          hintText: 'https://...',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: ketCtrl,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Keterangan',
+                          hintText: 'Deskripsi singkat aplikasi...',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                final res = await FilePicker.platform.pickFiles(
+                                  type: FileType.custom,
+                                  allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+                                  withData: true,
+                                );
+                                if (res != null && res.files.isNotEmpty) {
+                                  setDialogState(() => pickedGambar = res.files.first);
+                                }
+                              },
+                        icon: const Icon(Icons.image_outlined, size: 18),
+                        label: Text(
+                          pickedGambar?.name ?? 'Pilih Gambar Thumbnail (Opsional)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                final res = await FilePicker.platform.pickFiles(
+                                  type: FileType.custom,
+                                  allowedExtensions: const ['pdf', 'doc', 'docx'],
+                                  withData: true,
+                                );
+                                if (res != null && res.files.isNotEmpty) {
+                                  setDialogState(() => pickedJuknis = res.files.first);
+                                }
+                              },
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
+                        label: Text(
+                          pickedJuknis?.name ?? 'Pilih File Juknis PDF (Opsional)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed:
+                      saving ? null : () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!(formKey.currentState?.validate() ?? false)) {
+                            return;
+                          }
+                          setDialogState(() => saving = true);
+                          final api = ref.read(apiServiceProvider);
+                          try {
+                            if (isEdit) {
+                              final id = int.tryParse(
+                                    existing['id']?.toString() ?? '',
+                                  ) ??
+                                  0;
+                              await api.updateAdminAplikasi(
+                                id: id,
+                                namaAplikasi: namaCtrl.text.trim(),
+                                url: urlCtrl.text.trim(),
+                                keterangan: ketCtrl.text.trim(),
+                                gambarFile: pickedGambar,
+                                juknisFile: pickedJuknis,
+                              );
+                            } else {
+                              await api.createAdminAplikasi(
+                                namaAplikasi: namaCtrl.text.trim(),
+                                url: urlCtrl.text.trim(),
+                                keterangan: ketCtrl.text.trim(),
+                                gambarFile: pickedGambar,
+                                juknisFile: pickedJuknis,
+                              );
+                            }
+                            if (dialogCtx.mounted) {
+                              Navigator.pop(dialogCtx, true);
+                            }
+                          } catch (e) {
+                            setDialogState(() => saving = false);
+                            if (mounted) {
+                              showGlassSnackBar(
+                                context,
+                                message: 'Gagal menyimpan aplikasi: $e',
+                                backgroundColor: LiquidGlassTokens.accentRed,
+                              );
+                            }
+                          }
+                        },
+                  child: Text(saving ? 'Menyimpan...' : 'Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    namaCtrl.dispose();
+    urlCtrl.dispose();
+    ketCtrl.dispose();
+
+    if (saved == true && mounted) {
+      _controller.loadSectionData(AdminSection.masterAplikasi);
+      showGlassSnackBar(
+        context,
+        message: isEdit
+            ? 'Aplikasi SIMRS berhasil diperbarui.'
+            : 'Aplikasi SIMRS berhasil ditambahkan.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    }
+  }
+
+  Future<void> _confirmToggleUserActive(
+    int userId,
+    String name,
+    bool currentlyActive,
+  ) async {
+    final actionLabel = currentlyActive ? 'Nonaktifkan' : 'Aktifkan';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          '$actionLabel Akun?',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          currentlyActive
+              ? 'Akun "$name" akan dinonaktifkan dan sesi loginnya langsung dicabut.'
+              : 'Akun "$name" akan diaktifkan kembali.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: currentlyActive
+                  ? const Color(0xFFDC2626)
+                  : LiquidGlassTokens.kemenkesTeal,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      final res = await ref.read(apiServiceProvider).toggleAdminUserActive(userId);
+      if (!mounted) return;
+      _controller.loadSectionData(AdminSection.masterUser);
+      showGlassSnackBar(
+        context,
+        message: res['message']?.toString() ??
+            'Status akun "$name" berhasil diperbarui.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: e.message,
+        backgroundColor: LiquidGlassTokens.accentRed,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Gagal memperbarui status akun: $e',
+        backgroundColor: LiquidGlassTokens.accentRed,
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteAplikasi(Map<String, dynamic> app) async {
+    final id = int.tryParse(app['id']?.toString() ?? '') ?? 0;
+    final nama = app['nama_aplikasi']?.toString() ?? 'Aplikasi ini';
+    if (id <= 0) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Hapus Aplikasi SIMRS?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'Aplikasi "$nama" akan dihapus dari daftar Master Aplikasi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(apiServiceProvider).deleteAdminAplikasi(id);
+      if (!mounted) return;
+      _controller.loadSectionData(AdminSection.masterAplikasi);
+      showGlassSnackBar(
+        context,
+        message: 'Aplikasi "$nama" berhasil dihapus.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showGlassSnackBar(
+        context,
+        message: 'Gagal menghapus aplikasi: $e',
+        backgroundColor: LiquidGlassTokens.accentRed,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final adminState = ref.watch(adminDashboardControllerProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
-    final filtered = _filteredTickets;
+    final filtered = adminState.filteredTickets;
+    final openFollowUpCount = adminState.openFollowUpCount;
 
     final navItems = [
-      const GlassNavItem(
+      const AppGlassNavItem(
         icon: Icons.speed_outlined,
         selectedIcon: Icons.speed_rounded,
         label: 'Dashboard',
       ),
-      GlassNavItem(
+      AppGlassNavItem(
         icon: Icons.assignment_outlined,
         selectedIcon: Icons.assignment_rounded,
         label: 'Permintaan',
-        badge: _openFollowUpCount > 0 ? '$_openFollowUpCount' : null,
+        badge: openFollowUpCount > 0 ? '$openFollowUpCount' : null,
       ),
-      const GlassNavItem(
+      const AppGlassNavItem(
+        icon: Icons.star_outline_rounded,
+        selectedIcon: Icons.star_rounded,
+        label: 'Rating',
+      ),
+      const AppGlassNavItem(
         icon: Icons.monitor_heart_outlined,
         selectedIcon: Icons.monitor_heart_rounded,
         label: 'Monitoring',
       ),
-      const GlassNavItem(
+      const AppGlassNavItem(
         icon: Icons.menu_book_outlined,
         selectedIcon: Icons.menu_book_rounded,
         label: 'Master',
@@ -1406,9 +2203,10 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     ];
 
     final pageTitle = switch (_activeSection) {
-      AdminSection.dashboardKomplain ||
-      AdminSection.laporanKomplain => 'Dashboard Komplain',
-      AdminSection.listPermintaan => 'List Permintaan',
+      AdminSection.dashboardKomplain || AdminSection.laporanKomplain =>
+        'Dashboard Komplain',
+      AdminSection.listPermintaan => 'Daftar Permintaan',
+      AdminSection.laporanRating => 'Laporan Rating',
       AdminSection.monitoringSmart => 'Monitoring Smart',
       AdminSection.monitoringSerenic => 'Monitoring Serenic',
       AdminSection.masterUser => 'Master User',
@@ -1416,27 +2214,26 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     };
 
     // Sub-tab 2 pilihan HANYA untuk tab yang memang memiliki sub-halaman
-    final List<(String, AdminSection)>? activeSubTabs =
-        switch (_currentTabIndex) {
-          2 => const [
-            ('Smart', AdminSection.monitoringSmart),
-            ('Serenic', AdminSection.monitoringSerenic),
-          ],
-          3 => const [
-            ('User', AdminSection.masterUser),
-            ('Aplikasi SIMRS', AdminSection.masterAplikasi),
-          ],
-          _ => null,
-        };
+    final List<(String, AdminSection)>? activeSubTabs = switch (_currentTabIndex) {
+      3 => const [
+          ('Smart', AdminSection.monitoringSmart),
+          ('Serenic', AdminSection.monitoringSerenic),
+        ],
+      4 => const [
+          ('User', AdminSection.masterUser),
+          ('Aplikasi SIMRS', AdminSection.masterAplikasi),
+        ],
+      _ => null,
+    };
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
-      bottomNavigationBar: GlassFloatingNavBar(
+      bottomNavigationBar: AppGlassNavBar(
         items: navItems,
         currentIndex: _currentTabIndex,
         visible: _isNavVisible,
-        onTap: (index) {
+        onChanged: (index) {
           switch (index) {
             case 0:
               _selectSection(AdminSection.dashboardKomplain);
@@ -1445,9 +2242,12 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
               _selectSection(AdminSection.listPermintaan);
               break;
             case 2:
-              _selectSection(AdminSection.monitoringSmart);
+              _selectSection(AdminSection.laporanRating);
               break;
             case 3:
+              _selectSection(AdminSection.monitoringSmart);
+              break;
+            case 4:
               _selectSection(AdminSection.masterUser);
               break;
           }
@@ -1465,7 +2265,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
             return false;
           },
           child: RefreshIndicator.adaptive(
-            onRefresh: () => _loadAdminData(showFeedback: true),
+            onRefresh: () => _refreshAdminData(showFeedback: true),
             color: DashboardV2Tokens.primaryIcon(context),
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -1478,7 +2278,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Header Admin: Kapsul Logo + Menu Dropdown + Muat Ulang + Keluar Admin
+                  // 1. Header Admin: Kapsul Logo + Muat Ulang + Keluar Admin
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1510,10 +2310,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                                   semanticLabel:
                                       'Logo Kemenkes RSAB Harapan Kita',
                                   errorBuilder: (context, error, stackTrace) {
-                                    return const SizedBox(
-                                      width: 80,
-                                      height: 36,
-                                    );
+                                    return const SizedBox(width: 80, height: 36);
                                   },
                                 ),
                               ),
@@ -1525,6 +2322,23 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          NotificationBellButton(
+                            onNewNotification: () {
+                              _refreshAdminData(showFeedback: false);
+                              _loadSlaAlertBadge();
+                            },
+                            onNotificationTap: (notif) {
+                              _refreshAdminData(showFeedback: false);
+                            },
+                            primaryActionLabelBuilder: (notif) {
+                              final type = notif['type']?.toString() ?? '';
+                              return type == 'ticket_rated'
+                                  ? 'Buka Laporan Rating'
+                                  : 'Kelola di Daftar Tiket';
+                            },
+                            onOpenTicketPage: _openNotificationTarget,
+                          ),
+                          const SizedBox(width: 8),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -1535,7 +2349,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                             semanticLabel: 'Muat Ulang Data',
                             onTap: () {
                               LiquidHaptics.tap();
-                              _loadAdminData(showFeedback: true);
+                              _refreshAdminData(showFeedback: true);
                             },
                             child: Center(
                               child: Icon(
@@ -1547,7 +2361,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           GlassSurface(
                             variant: GlassSurfaceVariant.frosted,
                             tier: GlassSurfaceTier.simulated,
@@ -1566,9 +2380,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
 
                               final router = GoRouter.maybeOf(context);
                               if (router != null) {
-                                ref
-                                    .read(authSessionProvider.notifier)
-                                    .signOut();
+                                ref.read(authSessionProvider.notifier).signOut();
                                 router.go(AppRoutes.login);
                                 return;
                               }
@@ -1622,22 +2434,73 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: _syncedFromApi
+                                color: adminState.syncedFromApi
                                     ? const Color(0xFFDCFCE7)
                                     : Colors.white.withValues(alpha: 0.72),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                _syncedFromApi ? 'Live API' : 'Mode Lokal',
+                                adminState.syncedFromApi
+                                    ? 'Live API'
+                                    : 'Mode Lokal',
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
-                                  color: _syncedFromApi
+                                  color: adminState.syncedFromApi
                                       ? const Color(0xFF15803D)
                                       : DashboardV2Tokens.eyebrowBlue,
                                 ),
                               ),
                             ),
+                            if (adminState.syncedFromApi &&
+                                _activePollingInterval != null)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: _toggleLivePolling,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _isLivePollingEnabled
+                                        ? const Color(0xFFE0F2FE)
+                                        : Colors.white.withValues(alpha: 0.72),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _isLivePollingEnabled
+                                            ? Icons.sensors_rounded
+                                            : Icons.pause_circle_outline_rounded,
+                                        size: 12,
+                                        color: _isLivePollingEnabled
+                                            ? const Color(0xFF0369A1)
+                                            : DashboardV2Tokens.subtitleText(
+                                                context,
+                                              ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _isLivePollingEnabled
+                                            ? 'Auto ${_activePollingInterval!.inSeconds}d'
+                                            : 'Jeda',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _isLivePollingEnabled
+                                              ? const Color(0xFF0369A1)
+                                              : DashboardV2Tokens.subtitleText(
+                                                  context,
+                                                ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -1649,7 +2512,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                widget.adminName,
+                                cleanDisplayName(widget.adminName),
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
@@ -1710,34 +2573,72 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                       children: [
                         if (_activeSection == AdminSection.dashboardKomplain ||
                             _activeSection == AdminSection.laporanKomplain)
-                          ..._buildDashboardKomplainTab(context, isDark)
+                          ..._buildDashboardKomplainTab(
+                            context,
+                            isDark,
+                            adminState,
+                          )
                         else if (_activeSection == AdminSection.listPermintaan)
-                          ..._buildTicketsTab(context, isDark, filtered)
+                          ..._buildTicketsTab(
+                            context,
+                            isDark,
+                            adminState,
+                            filtered,
+                          )
+                        else if (_activeSection == AdminSection.laporanRating)
+                          const RatingReportPage(embedded: true)
                         else if (_activeSection == AdminSection.monitoringSmart)
                           AdminMonitoringSmartSection(
                             isDark: isDark,
-                            isLoading: _isLoadingSectionData,
+                            isLoading: adminState.isLoadingSectionData,
                             nowLabel: _formatNowTime(),
-                            remoteData: _remoteMonitoringSmart,
+                            remoteData: adminState.remoteMonitoringSmart,
                             onCancelQuery: _handleCancelSmartQuery,
                           )
                         else if (_activeSection ==
                             AdminSection.monitoringSerenic)
                           AdminMonitoringSerenicSection(
-                            unsentEncounters: _remoteSerenicEncounters,
+                            unsentEncounters:
+                                adminState.remoteSerenicEncounters,
                             onSendAction: _handleSerenicSend,
+                            onSearch: _controller.searchSerenicEncounters,
+                            onPostEncounter: (noreg) =>
+                                _handleSerenicEncounterAction(
+                              noreg,
+                              isUpdate: false,
+                            ),
+                            onUpdateEncounter: (noreg) =>
+                                _handleSerenicEncounterAction(
+                              noreg,
+                              isUpdate: true,
+                            ),
                           )
                         else if (_activeSection == AdminSection.masterUser)
                           AdminMasterUserSection(
-                            teknisiList: _resolvedMasterUsers,
-                            units: _unitFilterOptions
+                            teknisiList: adminState.resolvedMasterUsers,
+                            units: adminState.unitFilterOptions
                                 .where((u) => u != 'Semua Unit')
                                 .toList(),
+                            remoteUsers: adminState.remoteUsers,
+                            onToggleActive: _confirmToggleUserActive,
+                            onResetPassword: (id, name, email) {
+                              showResetPasswordSheet(
+                                context,
+                                api: ref.read(apiServiceProvider),
+                                userId: id,
+                                userName: name,
+                                userEmail: email,
+                              );
+                            },
                           )
                         else
                           AdminMasterAplikasiSection(
                             isDark: isDark,
-                            remoteAplikasi: _remoteAplikasi,
+                            remoteAplikasi: adminState.remoteAplikasi,
+                            onCreateAplikasi: () => _showAplikasiFormDialog(),
+                            onEditAplikasi: (app) =>
+                                _showAplikasiFormDialog(existing: app),
+                            onDeleteAplikasi: _confirmDeleteAplikasi,
                           ),
                       ],
                     ),
@@ -1751,9 +2652,13 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     );
   }
 
-  List<Widget> _buildDashboardKomplainTab(BuildContext context, bool isDark) {
-    final bulanLabel = _formatMonthYear(_appliedMonth);
-    final perfRows = _technicianPerformanceRows;
+  List<Widget> _buildDashboardKomplainTab(
+    BuildContext context,
+    bool isDark,
+    AdminDashboardState adminState,
+  ) {
+    final bulanLabel = _formatMonthYear(adminState.appliedMonth);
+    final perfRows = adminState.technicianPerfRows;
 
     return [
       // Banner Dashboard Monitoring Komplain IT (BackdropFilter aktif #1/3)
@@ -1819,12 +2724,12 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
       // Filter Periode Bulan + Tombol Tampilkan (BackdropFilter aktif #2/3)
       LiquidStaggeredEntrance(
         index: 2,
-        child: _buildPeriodFilterCard(context, isDark),
+        child: _buildPeriodFilterCard(context, isDark, adminState),
       ),
 
       const SizedBox(height: 16),
 
-      // 6 Kartu Statistik Status Komplain (tier: simulated)
+      // Kartu Hero Total Periode + Grid 2×3 Status Komplain (AntiSlop: 0 orphan card, tabular-nums)
       LiquidStaggeredEntrance(
         index: 3,
         child: LayoutBuilder(
@@ -1833,70 +2738,289 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
             final cardWidth = twoCols
                 ? (constraints.maxWidth - 10) / 2
                 : constraints.maxWidth;
+            final totalPeriode = adminState.totalPeriodeCount;
+            final selesaiCount = adminState.selesaiCount;
+            final completionRatio =
+                totalPeriode > 0 ? (selesaiCount / totalPeriode).clamp(0.0, 1.0) : 0.0;
+            final completionPct = (completionRatio * 100).round();
+            final heroAccent = DashboardV2Tokens.primaryIcon(context);
+
             final cards = [
               (
                 label: 'Dibuat',
-                value: '$_komplainDibuatCount',
+                value: '${adminState.dibuatCount}',
                 color: const Color(0xFF0284C7),
                 icon: Icons.note_add_outlined,
                 filter: 'Dibuat',
               ),
               (
+                label: 'Ditugaskan',
+                value: '${adminState.ditugaskanCount}',
+                color: const Color(0xFF0891B2),
+                icon: Icons.assignment_ind_outlined,
+                filter: 'Ditugaskan',
+              ),
+              (
                 label: 'Proses',
-                value: '$_komplainProsesCount',
-                color: const Color(0xFF7C3AED),
+                value: '${adminState.prosesCount}',
+                color: const Color(0xFF0E7490),
                 icon: Icons.settings_rounded,
                 filter: 'Proses',
               ),
               (
                 label: 'Pending',
-                value: '$_komplainPendingCount',
+                value: '${adminState.pendingCount}',
                 color: const Color(0xFFD97706),
                 icon: Icons.schedule_rounded,
                 filter: 'Pending',
               ),
               (
-                label: 'Menunggu Ulasan',
-                value: '$_komplainMenungguUlasanCount',
-                color: const Color(0xFF16A34A),
-                icon: Icons.check_circle_rounded,
-                filter: 'Selesai TL',
+                label: 'Menunggu Rating',
+                value: '${adminState.menungguUlasanCount}',
+                color: const Color(0xFF0F766E),
+                icon: Icons.rate_review_outlined,
+                filter: 'Menunggu Rating',
               ),
               (
                 label: 'Selesai',
-                value: '$_komplainSelesaiCount',
+                value: '$selesaiCount',
                 color: isDark
-                    ? const Color(0xFFE2E8F0)
-                    : const Color(0xFF0F172A),
+                    ? const Color(0xFF86EFAC)
+                    : const Color(0xFF15803D),
                 icon: Icons.how_to_reg_rounded,
                 filter: 'Selesai',
               ),
-              (
-                label: 'Total Periode',
-                value: '$_komplainTotalPeriodeCount',
-                color: DashboardV2Tokens.primaryIcon(context),
-                icon: Icons.calculate_rounded,
-                filter: 'Semua Status',
-              ),
             ];
 
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: cards.map((item) {
-                return SizedBox(
-                  width: cardWidth,
-                  child: _buildMonitoringStatCard(
-                    context,
-                    isDark: isDark,
-                    label: item.label,
-                    value: item.value,
-                    accentColor: item.color,
-                    icon: item.icon,
-                    onTap: () => _openFilteredTicketsFromStat(item.filter),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GlassSurface(
+                  variant: GlassSurfaceVariant.frosted,
+                  tier: GlassSurfaceTier.simulated,
+                  borderRadius: BorderRadius.circular(22),
+                  padding: const EdgeInsets.all(16),
+                  onTap: () => _openFilteredTicketsFromStat('Semua Status'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: heroAccent.withValues(
+                                alpha: isDark ? 0.22 : 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.calculate_rounded,
+                              color: heroAccent,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Total Periode',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: DashboardV2Tokens.subtitleText(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '$totalPeriode',
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: DashboardV2Tokens.primaryText(
+                                      context,
+                                    ),
+                                    height: 1.08,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (isDark
+                                      ? const Color(0xFF14532D)
+                                      : const Color(0xFFDCFCE7))
+                                  .withValues(alpha: isDark ? 0.55 : 1.0),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 13,
+                                  color: isDark
+                                      ? const Color(0xFF86EFAC)
+                                      : const Color(0xFF15803D),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '$completionPct% Tuntas',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: isDark
+                                        ? const Color(0xFF86EFAC)
+                                        : const Color(0xFF15803D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: completionRatio,
+                          minHeight: 6,
+                          backgroundColor: heroAccent.withValues(
+                            alpha: isDark ? 0.16 : 0.10,
+                          ),
+                          color: heroAccent,
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: cards.map((item) {
+                    return SizedBox(
+                      width: cardWidth,
+                      child: _buildMonitoringStatCard(
+                        context,
+                        isDark: isDark,
+                        label: item.label,
+                        value: item.value,
+                        accentColor: item.color,
+                        icon: item.icon,
+                        onTap: () => _openFilteredTicketsFromStat(item.filter),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+
+      const SizedBox(height: 18),
+
+      // Pusat Kendali & Keandalan Admin (SLA Alert, Export CSV, Shift, Broadcast, Audit)
+      LiquidStaggeredEntrance(
+        index: 4,
+        child: AdminReliabilityToolsStrip(
+          isDark: isDark,
+          slaAlertCount: _slaAlertCount,
+          onOpenSlaAlerts: () {
+            LiquidHaptics.tap();
+            showSlaAlertsSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+              onEscalateTicket: (ticketNo) {
+                _searchController.text = ticketNo;
+                _controller.setSearchQuery(ticketNo);
+                _controller.setStatusFilter('Semua Status');
+                _selectSection(AdminSection.listPermintaan);
+              },
+            );
+          },
+          onOpenExportCsv: () {
+            LiquidHaptics.tap();
+            final m = adminState.appliedMonth;
+            final ym =
+                '${m.year}-${m.month.toString().padLeft(2, '0')}';
+            final activeKategori =
+                adminState.selectedKategoriFilter == 'Semua Kategori'
+                    ? null
+                    : adminState.selectedKategoriFilter;
+            showExportMonthlyReportSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+              bulan: ym,
+              bulanLabel: bulanLabel,
+              kategori: activeKategori,
+            );
+          },
+          onOpenImportExcel: () {
+            LiquidHaptics.tap();
+            showImportKomplainExcelSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+              onImported: () =>
+                  _controller.loadAdminData(showFeedback: false),
+            );
+          },
+          onOpenToolsBackdate: ref.watch(authSessionProvider).isAdmin
+              ? () {
+                  LiquidHaptics.tap();
+                  showToolsFinishBackdateSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                    onFinished: () =>
+                        _controller.loadAdminData(showFeedback: false, force: true),
+                  );
+                }
+              : null,
+          onOpenShiftTeknisi: () {
+            LiquidHaptics.tap();
+            showTeknisiShiftSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+            );
+          },
+          onOpenQrPetugas: ref.watch(authSessionProvider).isTechnician
+              ? () {
+                  LiquidHaptics.tap();
+                  context.push(AppRoutes.qrPetugas);
+                }
+              : null,
+          onOpenQrRuangan: () {
+            LiquidHaptics.tap();
+            context.push(AppRoutes.qrRuangan);
+          },
+          onOpenBroadcast: () {
+            LiquidHaptics.tap();
+            showBroadcastManagerSheet(
+              context,
+              api: ref.read(apiServiceProvider),
+            );
+          },
+          onOpenAuditLogs: () {
+            LiquidHaptics.tap();
+            showAuditLogsSheet(
+              context,
+              api: ref.read(apiServiceProvider),
             );
           },
         ),
@@ -1906,9 +3030,8 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
 
       // Performa Teknisi - [Bulan Tahun]
       LiquidStaggeredEntrance(
-        index: 4,
-        child: _buildTechnicianPerformanceCard(
-          context,
+        index: 5,
+        child: AdminTechnicianPerformanceCard(
           isDark: isDark,
           bulanLabel: bulanLabel,
           rows: perfRows,
@@ -1917,7 +3040,11 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     ];
   }
 
-  Widget _buildPeriodFilterCard(BuildContext context, bool isDark) {
+  Widget _buildPeriodFilterCard(
+    BuildContext context,
+    bool isDark,
+    AdminDashboardState adminState,
+  ) {
     final accent = DashboardV2Tokens.primaryIcon(context);
     return GlassSurface(
       variant: GlassSurfaceVariant.frosted,
@@ -1941,7 +3068,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
               final compact = constraints.maxWidth < 300;
               final picker = InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: _showMonthPickerSheet,
+                onTap: () => _showMonthPickerSheet(adminState.draftMonth),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(
@@ -1964,7 +3091,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                     children: [
                       Flexible(
                         child: Text(
-                          _formatMonthYear(_draftMonth),
+                          _formatMonthYear(adminState.draftMonth),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14,
@@ -1990,15 +3117,18 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                 label: 'Tampilkan',
                 onPressed: () {
                   LiquidHaptics.selection();
-                  setState(() => _appliedMonth = _draftMonth);
-                  _loadAdminData(showFeedback: false);
+                  _controller.applyDraftMonth();
                 },
               );
 
               if (compact) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [picker, const SizedBox(height: 10), applyBtn],
+                  children: [
+                    picker,
+                    const SizedBox(height: 10),
+                    applyBtn,
+                  ],
                 );
               }
 
@@ -2029,40 +3159,47 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
       variant: GlassSurfaceVariant.frosted,
       tier: GlassSurfaceTier.simulated,
       borderRadius: BorderRadius.circular(20),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: accentColor, size: 20),
+            child: Icon(icon, color: accentColor, size: 19),
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: DashboardV2Tokens.subtitleText(context),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: accentColor,
-              height: 1.1,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: accentColor,
+                    height: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -2070,24 +3207,61 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
     );
   }
 
-  Widget _buildTechnicianPerformanceCard(
-    BuildContext context, {
-    required bool isDark,
-    required String bulanLabel,
-    required List<TechnicianPerfRow> rows,
-  }) {
-    return AdminTechnicianPerformanceCard(
-      isDark: isDark,
-      bulanLabel: bulanLabel,
-      rows: rows,
-    );
-  }
-
   List<Widget> _buildTicketsTab(
     BuildContext context,
     bool isDark,
+    AdminDashboardState adminState,
     List<AdminTicket> filtered,
   ) {
+    final session = ref.watch(authSessionProvider);
+    final activeTab = adminState.selectedKomplainTab;
+    final tabOptions = <(String key, String label, int count)>[
+      ('open', 'Open', adminState.openTabCount),
+      ('ditugaskan', 'Ditugaskan', adminState.ditugaskanTabCount),
+      ('proses', 'Proses', adminState.prosesTabCount),
+      ('histori', 'Histori', adminState.myHistoryTabCount),
+      if (session.isAdmin) ('semua', 'Semua', adminState.allTabCount),
+    ];
+    final showStatusDropdown =
+        activeTab == 'histori' || activeTab == 'semua';
+
+    final (listHeading, listHint) = switch (activeTab) {
+      'open' => (
+          'Tiket Baru (${filtered.length})',
+          'Siap ditugaskan ke teknisi',
+        ),
+      'ditugaskan' => (
+          'Tiket Ditugaskan (${filtered.length})',
+          'Semua teknisi dapat lihat & gabung',
+        ),
+      'proses' => (
+          'Tiket Berjalan (${filtered.length})',
+          'Semua teknisi dapat lihat & gabung',
+        ),
+      'histori' => (
+          'Riwayat Tugas Saya (${filtered.length})',
+          'Khusus tiket yang pernah Anda kerjakan',
+        ),
+      _ => (
+          'Semua Tiket (${filtered.length})',
+          'Monitoring seluruh tim IT',
+        ),
+    };
+
+    final emptyTitle = switch (activeTab) {
+      'open' => 'Belum ada tiket baru yang menunggu penugasan',
+      'ditugaskan' => 'Tidak ada tiket berstatus Ditugaskan',
+      'proses' => 'Tidak ada tiket yang sedang berjalan',
+      'histori' => 'Belum ada riwayat tiket yang pernah Anda kerjakan',
+      _ => 'Tidak ada tiket sesuai filter',
+    };
+
+    final hasActiveCustomFilter =
+        adminState.selectedStatusFilter != 'Semua Status' ||
+            adminState.selectedUnitFilter != 'Semua Unit' ||
+            adminState.selectedKategoriFilter != 'Semua Kategori' ||
+            adminState.searchQuery.isNotEmpty;
+
     return [
       // Card Pencarian & Filter (BackdropFilter aktif #1/2)
       LiquidStaggeredEntrance(
@@ -2102,7 +3276,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
             children: [
               GlassTextFormField(
                 controller: _searchController,
-                onChanged: (_) => setState(() {}),
+                onChanged: _controller.setSearchQuery,
                 decoration: InputDecoration(
                   hintText: 'Cari tiket, pelapor, unit, atau teknisi...',
                   prefixIcon: Icon(
@@ -2110,27 +3284,104 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                     size: 20,
                     color: DashboardV2Tokens.primaryIcon(context),
                   ),
-                  suffixIcon: _searchController.text.isNotEmpty
+                  suffixIcon: adminState.searchQuery.isNotEmpty
                       ? IconButton(
                           tooltip: 'Hapus pencarian',
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () {
-                            setState(() => _searchController.clear());
+                            _searchController.clear();
+                            _controller.setSearchQuery('');
                           },
                         )
                       : null,
                 ),
               ),
               const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: tabOptions.map((tab) {
+                    final isSelected = activeTab == tab.$1;
+                    final chipLabel =
+                        tab.$3 > 0 ? '${tab.$2} (${tab.$3})' : tab.$2;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: GlassChip(
+                        label: chipLabel,
+                        selected: isSelected,
+                        onSelected: (_) {
+                          LiquidHaptics.selection();
+                          _controller.setKomplainTab(tab.$1);
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 10),
               LayoutBuilder(
                 builder: (context, constraints) {
+                  final unitDropdown = GlassDropdownTrigger(
+                    key: const ValueKey('admin-filter-unit-dropdown'),
+                    label: adminState.selectedUnitFilter,
+                    prefixIcon: Icons.apartment_rounded,
+                    isActive: adminState.selectedUnitFilter != 'Semua Unit',
+                    semanticLabel:
+                        'Filter Unit Kerja: ${adminState.selectedUnitFilter}',
+                    onTap: () => _showUnitFilterSheet(adminState),
+                  );
+
+                  final kategoriDropdown = GlassDropdownField<String>(
+                    fieldKey: const ValueKey('admin-filter-kategori-dropdown'),
+                    value: _kategoriOptions
+                            .contains(adminState.selectedKategoriFilter)
+                        ? adminState.selectedKategoriFilter
+                        : 'Semua Kategori',
+                    items: _kategoriOptions,
+                    prefixIcon: Icons.category_outlined,
+                    isActive:
+                        adminState.selectedKategoriFilter != 'Semua Kategori',
+                    onChanged: (val) {
+                      if (val == null) return;
+                      _controller.setKategoriFilter(val);
+                    },
+                  );
+
+                  if (!showStatusDropdown) {
+                    if (constraints.maxWidth < 280) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          unitDropdown,
+                          const SizedBox(height: 10),
+                          kategoriDropdown,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: unitDropdown),
+                        const SizedBox(width: 10),
+                        Expanded(child: kategoriDropdown),
+                      ],
+                    );
+                  }
+
                   final statusItems = <String>{
                     'Semua Status',
-                    ..._statusOptions,
+                    ...(activeTab == 'histori'
+                        ? const [
+                            'Selesai',
+                            'Menunggu Rating',
+                            'Selesai By User',
+                            'Batal',
+                          ]
+                        : _statusOptions),
                   }.toList();
-                  final safeStatus = statusItems.contains(_selectedStatusFilter)
-                      ? _selectedStatusFilter
-                      : 'Semua Status';
+                  final safeStatus =
+                      statusItems.contains(adminState.selectedStatusFilter)
+                          ? adminState.selectedStatusFilter
+                          : 'Semua Status';
 
                   final statusDropdown = GlassDropdownField<String>(
                     fieldKey: const ValueKey('admin-filter-status-dropdown'),
@@ -2140,42 +3391,32 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                     isActive: safeStatus != 'Semua Status',
                     onChanged: (val) {
                       if (val == null) return;
-                      setState(() => _selectedStatusFilter = val);
+                      _controller.setStatusFilter(val);
                     },
                   );
 
-                  final unitDropdown = GlassDropdownTrigger(
-                    key: const ValueKey('admin-filter-unit-dropdown'),
-                    label: _selectedUnitFilter,
-                    prefixIcon: Icons.apartment_rounded,
-                    isActive: _selectedUnitFilter != 'Semua Unit',
-                    semanticLabel: 'Filter Unit Kerja: $_selectedUnitFilter',
-                    onTap: _showUnitFilterSheet,
-                  );
-
-                  if (constraints.maxWidth < 280) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (constraints.maxWidth < 280) ...[
                         statusDropdown,
                         const SizedBox(height: 10),
                         unitDropdown,
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    children: [
-                      Expanded(child: statusDropdown),
-                      const SizedBox(width: 10),
-                      Expanded(child: unitDropdown),
+                      ] else
+                        Row(
+                          children: [
+                            Expanded(child: statusDropdown),
+                            const SizedBox(width: 10),
+                            Expanded(child: unitDropdown),
+                          ],
+                        ),
+                      const SizedBox(height: 10),
+                      kategoriDropdown,
                     ],
                   );
                 },
               ),
-              if (_selectedStatusFilter != 'Semua Status' ||
-                  _selectedUnitFilter != 'Semua Unit' ||
-                  _searchController.text.isNotEmpty) ...[
+              if (hasActiveCustomFilter) ...[
                 const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,
@@ -2198,7 +3439,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
         ),
       ),
 
-      const SizedBox(height: 22),
+      const SizedBox(height: 18),
 
       Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -2209,17 +3450,18 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
           Semantics(
             header: true,
             child: Text(
-              'Daftar Tiket Masuk (${filtered.length})',
+              listHeading,
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
                 color: DashboardV2Tokens.primaryText(context),
                 letterSpacing: -0.2,
               ),
             ),
           ),
           Text(
-            'Ketuk tiket untuk tindak lanjut',
+            listHint,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
@@ -2232,7 +3474,10 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
       const SizedBox(height: 12),
 
       LiquidContentTransition(
-        child: _isRefreshing
+        child: (adminState.isRefreshing ||
+                (activeTab == 'histori' &&
+                    adminState.isLoadingHistoryTab &&
+                    filtered.isEmpty))
             ? Skeletonizer(
                 key: const ValueKey('admin-skeleton'),
                 enabled: true,
@@ -2241,85 +3486,365 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage>
                     2,
                     (i) => Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildTicketCard(_tickets.first),
+                      child: _buildTicketCard(
+                        adminState.tickets.isNotEmpty
+                            ? adminState.tickets.first
+                            : _skeletonPlaceholderTicket,
+                      ),
                     ),
                   ),
                 ),
               )
             : filtered.isEmpty
-            ? GlassSurface(
-                key: const ValueKey('admin-empty'),
-                variant: GlassSurfaceVariant.frosted,
-                tier: GlassSurfaceTier.simulated,
-                borderRadius: BorderRadius.circular(24),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 32,
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.inbox_outlined,
-                      size: 40,
-                      color: DashboardV2Tokens.primaryIcon(context),
+                ? GlassSurface(
+                    key: ValueKey('admin-empty-$activeTab'),
+                    variant: GlassSurfaceVariant.frosted,
+                    tier: GlassSurfaceTier.simulated,
+                    borderRadius: BorderRadius.circular(24),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 32,
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Tidak ada tiket sesuai filter',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: DashboardV2Tokens.primaryText(context),
-                      ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          activeTab == 'histori'
+                              ? Icons.history_rounded
+                              : Icons.inbox_outlined,
+                          size: 40,
+                          color: DashboardV2Tokens.primaryIcon(context),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          emptyTitle,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: DashboardV2Tokens.primaryText(context),
+                          ),
+                        ),
+                        if (hasActiveCustomFilter) ...[
+                          const SizedBox(height: 12),
+                          GlassButton(
+                            variant: GlassButtonVariant.glass,
+                            onPressed: _resetFilters,
+                            label: 'Reset Filter',
+                          ),
+                        ] else if (activeTab != 'open') ...[
+                          const SizedBox(height: 12),
+                          GlassButton(
+                            variant: GlassButtonVariant.glass,
+                            onPressed: () => _controller.setKomplainTab('open'),
+                            label: 'Lihat Tiket Open',
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    GlassButton(
-                      variant: GlassButtonVariant.glass,
-                      onPressed: _resetFilters,
-                      label: 'Tampilkan Semua Tiket',
-                    ),
-                  ],
-                ),
-              )
-            : Column(
-                key: ValueKey('admin-list-${filtered.length}'),
-                children: List.generate(filtered.length, (i) {
-                  final ticket = filtered[i];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: LiquidStaggeredEntrance(
-                      index: i.clamp(0, 4),
-                      child: _buildTicketCard(ticket),
-                    ),
-                  );
-                }),
-              ),
+                  )
+                : Column(
+                    key: ValueKey('admin-list-${filtered.length}'),
+                    children: List.generate(filtered.length, (i) {
+                      final ticket = filtered[i];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: LiquidStaggeredEntrance(
+                          index: i.clamp(0, 4),
+                          child: _buildTicketCard(ticket),
+                        ),
+                      );
+                    }),
+                  ),
       ),
+      if (adminState.hasMoreKomplain && !adminState.isRefreshing) ...[
+        const SizedBox(height: 10),
+        Center(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            isLoading: adminState.isLoadingMoreTickets,
+            icon: Icons.expand_more_rounded,
+            label:
+                'Muat Tiket Lainnya (Hal. ${adminState.komplainPage}/${adminState.komplainLastPage})',
+            onPressed: adminState.isLoadingMoreTickets
+                ? null
+                : () => _controller.loadMoreTickets(),
+          ),
+        ),
+      ],
     ];
   }
 
-  List<String> get _resolvedMasterUsers => _remoteUsers.isNotEmpty
-      ? _remoteUsers.map((u) {
-          final name = u['name']?.toString() ?? '-';
-          final email = u['email']?.toString() ?? '';
-          final active = (u['is_active'] as num?)?.toInt() == 1
-              ? 'Aktif'
-              : 'Nonaktif';
-          return email.isNotEmpty
-              ? '$name — $email ($active)'
-              : '$name ($active)';
-        }).toList()
-      : (_liveTeknisiList.isNotEmpty ? _liveTeknisiList : _daftarTeknisi);
+  Future<void> _confirmStartProcess(AdminTicket ticket) async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: Text('Mulai Proses #${ticket.ticketNo}?'),
+      content: const Text(
+        'Apakah Anda yakin memproses tiket ini? Perhitungan KPI < 15 menit akan berjalan!',
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () => Navigator.pop(context, true),
+            label: 'Mulai Proses',
+          ),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    final err = await _controller.startProcessTicket(ticket: ticket);
+    if (!mounted) return;
+    if (err != null) {
+      showGlassSnackBar(
+        context,
+        message: err,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: 'Tiket #${ticket.ticketNo} mulai diproses. Timer KPI berjalan.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.play_circle_outline_rounded,
+    );
+  }
+
+  Future<void> _confirmCompleteTicket(AdminTicket ticket) async {
+    final isClosingOwnPart =
+        ticket.statusId == 4 && ticket.canFinishMyAssignment;
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: Text(
+        isClosingOwnPart
+            ? 'Selesaikan Bagian Anda?'
+            : 'Tandai Tiket Selesai?',
+      ),
+      content: Text(
+        isClosingOwnPart
+            ? 'Tiket #${ticket.ticketNo} sudah berstatus Selesai oleh teknisi lain. Perbarui status Anda ke Selesai agar rating Anda masuk (hasil kerja tetap tercatat). Lanjutkan?'
+            : 'Tiket #${ticket.ticketNo} akan ditandai Menunggu Rating. Setelah pelapor memberikan rating, tiket otomatis dinyatakan Selesai. Lanjutkan?',
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () => Navigator.pop(context, true),
+            label: isClosingOwnPart ? 'Ya, Selesaikan' : 'Ya, Selesai',
+          ),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    final err = await _controller.completeTicket(ticket: ticket);
+    if (!mounted) return;
+    if (err != null) {
+      showGlassSnackBar(
+        context,
+        message: err,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: isClosingOwnPart
+          ? 'Penugasan Anda pada tiket #${ticket.ticketNo} berhasil ditandai Selesai.'
+          : 'Tiket #${ticket.ticketNo} berhasil ditandai Selesai (Menunggu Rating).',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+    );
+  }
+
+  Future<void> _showPendingNoteDialog(AdminTicket ticket) async {
+    final noteCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final note = await showGlassDialog<String>(
+      context: context,
+      title: Text('Catatan Kendala #${ticket.ticketNo}'),
+      content: Form(
+        key: formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Tuliskan alasan/kendala mengapa tiket belum terselesaikan (status akan diubah ke Pending):',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            const SizedBox(height: 10),
+            GlassTextFormField(
+              controller: noteCtrl,
+              minLines: 3,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                hintText: 'Contoh: Menunggu sparepart PSU dari gudang IT...',
+              ),
+              validator: (v) {
+                final text = v?.trim() ?? '';
+                if (text.isEmpty) return 'Catatan kendala wajib diisi';
+                if (text.length < 5) return 'Minimal 5 karakter';
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.pop(context, noteCtrl.text.trim());
+              }
+            },
+            label: 'Simpan Pending',
+          ),
+        ),
+      ],
+    );
+    noteCtrl.dispose();
+
+    if (note == null || note.isEmpty || !mounted) return;
+    final err = await _controller.submitPendingNote(
+      ticket: ticket,
+      catatan: note,
+    );
+    if (!mounted) return;
+    if (err != null) {
+      showGlassSnackBar(
+        context,
+        message: err,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: 'Catatan kendala disimpan & status diubah ke Pending.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.check_circle_rounded,
+    );
+  }
+
+  Future<void> _confirmJoinTicket(AdminTicket ticket) async {
+    final currentTechs = ticket.assignedTeknisiNames.isNotEmpty
+        ? ticket.assignedTeknisiNames.join(', ')
+        : 'Teknisi bertugas';
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: Text('Gabung Tangani #${ticket.ticketNo}?'),
+      content: Text(
+        'Anda akan ditambahkan ke tim penanganan tiket ini bersama $currentTechs. Lanjutkan?',
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.primary,
+            icon: Icons.group_add_rounded,
+            onPressed: () => Navigator.pop(context, true),
+            label: 'Ya, Gabung',
+          ),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    final err = await _controller.joinTicket(ticket: ticket);
+    if (!mounted) return;
+    if (err != null) {
+      showGlassSnackBar(
+        context,
+        message: err,
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+    LiquidHaptics.confirm();
+    showGlassSnackBar(
+      context,
+      message: 'Anda berhasil bergabung menangani tiket #${ticket.ticketNo}.',
+      backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+      icon: Icons.group_add_rounded,
+    );
+  }
 
   Widget _buildTicketCard(AdminTicket ticket) {
+    final session = ref.read(authSessionProvider);
+    final isKomplain = ticket.jenis == 'Komplain';
+    final isMyTicket = isKomplain && ticket.isAssignedToUser(session.userId);
+    final canStart = isKomplain && ticket.canStartProcess && !ticket.isExpired;
+    final canJoin = isKomplain &&
+        !ticket.isExpired &&
+        session.isTechnician &&
+        !isMyTicket &&
+        (ticket.canJoin || [2, 3, 8].contains(ticket.statusId));
+    final canComplete = isKomplain &&
+        !canStart &&
+        !canJoin &&
+        (ticket.canFinishMyAssignment ||
+            (!ticket.isClosedOrExpired &&
+                (session.userId == 0 || isMyTicket)));
+    final canPending = isKomplain &&
+        ticket.statusId != 4 &&
+        !ticket.isClosedOrExpired &&
+        (isMyTicket || session.isAdmin || session.userId == 0);
+
     return AdminTicketCard(
       ticket: ticket,
-      statusBgColor: _statusBgColor(ticket.status),
-      statusTextColor: _statusTextColor(ticket.status),
+      isMyTicket: isMyTicket,
+      statusBgColor: _statusBgColor(ticket.effectiveStatus),
+      statusTextColor: _statusTextColor(ticket.effectiveStatus),
       priorityBgColor: _priorityBgColor(ticket.prioritas),
       priorityTextColor: _priorityTextColor(ticket.prioritas),
       onTindakLanjut: () => _showTindakLanjutSheet(ticket),
       onDetailHistori: () => _showDetailHistoriDialog(ticket),
+      onJoinTicket: canJoin ? () => _confirmJoinTicket(ticket) : null,
+      onStartProcess: canStart ? () => _confirmStartProcess(ticket) : null,
+      onMarkComplete: canComplete ? () => _confirmCompleteTicket(ticket) : null,
+      onPendingNote: canPending ? () => _showPendingNoteDialog(ticket) : null,
     );
   }
 }

@@ -41,7 +41,7 @@ void main() {
   group('Domain Repositories & MobileApiClient (Dio)', () {
     test('AuthRepository.login parses valid admin user payload', () async {
       final adapter = _MockDioAdapter((options) async {
-        expect(options.uri.path, '/api/v1/auth/login');
+        expect(options.uri.path, '/api/v1/login');
         expect(options.method, 'POST');
         return _jsonResponse({
           'success': true,

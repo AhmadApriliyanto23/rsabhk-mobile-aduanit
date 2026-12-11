@@ -1,4 +1,72 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/display_name_formatter.dart';
+
+class UserProfile {
+  const UserProfile({
+    this.id = 0,
+    this.name = '',
+    this.username = '',
+    this.email = '',
+    this.jenisPelapor = 'Internal',
+    this.unitKerja = '',
+    this.ruangan = '',
+    this.noTelepon = '',
+    this.extension = '',
+    this.isOnDuty = false,
+    this.profileCompleted = false,
+  });
+
+  final int id;
+  final String name;
+  final String username;
+  final String email;
+  final String jenisPelapor;
+  final String unitKerja;
+  final String ruangan;
+  final String noTelepon;
+  final String extension;
+  final bool isOnDuty;
+  final bool profileCompleted;
+
+  bool get hasCompleteIdentity =>
+      name.trim().isNotEmpty &&
+      noTelepon.trim().isNotEmpty &&
+      (unitKerja.trim().isNotEmpty || ruangan.trim().isNotEmpty);
+
+  bool get isCompleteForAutofill => profileCompleted && hasCompleteIdentity;
+
+  factory UserProfile.fromJson(Map<String, dynamic> map) {
+    return UserProfile(
+      id: (map['id'] as num?)?.toInt() ?? 0,
+      name: cleanDisplayName(map['name']?.toString() ?? ''),
+      username: map['username']?.toString() ?? '',
+      email: map['email']?.toString() ?? '',
+      jenisPelapor: map['jenis_pelapor']?.toString().isNotEmpty == true
+          ? map['jenis_pelapor'].toString()
+          : 'Internal',
+      unitKerja: map['unit_kerja']?.toString().trim() ?? '',
+      ruangan: map['ruangan']?.toString().trim() ?? '',
+      noTelepon: map['no_telepon']?.toString().trim() ?? '',
+      extension: map['extension']?.toString().trim() ?? '',
+      isOnDuty: map['is_on_duty'] == true,
+      profileCompleted: map['profile_completed'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'username': username,
+        'email': email,
+        'jenis_pelapor': jenisPelapor,
+        'unit_kerja': unitKerja,
+        'ruangan': ruangan,
+        'no_telepon': noTelepon,
+        'extension': extension,
+        'is_on_duty': isOnDuty,
+        'profile_completed': profileCompleted,
+      };
+}
 
 class LoginUserResult {
   const LoginUserResult({
@@ -9,8 +77,11 @@ class LoginUserResult {
     required this.roleId,
     required this.isTeknisi,
     required this.isAdmin,
+    this.isOnDuty = false,
+    this.profile,
     this.token = '',
     this.expiresAt,
+    this.firebaseCustomToken,
   });
 
   final int id;
@@ -20,8 +91,11 @@ class LoginUserResult {
   final int roleId;
   final int isTeknisi;
   final bool isAdmin;
+  final bool isOnDuty;
+  final UserProfile? profile;
   final String token;
   final DateTime? expiresAt;
+  final String? firebaseCustomToken;
 }
 
 class AuthRepository {
@@ -33,12 +107,13 @@ class AuthRepository {
     required String username,
     required String password,
   }) async {
-    final res = await _api.postJson('/auth/login', {
+    final res = await _api.postJson('login', {
       'username': username,
       'password': password,
     });
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
     final expiresRaw = data['expires_at']?.toString();
+    final rawProfile = data['profile'];
     return LoginUserResult(
       id: (data['id'] as num?)?.toInt() ?? 0,
       name: data['name']?.toString() ?? username,
@@ -47,13 +122,103 @@ class AuthRepository {
       roleId: (data['role_id'] as num?)?.toInt() ?? 0,
       isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
       isAdmin: data['is_admin'] == true,
+      isOnDuty: data['is_on_duty'] == true,
+      profile: rawProfile is Map
+          ? UserProfile.fromJson(Map<String, dynamic>.from(rawProfile))
+          : null,
       token: data['token']?.toString() ?? '',
       expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
+      firebaseCustomToken: data['firebase_custom_token']?.toString(),
     );
   }
 
-  /// Revoke token di server. [token] dikirim eksplisit karena sesi lokal
-  /// biasanya sudah dibersihkan sebelum request ini selesai.
+  Future<LoginUserResult> register({
+    required String name,
+    required String username,
+    required String email,
+    required String password,
+    required String jenisPelapor,
+    required String unitKerja,
+    required String ruangan,
+    required String noTelepon,
+    String? extension,
+  }) async {
+    final res = await _api.postJson('register', {
+      'name': name,
+      'username': username,
+      'email': email,
+      'password': password,
+      'jenis_pelapor': jenisPelapor,
+      'unit_kerja': unitKerja,
+      'ruangan': ruangan,
+      'no_telepon': noTelepon,
+      if (extension != null && extension.isNotEmpty) 'extension': extension,
+    });
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    final expiresRaw = data['expires_at']?.toString();
+    final rawProfile = data['profile'];
+    return LoginUserResult(
+      id: (data['id'] as num?)?.toInt() ?? 0,
+      name: data['name']?.toString() ?? name,
+      username: data['username']?.toString() ?? username,
+      email: data['email']?.toString() ?? email,
+      roleId: (data['role_id'] as num?)?.toInt() ?? 0,
+      isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
+      isAdmin: data['is_admin'] == true,
+      isOnDuty: data['is_on_duty'] == true,
+      profile: rawProfile is Map
+          ? UserProfile.fromJson(Map<String, dynamic>.from(rawProfile))
+          : null,
+      token: data['token']?.toString() ?? '',
+      expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
+      firebaseCustomToken: data['firebase_custom_token']?.toString(),
+    );
+  }
+
+  /// Ambil ulang Firebase Custom Token dari server Laravel untuk sesi aktif.
+  /// Mengembalikan null secara aman jika Firebase belum dikonfigurasi di server.
+  Future<String?> fetchFirebaseCustomToken() async {
+    try {
+      final res = await _api.postJson('auth/firebase-token', const {});
+      final data = res['data'];
+      if (data is Map) {
+        final token = data['firebase_custom_token']?.toString();
+        if (token != null && token.isNotEmpty) return token;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<UserProfile> getProfile() async {
+    final res = await _api.get('profile');
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    return UserProfile.fromJson(data);
+  }
+
+  Future<UserProfile> updateProfile({
+    required String name,
+    required String jenisPelapor,
+    required String unitKerja,
+    required String ruangan,
+    required String noTelepon,
+    String? extension,
+  }) async {
+    final res = await _api.putJson('profile', {
+      'name': name,
+      'jenis_pelapor': jenisPelapor,
+      'unit_kerja': unitKerja,
+      'ruangan': ruangan,
+      'no_telepon': noTelepon,
+      if (extension != null) 'extension': extension,
+    });
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    return UserProfile.fromJson(data);
+  }
+
+  /// Revoke token di server. [token] dapat dikirim eksplisit karena sesi lokal
+  /// biasanya sudah dibersihkan sebelum request logout selesai.
   Future<void> logout({String? token}) async {
     try {
       await _api.postJson(

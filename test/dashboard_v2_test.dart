@@ -8,7 +8,7 @@ import 'package:req_rsab/core/ui/background/aurora_background.dart';
 import 'package:req_rsab/core/ui/components/glass_button.dart';
 import 'package:req_rsab/core/ui/glass/glass_surface.dart';
 import 'package:req_rsab/core/ui/motion/liquid_motion.dart';
-import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
+import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
 import 'package:req_rsab/core/ui/tokens/dashboard_v2_tokens.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
@@ -27,8 +27,8 @@ double _contrastRatio(Color foreground, Color background) {
 
 void main() {
   test('Dashboard v2 color pairs satisfy WCAG AA (>= 4.5:1)', () {
-    // Tipografi dan ikon di atas latar aurora (#DCEBF8) & kapsul kaca (>= .85 putih)
-    for (final bg in const [Color(0xFFDCEBF8), Color(0xFFFFFFFF)]) {
+    // Tipografi dan ikon di atas latar aurora Kemenkes (#EEF9F7) & kapsul kaca (#FFFFFF)
+    for (final bg in const [Color(0xFFEEF9F7), Color(0xFFFFFFFF)]) {
       expect(
         _contrastRatio(DashboardV2Tokens.eyebrowBlue, bg),
         greaterThanOrEqualTo(4.5),
@@ -55,8 +55,8 @@ void main() {
       );
     }
 
-    // Kartu aksi utama varian tinted
-    const tintedSolid = Color(0xFF093A80);
+    // Kartu aksi utama varian tinted Kemenkes Tosca
+    const tintedSolid = Color(0xFF00524D);
     expect(
       _contrastRatio(Colors.white, tintedSolid),
       greaterThanOrEqualTo(4.5),
@@ -344,6 +344,14 @@ void main() {
   testWidgets(
     'LoginPage routes Admin account automatically to AdminDashboardPage without manual role switcher',
     (WidgetTester tester) async {
+      // Mock test menyuntik peran secara eksplisit (bukan dari username).
+      LoginPage.enableMockFallback = true;
+      LoginPage.mockFallbackIsAdmin = true;
+      addTearDown(() {
+        LoginPage.enableMockFallback = false;
+        LoginPage.mockFallbackIsAdmin = false;
+      });
+
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -372,9 +380,10 @@ void main() {
       expect(find.text('Dashboard Monitoring Komplain IT'), findsOneWidget);
       expect(find.text('Periode Bulan'), findsOneWidget);
       expect(find.text('Tampilkan'), findsOneWidget);
-      expect(find.text('Menunggu Ulasan'), findsOneWidget);
+      expect(find.text('Ditugaskan'), findsOneWidget);
+      expect(find.text('Menunggu Rating'), findsOneWidget);
       expect(find.text('Total Periode'), findsOneWidget);
-      expect(find.text('Performa Teknisi - November 2026'), findsOneWidget);
+      expect(find.textContaining('Performa Teknisi -'), findsOneWidget);
     },
   );
 
@@ -394,7 +403,7 @@ void main() {
       // Navigasi langsung lewat Bottom Bar ke Monitoring (Smart & Serenic)
       await tester.tap(
         find.descendant(
-          of: find.byType(GlassFloatingNavBar),
+          of: find.byType(AppGlassNavBar),
           matching: find.text('Monitoring'),
         ),
       );
@@ -411,7 +420,7 @@ void main() {
       // Pindah ke tab Master (User & Aplikasi SIMRS)
       await tester.tap(
         find.descendant(
-          of: find.byType(GlassFloatingNavBar),
+          of: find.byType(AppGlassNavBar),
           matching: find.text('Master'),
         ),
       );
@@ -419,17 +428,25 @@ void main() {
       expect(find.text('Master User'), findsOneWidget);
       expect(find.text('Aplikasi SIMRS'), findsOneWidget);
 
-      // Pindah ke tab Permintaan (List Permintaan) dan buka sheet Tindak Lanjut
+      // Pindah ke tab Permintaan (default tab: Open) lalu ke Proses untuk Tindak Lanjut Komplain
       await tester.tap(
         find.descendant(
-          of: find.byType(GlassFloatingNavBar),
+          of: find.byType(AppGlassNavBar),
           matching: find.text('Permintaan'),
         ),
       );
       await tester.pumpAndSettle();
       expect(find.text('#REQ-2026-0104'), findsOneWidget);
+      expect(find.text('#KMP-2026-0219'), findsNothing);
+
+      // Pindah ke tab Proses untuk melihat tiket berjalan (#KMP-2026-0219)
+      final prosesTabChip = find.textContaining('Proses (');
+      await tester.ensureVisible(prosesTabChip);
+      await tester.tap(prosesTabChip);
+      await tester.pumpAndSettle();
       expect(find.text('#KMP-2026-0219'), findsOneWidget);
 
+      // Pilih tiket Komplain (#KMP-2026-0219) yang mendukung Assign Teknisi IT sesuai alur Web
       final tindakBtn = find
           .descendant(
             of: find.byType(GlassButton),

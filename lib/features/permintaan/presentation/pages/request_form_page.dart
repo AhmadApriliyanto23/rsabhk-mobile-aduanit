@@ -3,25 +3,26 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
-import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:req_rsab/app/di/providers.dart';
-import 'package:req_rsab/core/network/api_client.dart';
-import 'package:req_rsab/features/ticket/data/ticket_models.dart';
+import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
+import 'package:req_rsab/services/api_service.dart';
 
-class RequestFormPage extends ConsumerStatefulWidget {
-  const RequestFormPage({super.key});
+class RequestFormPage extends StatefulWidget {
+  const RequestFormPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
-  ConsumerState<RequestFormPage> createState() => _RequestFormPageState();
+  State<RequestFormPage> createState() => _RequestFormPageState();
 }
 
-class _RequestFormPageState extends ConsumerState<RequestFormPage> {
+class _RequestFormPageState extends State<RequestFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController namaController = TextEditingController();
@@ -39,6 +40,10 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
 
   List<PlatformFile> selectedFiles = [];
   bool _isLoading = false;
+  bool _didInitProfile = false;
+  bool _profileAutofilled = false;
+  bool _showIdentityFields = true;
+  ProviderSubscription<AuthSession>? _sessionSub;
   double _captchaTurns = 0;
   List<String>? _apiUnits;
   List<String>? _apiPermintaan;
@@ -133,13 +138,125 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
     _loadOptions();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didInitProfile) {
+      _didInitProfile = true;
+      _bindSessionProfile();
+    }
+  }
+
+  void _bindSessionProfile() {
+    try {
+      final hasScope =
+          context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+              context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+                  null;
+      if (!hasScope) return;
+      final container = ProviderScope.containerOf(context, listen: false);
+      _applyProfileFromSession(container.read(authSessionProvider));
+      _sessionSub ??= container.listen<AuthSession>(
+        authSessionProvider,
+        (previous, next) {
+          if (!mounted) return;
+          if (previous?.profile != next.profile ||
+              previous?.displayName != next.displayName ||
+              previous?.email != next.email) {
+            setState(() => _applyProfileFromSession(next, true));
+          }
+        },
+      );
+    } catch (_) {}
+  }
+
+  void _applyUnitFromProfile(String unitKerja) {
+    final cleanUnit = unitKerja.trim();
+    if (cleanUnit.isEmpty) return;
+    final units = _apiUnits ?? daftarUnit;
+    final exact = units.firstWhere(
+      (u) => u.toLowerCase() == cleanUnit.toLowerCase(),
+      orElse: () => '',
+    );
+    if (exact.isNotEmpty) {
+      selectedUnit = exact;
+      unitDisplayController.text = exact;
+      unitLainnyaController.clear();
+    } else {
+      selectedUnit = 'Lainnya';
+      unitDisplayController.text = 'Lainnya';
+      unitLainnyaController.text = cleanUnit;
+    }
+  }
+
+  void _applyProfileFromSession([
+    AuthSession? explicitSession,
+    bool overwrite = false,
+  ]) {
+    try {
+      AuthSession? resolved = explicitSession;
+      if (resolved == null) {
+        final hasScope =
+            context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+                context.findAncestorWidgetOfExactType<
+                        UncontrolledProviderScope>() !=
+                    null;
+        if (!hasScope) return;
+        resolved = ProviderScope.containerOf(context, listen: false)
+            .read(authSessionProvider);
+      }
+      final session = resolved;
+      if (session == null) return;
+      final profile = session.profile;
+      final resolvedName = (profile?.name.isNotEmpty ?? false)
+          ? profile!.name
+          : session.displayName.trim();
+      final resolvedEmail = (profile?.email.isNotEmpty ?? false)
+          ? profile!.email
+          : session.email.trim();
+      final resolvedPhone = profile?.noTelepon.trim() ?? '';
+      final resolvedUnit = (profile?.unitKerja.isNotEmpty ?? false)
+          ? profile!.unitKerja
+          : (profile?.ruangan ?? '');
+
+      if ((overwrite || namaController.text.isEmpty) &&
+          resolvedName.isNotEmpty) {
+        namaController.text = resolvedName;
+      }
+      if ((overwrite || emailController.text.isEmpty) &&
+          resolvedEmail.isNotEmpty) {
+        emailController.text = resolvedEmail;
+      }
+      if ((overwrite || teleponController.text.isEmpty) &&
+          resolvedPhone.isNotEmpty) {
+        teleponController.text = resolvedPhone;
+      }
+      if ((overwrite || selectedUnit == null) && resolvedUnit.isNotEmpty) {
+        _applyUnitFromProfile(resolvedUnit);
+      }
+
+      final canCollapse = profile != null &&
+          profile.isCompleteForAutofill &&
+          resolvedName.isNotEmpty &&
+          resolvedEmail.isNotEmpty &&
+          resolvedPhone.length >= 10 &&
+          resolvedUnit.isNotEmpty;
+      _profileAutofilled = canCollapse;
+      _showIdentityFields = !canCollapse;
+    } catch (_) {}
+  }
+
   Future<void> _loadOptions() async {
     try {
-      final options = await ref.read(ticketRepositoryProvider).getOptions();
+      final options = await ApiService.instance.getOptions();
       if (!mounted) return;
       setState(() {
         _apiUnits = options.units;
         _apiPermintaan = options.tipes;
+        if (selectedUnit == 'Lainnya' &&
+            unitLainnyaController.text.trim().isNotEmpty) {
+          _applyUnitFromProfile(unitLainnyaController.text.trim());
+        }
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -198,6 +315,28 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
   }
 
   Future<void> submitForm() async {
+    if (!_showIdentityFields) {
+      final hasUnit = selectedUnit != null &&
+          (selectedUnit != 'Lainnya' ||
+              unitLainnyaController.text.trim().isNotEmpty);
+      if (!hasUnit ||
+          namaController.text.trim().isEmpty ||
+          emailController.text.trim().isEmpty ||
+          teleponController.text.trim().length < 10) {
+        setState(() {
+          _profileAutofilled = false;
+          _showIdentityFields = true;
+        });
+        showGlassSnackBar(
+          context,
+          message:
+              'Data diri akun belum lengkap (Unit, Email, & No. Telepon wajib terisi). Silakan lengkapi terlebih dahulu.',
+          icon: Icons.info_outline_rounded,
+        );
+        return;
+      }
+    }
+
     if (!_formKey.currentState!.validate()) return;
 
     if (selectedPermintaan == null) {
@@ -234,34 +373,30 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
       final TicketResult result;
 
       if (selectedFiles.isNotEmpty) {
-        result = await ref
-            .read(ticketRepositoryProvider)
-            .submitPermintaanWithFiles(
-              unitKerja: selectedUnit!,
-              unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
-                  ? unitLainnyaController.text.trim()
-                  : null,
-              permintaan: selectedPermintaan!,
-              pic: namaController.text.trim(),
-              email: emailController.text.trim(),
-              noTelpon: teleponController.text.trim(),
-              keterangan: keteranganController.text.trim(),
-              files: selectedFiles,
-            );
+        result = await ApiService.instance.submitPermintaanWithFiles(
+          unitKerja: selectedUnit!,
+          unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
+              ? unitLainnyaController.text.trim()
+              : null,
+          permintaan: selectedPermintaan!,
+          pic: namaController.text.trim(),
+          email: emailController.text.trim(),
+          noTelpon: teleponController.text.trim(),
+          keterangan: keteranganController.text.trim(),
+          files: selectedFiles,
+        );
       } else {
-        result = await ref
-            .read(ticketRepositoryProvider)
-            .submitPermintaan(
-              unitKerja: selectedUnit!,
-              unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
-                  ? unitLainnyaController.text.trim()
-                  : null,
-              permintaan: selectedPermintaan!,
-              pic: namaController.text.trim(),
-              email: emailController.text.trim(),
-              noTelpon: teleponController.text.trim(),
-              keterangan: keteranganController.text.trim(),
-            );
+        result = await ApiService.instance.submitPermintaan(
+          unitKerja: selectedUnit!,
+          unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
+              ? unitLainnyaController.text.trim()
+              : null,
+          permintaan: selectedPermintaan!,
+          pic: namaController.text.trim(),
+          email: emailController.text.trim(),
+          noTelpon: teleponController.text.trim(),
+          keterangan: keteranganController.text.trim(),
+        );
       }
 
       if (!mounted) return;
@@ -304,7 +439,9 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                     'Simpan nomor tiket untuk cek status permintaan.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Theme.of(context).colorScheme.onSurface
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
                           .withValues(alpha: 0.6),
                     ),
                   ),
@@ -316,8 +453,10 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
         actions: [
           GlassButton(
             onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
+              final navigator = Navigator.of(context);
+              navigator.pop(true);
+              // Kembali ke halaman sebelumnya hanya bila memang ada.
+              if (navigator.canPop()) navigator.pop();
             },
             label: 'OK',
           ),
@@ -351,6 +490,7 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
 
   @override
   void dispose() {
+    _sessionSub?.close();
     namaController.dispose();
     emailController.dispose();
     teleponController.dispose();
@@ -363,25 +503,22 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return GlassScaffold(
-      appBar: const GlassAppBar(title: Text('Request Permintaan Baru')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header Tinted Glass Card v2 (aktif glass 2/3)
-                LiquidStaggeredEntrance(
-                  index: 0,
-                  child: GlassCard(
-                    variant: GlassSurfaceVariant.tinted,
-                    quality: GlassQuality.standard,
-                    padding: const EdgeInsets.all(20),
-                    borderRadius: BorderRadius.circular(28),
-                    child: Row(
+    final formBody = Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header Tinted Glass Card v2 (aktif glass 2/3)
+          LiquidStaggeredEntrance(
+            index: 0,
+            child: GlassCard(
+              variant: GlassSurfaceVariant.tinted,
+              quality: widget.embedded
+                  ? GlassQuality.fallback
+                  : GlassQuality.standard,
+              padding: const EdgeInsets.all(20),
+              borderRadius: BorderRadius.circular(28),
+              child: Row(
                       children: [
                         Container(
                           width: 44,
@@ -444,8 +581,98 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // UNIT KERJA
-                        buildLabel('Unit Kerja'),
+                        if (_profileAutofilled && !_showIdentityFields) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7).withValues(
+                                alpha: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? 0.15
+                                    : 0.85,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: LiquidGlassTokens.accentGreenAccessible
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: LiquidGlassTokens.accentGreenAccessible,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        [
+                                          namaController.text.trim(),
+                                          selectedUnit == 'Lainnya'
+                                              ? unitLainnyaController.text.trim()
+                                              : (selectedUnit ?? '').trim(),
+                                        ].where((s) => s.isNotEmpty).join(' • '),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: DashboardV2Tokens.primaryText(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        [
+                                          emailController.text.trim(),
+                                          teleponController.text.trim(),
+                                        ].where((s) => s.isNotEmpty).join(' • '),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          color: DashboardV2Tokens.subtitleText(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    final updated =
+                                        await Navigator.push<UserProfile>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const ProfilePage(),
+                                      ),
+                                    );
+                                    if (updated != null && mounted) {
+                                      setState(
+                                        () => _applyProfileFromSession(
+                                          null,
+                                          true,
+                                        ),
+                                      );
+                                    } else if (mounted) {
+                                      setState(() => _showIdentityFields = true);
+                                    }
+                                  },
+                                  child: const Text('Ubah'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
+                        if (_showIdentityFields) ...[
+                          // UNIT KERJA
+                          buildLabel('Unit Kerja'),
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: unitDisplayController,
@@ -463,18 +690,15 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                                 });
                               }
                             },
-                            decoration:
-                                inputDecoration(
-                                  'Pilih Unit Kerja',
-                                  Icons.business_rounded,
-                                ).copyWith(
-                                  suffixIcon: Icon(
-                                    Icons.arrow_drop_down_rounded,
-                                    color: DashboardV2Tokens.primaryIcon(
-                                      context,
-                                    ),
-                                  ),
-                                ),
+                            decoration: inputDecoration(
+                              'Pilih Unit Kerja',
+                              Icons.business_rounded,
+                            ).copyWith(
+                              suffixIcon: Icon(
+                                Icons.arrow_drop_down_rounded,
+                                color: DashboardV2Tokens.primaryIcon(context),
+                              ),
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Unit kerja wajib dipilih';
@@ -514,6 +738,7 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                         ),
 
                         const SizedBox(height: 18),
+                        ],
 
                         // JENIS PERMINTAAN (DropdownButtonFormField required by widget tests)
                         buildLabel('Jenis Permintaan'),
@@ -551,10 +776,11 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                           ),
                         ),
 
-                        const SizedBox(height: 18),
+                        if (_showIdentityFields) ...[
+                          const SizedBox(height: 18),
 
-                        // NAMA PENGUSUL
-                        buildLabel('Nama Pengusul'),
+                          // NAMA PENGUSUL
+                          buildLabel('Nama Pengusul'),
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: namaController,
@@ -631,6 +857,7 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                             },
                           ),
                         ),
+                        ],
 
                         const SizedBox(height: 18),
 
@@ -728,10 +955,9 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                                           style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            color:
-                                                DashboardV2Tokens.primaryText(
-                                                  context,
-                                                ),
+                                            color: DashboardV2Tokens.primaryText(
+                                              context,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -741,8 +967,8 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                                             fontSize: 11,
                                             color:
                                                 DashboardV2Tokens.chevronColor(
-                                                  context,
-                                                ),
+                                              context,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -788,14 +1014,11 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                                 MediaQuery.textScalerOf(context).scale(14) > 18;
                             final captchaDisplay = Container(
                               constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.only(
-                                left: 14,
-                                right: 4,
-                              ),
+                              padding: const EdgeInsets.only(left: 14, right: 4),
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF131A29)
-                                          .withValues(alpha: 0.78)
+                                        .withValues(alpha: 0.78)
                                     : Colors.white.withValues(alpha: 0.84),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
@@ -837,9 +1060,8 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                                             LiquidHaptics.selection();
                                             generateCaptcha(animate: true);
                                           },
-                                          borderRadius: BorderRadius.circular(
-                                            24,
-                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(24),
                                           child: ConstrainedBox(
                                             constraints: const BoxConstraints(
                                               minWidth: 48,
@@ -858,10 +1080,8 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                                                 child: Icon(
                                                   Icons.refresh_rounded,
                                                   size: 18,
-                                                  color:
-                                                      DashboardV2Tokens.primaryIcon(
-                                                        context,
-                                                      ),
+                                                  color: DashboardV2Tokens
+                                                      .primaryIcon(context),
                                                 ),
                                               ),
                                             ),
@@ -928,14 +1148,16 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                           label: 'Kirim Permintaan',
                         ),
 
-                        const SizedBox(height: 12),
+                        if (!widget.embedded) ...[
+                          const SizedBox(height: 12),
 
-                        // Kembali Button
-                        GlassButton(
-                          variant: GlassButtonVariant.glass,
-                          onPressed: () => Navigator.pop(context),
-                          label: 'Kembali',
-                        ),
+                          // Kembali Button
+                          GlassButton(
+                            variant: GlassButtonVariant.glass,
+                            onPressed: () => Navigator.pop(context),
+                            label: 'Kembali',
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -944,7 +1166,20 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                 const SizedBox(height: 24),
               ],
             ),
-          ),
+          );
+
+    if (widget.embedded) {
+      return formBody;
+    }
+
+    return GlassScaffold(
+      appBar: const GlassAppBar(
+        title: Text('Request Permintaan Baru'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: formBody,
         ),
       ),
     );
@@ -1062,7 +1297,10 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                           color: DashboardV2Tokens.chevronColor(context),
                           fontSize: 14,
                         ),
-                        prefixIcon: Icon(Icons.search_rounded, color: accent),
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          color: accent,
+                        ),
                         filled: true,
                         fillColor: isDark
                             ? const Color(0xFF131A29).withValues(alpha: 0.78)
@@ -1076,9 +1314,8 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                           borderSide: BorderSide(
                             color: isDark
                                 ? Colors.white.withValues(alpha: 0.22)
-                                : DashboardV2Tokens.textPrimary.withValues(
-                                    alpha: 0.14,
-                                  ),
+                                : DashboardV2Tokens.textPrimary
+                                    .withValues(alpha: 0.14),
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
@@ -1086,9 +1323,8 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                           borderSide: BorderSide(
                             color: isDark
                                 ? Colors.white.withValues(alpha: 0.22)
-                                : DashboardV2Tokens.textPrimary.withValues(
-                                    alpha: 0.14,
-                                  ),
+                                : DashboardV2Tokens.textPrimary
+                                    .withValues(alpha: 0.14),
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
@@ -1123,11 +1359,10 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                           itemCount: filteredList.length,
                           separatorBuilder: (context, index) => Divider(
                             height: 1,
-                            color:
-                                (isDark
-                                        ? Colors.white
-                                        : DashboardV2Tokens.textPrimary)
-                                    .withValues(alpha: 0.08),
+                            color: (isDark
+                                    ? Colors.white
+                                    : DashboardV2Tokens.textPrimary)
+                                .withValues(alpha: 0.08),
                           ),
                           itemBuilder: (context, index) {
                             final unit = filteredList[index];

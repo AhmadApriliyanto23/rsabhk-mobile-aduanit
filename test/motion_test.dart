@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
-import 'package:req_rsab/core/ui/shell/glass_floating_nav_bar.dart';
+import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
 
 void main() {
   testWidgets(
@@ -111,12 +111,12 @@ void main() {
   );
 
   testWidgets(
-    'GlassFloatingNavBar hides/shows cleanly and respects disableAnimations',
+    'AppGlassNavBar hides/shows cleanly and respects disableAnimations',
     (WidgetTester tester) async {
       int tappedIndex = -1;
       const items = [
-        GlassNavItem(icon: Icons.home_outlined, label: 'Beranda'),
-        GlassNavItem(icon: Icons.list_alt_outlined, label: 'Status'),
+        AppGlassNavItem(icon: Icons.home_outlined, label: 'Beranda'),
+        AppGlassNavItem(icon: Icons.list_alt_outlined, label: 'Status'),
       ];
 
       Widget buildNav({required bool visible, required bool disableAnimations}) {
@@ -124,11 +124,11 @@ void main() {
           home: MediaQuery(
             data: MediaQueryData(disableAnimations: disableAnimations),
             child: Scaffold(
-              bottomNavigationBar: GlassFloatingNavBar(
+              bottomNavigationBar: AppGlassNavBar(
                 items: items,
                 currentIndex: 0,
                 visible: visible,
-                onTap: (index) => tappedIndex = index,
+                onChanged: (index) => tappedIndex = index,
               ),
             ),
           ),

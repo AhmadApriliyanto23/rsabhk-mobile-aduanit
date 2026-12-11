@@ -1,46 +1,40 @@
-import 'package:dio/dio.dart' show CancelToken, MultipartFile, ProgressCallback;
-import 'package:file_picker/file_picker.dart' show PlatformFile;
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../../../core/network/api_client.dart';
 import 'ticket_models.dart';
 
-/// Repository untuk endpoint publik tiket: options, dashboard, permintaan,
-/// komplain, cek status, dan ulasan.
-///
-/// Didapat lewat `ref.read(ticketRepositoryProvider)`; di test cukup
-/// di-override dengan `ticketRepositoryProvider.overrideWithValue(...)`.
+export 'ticket_models.dart';
+
+/// Repository domain Tiket (Permintaan IT, Komplain IT, Status, Tiket Saya,
+/// Rating/Ulasan, Reopen, Catatan `.txt`, Options, Dashboard, & Pengumuman Aktif).
 class TicketRepository {
   TicketRepository(this._api);
 
   final MobileApiClient _api;
+  FormOptions? _cachedOptions;
+  DateTime? _optionsCachedAt;
 
-  // ----------------------------------------------------------------
-  // HEALTH — ping untuk cek koneksi ke backend
-  // ----------------------------------------------------------------
+  static const Duration _optionsCacheTtl = Duration(minutes: 15);
 
-  /// Cek apakah server bisa dijangkau.
-  /// Lempar [ApiException] jika gagal.
-  Future<bool> ping() async {
-    await _api.get('ping');
-    return true;
-  }
-
-  // ----------------------------------------------------------------
-  // OPTIONS — data pilihan untuk isi form (unit, tipe, dll.)
-  // ----------------------------------------------------------------
-
-  /// Ambil pilihan form: unit kerja, tipe permintaan, ruangan, status.
-  Future<FormOptions> getOptions() async {
+  /// Ambil pilihan form: unit kerja, tipe permintaan, ruangan, status (cache 15 menit).
+  Future<FormOptions> getOptions({bool forceRefresh = false}) async {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _cachedOptions != null &&
+        _optionsCachedAt != null &&
+        now.difference(_optionsCachedAt!) < _optionsCacheTtl) {
+      return _cachedOptions!;
+    }
     final res = await _api.get('options');
-    return FormOptions(raw: res['data'] as Map<String, dynamic>? ?? {});
+    final parsed = FormOptions(
+      raw: res['data'] as Map<String, dynamic>? ?? {},
+    );
+    _cachedOptions = parsed;
+    _optionsCachedAt = now;
+    return parsed;
   }
 
-  // ----------------------------------------------------------------
-  // DASHBOARD — ringkasan permintaan dan komplain
-  // ----------------------------------------------------------------
-
-  /// Ambil ringkasan dashboard.
-  /// [tanggalAwal] dan [tanggalAkhir] format YYYY-MM-DD (opsional).
   Future<DashboardData> getDashboard({
     String? tanggalAwal,
     String? tanggalAkhir,
@@ -56,19 +50,29 @@ class TicketRepository {
     return DashboardData(raw: res['data'] as Map<String, dynamic>? ?? {});
   }
 
-  // ----------------------------------------------------------------
-  // PERMINTAAN — kirim form & cek status tiket
-  // ----------------------------------------------------------------
+  Future<List<Map<String, dynamic>>> getActiveAnnouncements() async {
+    final res = await _api.get('announcements/active');
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
 
-  /// Kirim form permintaan IT (tanpa lampiran).
-  ///
-  /// - [unitKerja]       : unit kerja pelapor
-  /// - [unitKerjaLainnya]: wajib diisi jika [unitKerja] == 'Lainnya'
-  /// - [permintaan]      : jenis permintaan (harus ada di GET options)
-  /// - [pic]             : nama pengusul
-  /// - [email]           : email aktif
-  /// - [noTelpon]        : nomor telepon
-  /// - [keterangan]      : deskripsi permintaan
+  Future<List<Map<String, dynamic>>> getPublicAplikasi({String? search}) async {
+    final query = <String, String>{};
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+    final res = await _api.get(
+      'aplikasi',
+      query: query.isEmpty ? null : query,
+    );
+    return (res['data'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   Future<TicketResult> submitPermintaan({
     required String unitKerja,
     String? unitKerjaLainnya,
@@ -98,10 +102,6 @@ class TicketRepository {
     );
   }
 
-  /// Kirim form permintaan IT DENGAN lampiran file (multipart).
-  ///
-  /// Gunakan ini jika user memilih file via FilePicker.
-  /// Batas: maks 10 file, 5 MB per file, format JPG/JPEG/PNG/PDF.
   Future<TicketResult> submitPermintaanWithFiles({
     required String unitKerja,
     String? unitKerjaLainnya,
@@ -174,7 +174,6 @@ class TicketRepository {
     );
   }
 
-  /// Cek status tiket permintaan berdasarkan nomor tiket.
   Future<TicketDetail> getPermintaanStatus(String ticketNo) async {
     final res = await _api.get(
       'permintaan/status/${Uri.encodeComponent(ticketNo)}',
@@ -188,23 +187,14 @@ class TicketRepository {
     );
   }
 
-  // ----------------------------------------------------------------
-  // KOMPLAIN — kirim form & cek status tiket & daftar komplain
-  // ----------------------------------------------------------------
-
-  /// Kirim form komplain IT — pelapor INTERNAL.
-  ///
-  /// - [unitKerjaInternal]: unit kerja pelapor
-  /// - [picInternal]      : nama pelapor
-  /// - [permintaan]       : kategori (Hardware, Jaringan, Software, dll.)
-  /// - [noTelepon]        : nomor telepon
-  /// - [kerusakan]        : judul kerusakan singkat
-  /// - [keterangan]       : deskripsi detail
   Future<TicketResult> submitKomplainInternal({
     required String unitKerjaInternal,
     required String picInternal,
     required String permintaan,
     required String noTelepon,
+    String? extension,
+    String? ruangan,
+    String? qrPayload,
     required String kerusakan,
     required String keterangan,
   }) async {
@@ -214,6 +204,11 @@ class TicketRepository {
       'pic_internal': picInternal,
       'permintaan': permintaan,
       'no_telepon': noTelepon,
+      if (extension != null && extension.isNotEmpty) 'extension': extension,
+      if (ruangan != null && ruangan.trim().isNotEmpty)
+        'ruangan': ruangan.trim(),
+      if (qrPayload != null && qrPayload.trim().isNotEmpty)
+        'qr_payload': qrPayload.trim(),
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });
@@ -224,19 +219,14 @@ class TicketRepository {
     );
   }
 
-  /// Kirim form komplain IT — pelapor EKSTERNAL.
-  ///
-  /// - [lokasiExternal]: lokasi / ruangan pelapor
-  /// - [picEksternal]  : nama pelapor
-  /// - [permintaan]    : kategori (Hardware, Jaringan, Software, dll.)
-  /// - [noTelepon]     : nomor telepon
-  /// - [kerusakan]     : judul kerusakan singkat
-  /// - [keterangan]    : deskripsi detail
   Future<TicketResult> submitKomplainEksternal({
     required String lokasiExternal,
     required String picEksternal,
     required String permintaan,
     required String noTelepon,
+    String? extension,
+    String? ruangan,
+    String? qrPayload,
     required String kerusakan,
     required String keterangan,
   }) async {
@@ -246,6 +236,11 @@ class TicketRepository {
       'pic_eksternal': picEksternal,
       'permintaan': permintaan,
       'no_telepon': noTelepon,
+      if (extension != null && extension.isNotEmpty) 'extension': extension,
+      if (ruangan != null && ruangan.trim().isNotEmpty)
+        'ruangan': ruangan.trim(),
+      if (qrPayload != null && qrPayload.trim().isNotEmpty)
+        'qr_payload': qrPayload.trim(),
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });
@@ -256,18 +251,11 @@ class TicketRepository {
     );
   }
 
-  /// Ambil daftar komplain dengan filter opsional.
-  ///
-  /// - [search]       : cari berdasarkan kata kunci / nomor tiket
-  /// - [statusId]     : filter berdasarkan ID status
-  /// - [unitKerja]    : filter berdasarkan unit kerja
-  /// - [tanggalAwal]  : format YYYY-MM-DD
-  /// - [tanggalAkhir] : format YYYY-MM-DD
-  /// - [page]         : halaman (default 1)
-  /// - [perPage]      : jumlah per halaman (maks 50)
   Future<KomplainListResult> getKomplainList({
     String? search,
     int? statusId,
+    String? kategori,
+    String? tab,
     String? unitKerja,
     String? tanggalAwal,
     String? tanggalAkhir,
@@ -280,6 +268,12 @@ class TicketRepository {
     };
     if (search != null && search.isNotEmpty) query['search'] = search;
     if (statusId != null) query['status_id'] = statusId.toString();
+    if (kategori != null && kategori.trim().isNotEmpty) {
+      query['kategori'] = kategori.trim();
+    }
+    if (tab != null && tab.trim().isNotEmpty) {
+      query['tab'] = tab.trim();
+    }
     if (unitKerja != null && unitKerja.isNotEmpty) {
       query['unit_kerja'] = unitKerja;
     }
@@ -296,7 +290,6 @@ class TicketRepository {
     );
   }
 
-  /// Cek status tiket komplain berdasarkan nomor tiket.
   Future<TicketDetail> getKomplainStatus(String ticketNo) async {
     final res = await _api.get(
       'komplain/status/${Uri.encodeComponent(ticketNo)}',
@@ -310,21 +303,18 @@ class TicketRepository {
     );
   }
 
-  /// Kirim rating/ulasan untuk tiket komplain.
-  ///
-  /// Hanya bisa dikirim jika status_id == 2 dan ulasan_at == null.
-  /// - [rating]         : nilai 1–5
-  /// - [ulasanKategori] : kategori ulasan (mis. 'Baik Sekali')
-  /// - [ulasan]         : komentar opsional
   Future<bool> submitUlasan({
     required String ticketNo,
     required int rating,
     required String ulasanKategori,
+    List<String>? ulasanKategoris,
     String? ulasan,
   }) async {
     final payload = <String, dynamic>{
       'rating': rating,
       'ulasan_kategori': ulasanKategori,
+      if (ulasanKategoris != null && ulasanKategoris.isNotEmpty)
+        'ulasan_kategoris': ulasanKategoris,
     };
     if (ulasan != null && ulasan.isNotEmpty) payload['ulasan'] = ulasan;
 
@@ -333,5 +323,63 @@ class TicketRepository {
       payload,
     );
     return true;
+  }
+
+  /// Selaras Web RSAB (`/admin/update_user`): pelapor menyelesaikan sendiri
+  /// komplain berstatus Dibuat (1) dengan verifikasi 4 digit terakhir No. HP.
+  Future<Map<String, dynamic>> userCompleteKomplain({
+    required String ticketNo,
+    required String validasiNohp,
+    required String keteranganSelesai,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/selesai-user',
+      {
+        'validasi_nohp': validasiNohp.trim(),
+        'keterangan_selesai': keteranganSelesai.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<MyTicketsResult> getMyTickets({
+    String? statusId,
+    int page = 1,
+  }) async {
+    final query = <String, dynamic>{
+      if (page > 1) 'page': page,
+    };
+    if (statusId != null) query['status_id'] = statusId;
+
+    final res = await _api.get('my/tickets', query: query);
+    final data = res['data'] as Map<String, dynamic>? ?? {};
+
+    return MyTicketsResult(
+      tickets: (data['tickets'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+      summary: Map<String, dynamic>.from(data['summary'] as Map? ?? {}),
+      meta: Map<String, dynamic>.from(res['meta'] as Map? ?? {}),
+    );
+  }
+
+  Future<Map<String, dynamic>> reopenKomplain({
+    required String ticketNo,
+    required String alasan,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${Uri.encodeComponent(ticketNo)}/buka-ulang',
+      {'alasan': alasan},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<Map<String, dynamic>> getPendingNoteTxt(String ticketNo) async {
+    final res = await _api.get(
+      'komplain/${Uri.encodeComponent(ticketNo)}/catatan-txt',
+      query: const {'format': 'json'},
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 }

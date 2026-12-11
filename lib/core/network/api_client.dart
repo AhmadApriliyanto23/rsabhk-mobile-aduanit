@@ -8,7 +8,8 @@ import 'package:flutter/foundation.dart'
         debugPrint,
         defaultTargetPlatform,
         kDebugMode,
-        kIsWeb;
+        kIsWeb,
+        kReleaseMode;
 
 /// Konfigurasi Base URL & timeout terpusat untuk komunikasi ke backend Laravel.
 class ApiConfig {
@@ -17,12 +18,18 @@ class ApiConfig {
     defaultValue: '',
   );
 
-  /// Base URL dari Firestore (`mobile/mobile` → field `api_aduan`).
+  /// Opt-in eksplisit untuk build release di jaringan LAN internal non-HTTPS:
+  ///   flutter build apk --release --dart-define=API_BASE_URL=http://172.16.x.x/api/v1 --dart-define=ALLOW_INSECURE_HTTP=true
+  static const bool _allowInsecureHttp = bool.fromEnvironment(
+    'ALLOW_INSECURE_HTTP',
+    defaultValue: false,
+  );
+
+  /// Base URL dari Firestore (`mobile/mobile` -> field `api_aduan`).
   /// Di-set sekali saat aplikasi start, lihat [setRemoteBaseUrl].
   static String? _remoteBaseUrl;
 
   /// Dipanggil saat startup dengan nilai `api_aduan` dari Firestore.
-  ///
   /// Nilai yang tidak valid (mis. tanpa host) diabaikan agar aplikasi tetap
   /// memakai fallback, bukan crash saat [Dio] memvalidasi `baseUrl`.
   static void setRemoteBaseUrl(String? url) {
@@ -34,12 +41,9 @@ class ApiConfig {
   }
 
   /// Normalisasi & validasi base URL.
-  ///
   /// - Trim spasi & trailing slash.
-  /// - Tambahkan `http://` bila skema tidak ditulis
-  ///   (mis. `172.16.111.242:8000/api/v1`).
-  /// - Kembalikan `null` bila hasilnya tetap tidak punya host / skema http(s),
-  ///   karena [Dio] akan melempar `ArgumentError` untuk URL seperti itu.
+  /// - Tambahkan `http://` bila skema tidak ditulis (mis. `172.16.111.242:8000/api/v1`).
+  /// - Kembalikan `null` bila hasilnya tetap tidak punya host / skema http(s).
   static String? normalizeBaseUrl(String? url) {
     var value = url?.trim() ?? '';
     if (value.isEmpty) return null;
@@ -63,7 +67,7 @@ class ApiConfig {
   /// Base URL harus diakhiri dengan /api/v1 (tanpa trailing slash).
   ///
   /// Prioritas:
-  /// 1. `--dart-define=API_BASE_URL=...` (menang untuk override manual)
+  /// 1. `--dart-define=API_BASE_URL=...` (override manual)
   /// 2. `api_aduan` dari Firestore (`mobile/mobile`)
   /// 3. Default lokal:
   ///    - Android Emulator : http://10.0.2.2:8000/api/v1
@@ -76,6 +80,41 @@ class ApiConfig {
       return 'http://10.0.2.2:8000/api/v1';
     }
     return 'http://127.0.0.1:8000/api/v1';
+  }
+
+  /// Validasi URL backend untuk build release. Mengembalikan null jika aman,
+  /// atau pesan error yang jelas jika konfigurasi release tidak valid.
+  static String? validateBaseUrl(
+    String url, {
+    bool isRelease = kReleaseMode,
+    bool allowInsecureHttp = _allowInsecureHttp,
+  }) {
+    final trimmed = url.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (trimmed.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return 'API_BASE_URL tidak valid: "$url".';
+    }
+    if (!isRelease) return null;
+
+    final host = uri.host.toLowerCase();
+    const forbiddenReleaseHosts = {'10.0.2.2', '127.0.0.1', 'localhost', '::1'};
+    if (forbiddenReleaseHosts.contains(host)) {
+      return 'Build release tidak boleh memakai host lokal ($host). '
+          'Set --dart-define=API_BASE_URL=https://<domain-rsab>/api/v1 saat build.';
+    }
+    if (uri.scheme.toLowerCase() != 'https' && !allowInsecureHttp) {
+      return 'Build release wajib memakai HTTPS (diterima: $trimmed). '
+          'Gunakan HTTPS atau tambahkan --dart-define=ALLOW_INSECURE_HTTP=true khusus LAN internal.';
+    }
+    return null;
+  }
+
+  /// Melempar [StateError] bila build release dijalankan dengan API_BASE_URL yang tidak aman.
+  static void assertValidReleaseConfig() {
+    final err = validateBaseUrl(baseUrl);
+    if (err != null) {
+      throw StateError(err);
+    }
   }
 
   /// Granular timeout untuk kondisi jaringan internal rumah sakit.
@@ -138,16 +177,16 @@ class MobileApiClient {
     VoidCallback? onUnauthorized,
     int maxGetRetries = ApiConfig.maxGetRetries,
     bool enableDebugLogging = kDebugMode,
-  }) {
-    final finalBaseUrl =
-        '${(baseUrl ?? ApiConfig.baseUrl).replaceFirst(RegExp(r'/$'), '')}/';
-    if (enableDebugLogging) debugPrint('[API] Base URL: $finalBaseUrl');
-
-    _dio =
-        dio ??
+  }) : _baseUri = Uri.parse(
+          '${(baseUrl ?? ApiConfig.baseUrl).replaceFirst(RegExp(r'/$'), '')}/',
+        ) {
+    if (kReleaseMode && baseUrl == null) {
+      ApiConfig.assertValidReleaseConfig();
+    }
+    _dio = dio ??
         Dio(
           BaseOptions(
-            baseUrl: finalBaseUrl,
+            baseUrl: _baseUri.toString(),
             connectTimeout: ApiConfig.connectTimeout,
             sendTimeout: ApiConfig.sendTimeout,
             receiveTimeout: ApiConfig.receiveTimeout,
@@ -171,7 +210,10 @@ class MobileApiClient {
 
     if (maxGetRetries > 0) {
       _dio.interceptors.add(
-        _IdempotentRetryInterceptor(dio: _dio, maxRetries: maxGetRetries),
+        _IdempotentRetryInterceptor(
+          dio: _dio,
+          maxRetries: maxGetRetries,
+        ),
       );
     }
 
@@ -180,15 +222,14 @@ class MobileApiClient {
     }
   }
 
+  final Uri _baseUri;
   late final Dio _dio;
 
   /// Akses instance [Dio] untuk kebutuhan enterprise lanjutan (mis. SSL pinning).
   Dio get dio => _dio;
 
   Uri endpoint(String path, {Map<String, String>? query}) =>
-      Uri.parse(_dio.options.baseUrl)
-          .resolve(path)
-          .replace(queryParameters: query);
+      _baseUri.resolve(path).replace(queryParameters: query);
 
   Future<Map<String, dynamic>> get(
     String path, {
@@ -210,8 +251,8 @@ class MobileApiClient {
   Future<Map<String, dynamic>> postJson(
     String path,
     Map<String, dynamic> payload, {
+    Map<String, dynamic>? headers,
     CancelToken? cancelToken,
-    Map<String, String>? headers,
   }) async {
     try {
       final response = await _dio.post<dynamic>(
@@ -221,6 +262,57 @@ class MobileApiClient {
           contentType: Headers.jsonContentType,
           headers: headers,
         ),
+        cancelToken: cancelToken,
+      );
+      return decodeResponse(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> putJson(
+    String path,
+    Map<String, dynamic> payload, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.put<dynamic>(
+        path,
+        data: payload,
+        options: Options(contentType: Headers.jsonContentType),
+        cancelToken: cancelToken,
+      );
+      return decodeResponse(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> patchJson(
+    String path, [
+    Map<String, dynamic>? payload,
+    CancelToken? cancelToken,
+  ]) async {
+    try {
+      final response = await _dio.patch<dynamic>(
+        path,
+        data: payload ?? const <String, dynamic>{},
+        options: Options(contentType: Headers.jsonContentType),
+        cancelToken: cancelToken,
+      );
+      return decodeResponse(response);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> deleteJson(
+    String path, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.delete<dynamic>(
+        path,
         cancelToken: cancelToken,
       );
       return decodeResponse(response);
@@ -256,17 +348,17 @@ class MobileApiClient {
   Map<String, dynamic> decodeResponse(Response<dynamic> response) {
     final statusCode = response.statusCode ?? 0;
     final decoded = _parseBody(response.data, statusCode);
-    debugPrint('[API] <-- ${response.statusCode} ${response.requestOptions.method} '
-        '${response.requestOptions.uri} (${response.extra['__req_start_ms'] ?? 0}ms) '
-        'decoded: $decoded');
 
+    // Mendukung kontrak Laravel API v1 (`success`/`message`) sekaligus
+    // format respons legacy Web (`status`/`msg`).
     final isHttpSuccess = statusCode >= 200 && statusCode < 300;
-    final isApiSuccess = decoded['status'] == true;
-
+    final isApiSuccess = decoded['success'] == true || decoded['status'] == true;
     if (!isHttpSuccess || !isApiSuccess) {
       throw ApiException(
         statusCode,
-        decoded['msg']?.toString() ?? 'Request gagal.',
+        decoded['message']?.toString() ??
+            decoded['msg']?.toString() ??
+            'Request gagal.',
         errors: decoded['errors'],
       );
     }
@@ -295,7 +387,10 @@ class MobileApiClient {
     }
 
     if (decoded is! Map) {
-      throw ApiException(statusCode, 'Format respons server tidak valid.');
+      throw ApiException(
+        statusCode,
+        'Format respons server tidak valid.',
+      );
     }
 
     return Map<String, dynamic>.from(decoded);
@@ -354,7 +449,10 @@ class MobileApiClient {
 }
 
 class _AuthInterceptor extends Interceptor {
-  _AuthInterceptor({this.tokenProvider, this.onUnauthorized});
+  _AuthInterceptor({
+    this.tokenProvider,
+    this.onUnauthorized,
+  });
 
   final String? Function()? tokenProvider;
   final VoidCallback? onUnauthorized;
@@ -386,7 +484,10 @@ class _AuthInterceptor extends Interceptor {
 /// sementara (timeout / connectionError). Request POST/PUT/DELETE tidak pernah
 /// di-retry untuk mencegah duplikasi tiket komplain atau permintaan.
 class _IdempotentRetryInterceptor extends Interceptor {
-  _IdempotentRetryInterceptor({required this.dio, required this.maxRetries});
+  _IdempotentRetryInterceptor({
+    required this.dio,
+    required this.maxRetries,
+  });
 
   final Dio dio;
   final int maxRetries;

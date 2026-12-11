@@ -6,7 +6,7 @@ import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
-import 'package:req_rsab/features/ticket/data/ticket_models.dart';
+import 'package:req_rsab/features/komplain/data/ticket_models.dart';
 
 void main() {
   test('FormOptions extracts unit names from API objects', () {

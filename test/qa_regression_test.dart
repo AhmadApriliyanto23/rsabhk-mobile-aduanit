@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/core/ui/theme/liquid_glass_theme.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
@@ -10,76 +10,81 @@ import 'package:req_rsab/features/permintaan/presentation/pages/request_form_pag
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 
 void main() {
-  testWidgets('MyApp login validates empty inputs and navigates to HomePage', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const MyApp());
-    await tester.pump(const Duration(milliseconds: 350));
+  testWidgets(
+    'MyApp login validates empty inputs and navigates to HomePage',
+    (WidgetTester tester) async {
+      // Mock HTTP di widget test tidak mengembalikan body login; peran disuntik
+      // eksplisit (bukan ditebak dari username).
+      LoginPage.enableMockFallback = true;
+      LoginPage.mockFallbackIsAdmin = false;
+      addTearDown(() {
+        LoginPage.enableMockFallback = false;
+        LoginPage.mockFallbackIsAdmin = false;
+      });
 
-    final loginBtn = find.text('Masuk ke Akun');
-    await tester.ensureVisible(loginBtn);
-    await tester.tap(loginBtn);
-    await tester.pump();
+      await tester.pumpWidget(const MyApp());
+      await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.text('Username wajib diisi'), findsOneWidget);
-    expect(find.text('Password wajib diisi'), findsOneWidget);
+      final loginBtn = find.text('Masuk ke Akun');
+      await tester.ensureVisible(loginBtn);
+      await tester.tap(loginBtn);
+      await tester.pump();
 
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'Instalasi Farmasi');
-    await tester.enterText(fields.at(1), 'secret123');
-    await tester.ensureVisible(loginBtn);
-    await tester.tap(loginBtn);
+      expect(find.text('Username wajib diisi'), findsOneWidget);
+      expect(find.text('Password wajib diisi'), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Instalasi Farmasi');
+      await tester.enterText(fields.at(1), 'secret123');
+      await tester.ensureVisible(loginBtn);
+      await tester.tap(loginBtn);
 
-    expect(find.text('Portal Layanan IT'), findsOneWidget);
-    expect(find.text('Dashboard Permintaan'), findsOneWidget);
-    expect(find.text('Beranda'), findsOneWidget);
-    expect(find.text('Permintaan'), findsOneWidget);
-    expect(find.text('Status'), findsOneWidget);
-    expect(find.text('Komplain'), findsOneWidget);
-  });
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Portal Layanan IT'), findsOneWidget);
+      expect(find.text('Dashboard Permintaan'), findsOneWidget);
+      expect(find.text('Beranda'), findsOneWidget);
+      expect(find.text('Permintaan'), findsOneWidget);
+      expect(find.text('Status'), findsOneWidget);
+      expect(find.text('Komplain'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'HomePage floating nav bar and menu cards navigate cleanly across all targets',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: const HomePage(),
-          ),
+        MaterialApp(
+          theme: LiquidGlassTheme.light(),
+          home: const HomePage(),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
 
-      // 1. Tab Permintaan -> RequestFormPage -> Kembali
+      // 1. Tab Permintaan -> RequestFormPage (embedded) -> Beranda
       await tester.tap(find.text('Permintaan'));
       await tester.pumpAndSettle();
       expect(find.text('Form Permintaan Layanan IT'), findsOneWidget);
-      await tester.ensureVisible(find.text('Kembali'));
-      await tester.tap(find.text('Kembali'));
+      await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(find.text('Portal Layanan IT'), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 
-      // 2. Tab Status -> CekStatusPage -> Kembali
+      // 2. Tab Status -> CekStatusPage (embedded) -> Beranda
       await tester.tap(find.text('Status'));
       await tester.pumpAndSettle();
       expect(find.text('Cek Status Tiket'), findsOneWidget);
-      await tester.ensureVisible(find.text('Kembali'));
-      await tester.tap(find.text('Kembali'));
+      await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(find.text('Portal Layanan IT'), findsOneWidget);
 
-      // 3. Tab Komplain -> KomplainFormPage -> Kembali
+      // 3. Tab Komplain -> KomplainFormPage (embedded) -> Beranda
       await tester.tap(find.text('Komplain'));
       await tester.pumpAndSettle();
       expect(find.text('Form Komplain IT'), findsOneWidget);
-      await tester.ensureVisible(find.text('Kembali'));
-      await tester.tap(find.text('Kembali'));
+      await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(find.text('Portal Layanan IT'), findsOneWidget);
 
@@ -104,11 +109,9 @@ void main() {
     'RequestFormPage unit sheet search, conditional field & validators work in light theme',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: const RequestFormPage(),
-          ),
+        MaterialApp(
+          theme: LiquidGlassTheme.light(),
+          home: const RequestFormPage(),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
@@ -168,18 +171,16 @@ void main() {
     'KomplainFormPage category selection, reporter toggle & validators work in dark theme',
     (WidgetTester tester) async {
       Finder richLabel(String text) => find.byWidgetPredicate(
-        (widget) =>
-            widget is RichText && widget.text.toPlainText().contains(text),
-      );
+            (widget) =>
+                widget is RichText && widget.text.toPlainText().contains(text),
+          );
 
       await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            darkTheme: LiquidGlassTheme.dark(),
-            themeMode: ThemeMode.dark,
-            home: const KomplainFormPage(),
-          ),
+        MaterialApp(
+          theme: LiquidGlassTheme.light(),
+          darkTheme: LiquidGlassTheme.dark(),
+          themeMode: ThemeMode.dark,
+          home: const KomplainFormPage(),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
@@ -214,7 +215,8 @@ void main() {
       expect(find.text('Ruangan wajib diisi'), findsOneWidget);
       expect(find.text('Nama pelapor wajib diisi'), findsOneWidget);
       expect(find.text('Nomor telepon wajib diisi'), findsOneWidget);
-      expect(find.text('Extension wajib diisi'), findsOneWidget);
+      expect(find.text('Extension wajib diisi'), findsNothing);
+      expect(find.text('Masukkan extension (opsional)'), findsOneWidget);
       expect(find.text('Judul kerusakan wajib diisi'), findsOneWidget);
       expect(find.text('Keterangan wajib diisi'), findsOneWidget);
       expect(find.text('Wajib diisi'), findsOneWidget);
@@ -225,11 +227,9 @@ void main() {
     'CekStatusPage validation and DashboardReqPage + Buat Baru navigation parity',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: const CekStatusPage(),
-          ),
+        MaterialApp(
+          theme: LiquidGlassTheme.light(),
+          home: const CekStatusPage(),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
@@ -239,11 +239,9 @@ void main() {
       expect(find.text('Masukkan kode tracking'), findsOneWidget);
 
       await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: const DashboardReqPage(),
-          ),
+        MaterialApp(
+          theme: LiquidGlassTheme.light(),
+          home: const DashboardReqPage(),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));

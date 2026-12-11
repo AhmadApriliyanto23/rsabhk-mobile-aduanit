@@ -7,28 +7,53 @@ class LiquidGlassTokens {
   LiquidGlassTokens._();
 
   // ---------------------------------------------------------------------------
-  // 1. BRAND & ACCENT COLORS (WCAG AA >= 4.5:1 Verified)
+  // 1. BRAND & ACCENT COLORS — STANDAR RESMI KEMENKES RI & PALET WEB RSAB
   // ---------------------------------------------------------------------------
-  /// RSAB Core Blue (5.80:1 on white)
-  static const Color primaryBlue = Color(0xFF0062CC);
-  static const Color primaryBlueDark = Color(0xFF4DA3FF); // 6.39:1 on #131A29
-  static const Color primaryButtonDark = Color(0xFF0066D6); // 5.56:1 w/ white
+  /// 4 Warna Resmi Pedoman Logo Kemenkes RI:
+  /// - Turqoise Gelap (#00B9AD — R:0 G:185 B:173)
+  /// - Hijau Kuning   (#CDDC29 — R:205 G:220 B:41)
+  /// - Turqoise Medium(#60C0D0 — R:96 G:192 B:208)
+  /// - Abu-Abu        (#686969 — R:104 G:105 B:105)
+  static const Color kemenkesTurquoise = Color(0xFF00B9AD);
+  static const Color kemenkesYellowGreen = Color(0xFFCDDC29);
+  static const Color kemenkesTurquoiseMedium = Color(0xFF60C0D0);
+  static const Color kemenkesGrey = Color(0xFF686969);
 
-  /// Status & Category Accents
-  static const Color accentGreen = Color(0xFF10B981);
-  static const Color accentGreenAccessible = Color(0xFF047857); // 5.48:1 w/ white
-  static const Color accentOrange = Color(0xFFF59E0B);
-  static const Color accentPurple = Color(0xFF8B5CF6);
-  static const Color accentRed = Color(0xFFDC2626); // 4.83:1 on white
-  static const Color accentCyan = Color(0xFF06B6D4);
+  /// Palet Klinis RSAB (AntiSlopUI C1-compliant — tanpa aksen ungu/violet):
+  /// - Hijau Mint/Emerald (#22D48A)
+  /// - Clinical Cyan-Teal (#0E7490)
+  /// - Soft Ice Cyan      (#E0F2FE)
+  /// - Peach Sand         (#FCCCB4)
+  /// - Navy Gelap         (#041434)
+  /// - Abu Kebiruan       (#9CA4B4)
+  static const Color webMintEmerald = Color(0xFF22D48A);
+  static const Color webDeepPurple = Color(0xFF0E7490);
+  static const Color webLavender = Color(0xFFE0F2FE);
+  static const Color webPeach = Color(0xFFFCCCB4);
+  static const Color webDarkNavy = Color(0xFF041434);
+  static const Color webBlueGrey = Color(0xFF9CA4B4);
 
-  /// WCAG AA Semantic Text Tokens
-  static const Color textPrimaryLight = Color(0xFF0F172A);
-  static const Color textSecondaryLight = Color(0xFF475569); // 7.58:1 on white
-  static const Color textMutedLight = Color(0xFF526071); // 6.35:1 on white
-  static const Color textPrimaryDark = Color(0xFFF8FAFC);
-  static const Color textSecondaryDark = Color(0xFFCBD5E1); // 12.1:1 on #131A29
-  static const Color textMutedDark = Color(0xFF94A3B8); // 6.4:1 on #131A29
+  /// Varian accessible (WCAG AA >= 4.5:1 di atas putih / dengan teks putih)
+  static const Color kemenkesTeal = Color(0xFF006B64); // Turunan gelap #00B9AD (6.18:1 w/ white)
+  static const Color primaryBlue = Color(0xFF006B64);
+  static const Color primaryBlueDark = Color(0xFF00B9AD); // 8.70:1 on #061317
+  static const Color primaryButtonDark = Color(0xFF007A72); // 5.15:1 w/ white
+
+  /// Status & Category Accents (Kemenkes + Clinical RSAB Harmonized)
+  static const Color accentGreen = Color(0xFF22D48A); // Web Mint/Emerald
+  static const Color accentGreenAccessible = Color(0xFF006B64); // Kemenkes Turqoise Accessible
+  static const Color accentOrange = Color(0xFFB45309); // AntiSlopUI Safety/Alert Clay (5.0:1 w/ white)
+  static const Color accentPurple = Color(0xFF0E7490); // Clinical Cyan-Teal (menggantikan ungu)
+  static const Color accentRed = Color(0xFFCC294E); // Web Tombol Kembali Coral Rose (5.12:1)
+  static const Color accentCyan = Color(0xFF60C0D0); // Kemenkes Turqoise Medium
+
+  /// WCAG AA Semantic Text Tokens (Berbasis Web Navy #041434 & Kemenkes Abu-Abu #686969)
+  static const Color textPrimaryLight = Color(0xFF041434); // Web Navy Gelap (18.1:1 on white)
+  static const Color textSecondaryLight = Color(0xFF4F5252); // Turunan #686969 (7.85:1 on white)
+  static const Color textMutedLight = Color(0xFF686969); // Kemenkes Abu-Abu Resmi (5.51:1 on white)
+  static const Color textPrimaryDark = Color(0xFFF0FDFA);
+  static const Color textSecondaryDark = Color(0xFFCCFBF1); // 13.1:1 on #0B1D22
+  static const Color textMutedDark = Color(0xFF9CA4B4); // Web Abu Kebiruan (6.85:1 on #0B1D22)
 
   static Color textPrimary(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
@@ -56,26 +81,26 @@ class LiquidGlassTokens {
           : primaryBlue;
 
   // ---------------------------------------------------------------------------
-  // 2. AURORA BACKDROP PALETTE
+  // 2. AURORA BACKDROP PALETTE (Kemenkes Resmi + Ilustrasi Web RSAB)
   // ---------------------------------------------------------------------------
-  static const Color auroraBlue = Color(0xFF2563EB);
-  static const Color auroraIndigo = Color(0xFF4F46E5);
-  static const Color auroraCyan = Color(0xFF0284C7);
-  static const Color auroraPurple = Color(0xFF7C3AED);
-  static const Color auroraPink = Color(0xFFEC4899);
+  static const Color auroraBlue = Color(0xFF60C0D0); // Kemenkes Turqoise Medium
+  static const Color auroraIndigo = Color(0xFF00B9AD); // Kemenkes Turqoise Gelap
+  static const Color auroraCyan = Color(0xFF22D48A); // Web Hijau Mint/Emerald
+  static const Color auroraPurple = Color(0xFF0E7490); // Clinical Cyan-Teal (bebas ungu)
+  static const Color auroraPink = Color(0xFFCDDC29); // Kemenkes Hijau Kuning
 
   // ---------------------------------------------------------------------------
   // 3. SURFACE & BACKGROUND TOKENS
   // ---------------------------------------------------------------------------
-  static const Color backgroundLight = Color(0xFFF6F8FC);
-  static const Color backgroundDark = Color(0xFF090D16);
+  static const Color backgroundLight = Color(0xFFFFFFFF); // Web Putih
+  static const Color backgroundDark = Color(0xFF061317);
 
   static const Color surfaceSolidLight = Color(0xFFFFFFFF);
-  static const Color surfaceSolidDark = Color(0xFF131A29);
+  static const Color surfaceSolidDark = Color(0xFF0B1D22);
 
   /// Translucent solid fallback fills (~95%) for Reduce Transparency / GlassQuality.fallback
   static const Color fallbackFillLight = Color(0xF2FFFFFF);
-  static const Color fallbackFillDark = Color(0xF2131A29);
+  static const Color fallbackFillDark = Color(0xF20B1D22);
 
   // ---------------------------------------------------------------------------
   // 4. GLASS REFLECTION & SPECULAR HIGHLIGHT
@@ -88,11 +113,11 @@ class LiquidGlassTokens {
   static const Color glassFillDark = Color(0x99121B2B); // ~60% dark navy
   static const Color glassFillSubtleDark = Color(0x66121B2B);
 
-  /// 1px Specular Border Gradient Colors
+  /// 1px Specular Border Gradient Colors (menggunakan #9CA4B4 Abu Kebiruan Web)
   static const List<Color> borderGradientLight = [
     Color(0xCCFFFFFF), // Top specular highlight (80%)
     Color(0x40FFFFFF), // Mid fade (25%)
-    Color(0x2094A3B8), // Bottom rim (12%)
+    Color(0x4D9CA4B4), // Bottom rim Abu Kebiruan Web (#9CA4B4)
   ];
 
   static const List<Color> borderGradientDark = [
@@ -164,12 +189,12 @@ class LiquidGlassTokens {
   static const double space40 = 40.0;
 
   // ---------------------------------------------------------------------------
-  // 8. MOTION & SPRING CURVES (200 - 350 ms)
+  // 8. MOTION & SPRING CURVES (AntiSlopUI Motion Table: 100-300 ms)
   // ---------------------------------------------------------------------------
-  static const Duration durationFast = Duration(milliseconds: 180);
-  static const Duration durationSpring = Duration(milliseconds: 280);
-  static const Duration durationPage = Duration(milliseconds: 320);
-  static const Duration durationStaggerStep = Duration(milliseconds: 40);
+  static const Duration durationFast = Duration(milliseconds: 140);
+  static const Duration durationSpring = Duration(milliseconds: 220);
+  static const Duration durationPage = Duration(milliseconds: 260);
+  static const Duration durationStaggerStep = Duration(milliseconds: 30);
 
   /// Apple-style critically damped spring deceleration (strictly bounded [0, 1])
   static const Curve springCurve = Cubic(0.22, 1.0, 0.36, 1.0);

@@ -2,22 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:req_rsab/core/ui/components/components.dart';
-import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:req_rsab/app/di/providers.dart';
-import 'package:req_rsab/core/network/api_client.dart';
-import 'package:req_rsab/features/ticket/data/ticket_models.dart';
+import 'package:req_rsab/services/api_service.dart';
 
-class CekStatusPage extends ConsumerStatefulWidget {
-  const CekStatusPage({super.key});
+class CekStatusPage extends StatefulWidget {
+  const CekStatusPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
-  ConsumerState<CekStatusPage> createState() => _CekStatusPageState();
+  State<CekStatusPage> createState() => _CekStatusPageState();
 }
 
-class _CekStatusPageState extends ConsumerState<CekStatusPage> {
+class _CekStatusPageState extends State<CekStatusPage> {
   final TextEditingController trackingController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -41,15 +39,11 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
         late final TicketDetail result;
         late final String detectedType;
         try {
-          result = await ref
-              .read(ticketRepositoryProvider)
-              .getPermintaanStatus(code);
+          result = await ApiService.instance.getPermintaanStatus(code);
           detectedType = 'Permintaan';
         } on ApiException catch (e) {
           if (e.statusCode != 404) rethrow;
-          result = await ref
-              .read(ticketRepositoryProvider)
-              .getKomplainStatus(code);
+          result = await ApiService.instance.getKomplainStatus(code);
           detectedType = 'Komplain';
         }
         if (!mounted) return;
@@ -107,24 +101,17 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
         ? 'Cek Status Tiket'
         : 'Cek Status $ticketType';
 
-    return GlassScaffold(
-      appBar: GlassAppBar(
-        title: Text(
-          ticketType == null ? 'Pelacakan Tiket' : 'Pelacakan $ticketType',
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Search Glass Card (aktif glass 2/2)
-              LiquidStaggeredEntrance(
-                index: 0,
-                child: GlassCard(
-                  quality: GlassQuality.standard,
-                  borderRadius: BorderRadius.circular(28),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Search Glass Card (aktif glass 2/2)
+        LiquidStaggeredEntrance(
+          index: 0,
+          child: GlassCard(
+            quality: widget.embedded
+                ? GlassQuality.fallback
+                : GlassQuality.standard,
+            borderRadius: BorderRadius.circular(28),
                   padding: const EdgeInsets.all(22),
                   child: Form(
                     key: _formKey,
@@ -210,8 +197,8 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                         // Input & Submit Button
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final largeText =
-                                MediaQuery.textScalerOf(context).scale(14) >
+                            final largeText = MediaQuery.textScalerOf(context)
+                                    .scale(14) >
                                 16.8;
                             if (constraints.maxWidth < 340 || largeText) {
                               return Column(
@@ -252,34 +239,53 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                         ),
                       )
                     : (searchedCode != null && ticketDetail != null)
-                    ? Padding(
-                        key: ValueKey('tracking-result-$searchedCode'),
-                        padding: const EdgeInsets.only(top: 20),
-                        child: buildTrackingResultCard(),
-                      )
-                    : const SizedBox.shrink(key: ValueKey('tracking-idle')),
+                        ? Padding(
+                            key: ValueKey('tracking-result-$searchedCode'),
+                            padding: const EdgeInsets.only(top: 20),
+                            child: buildTrackingResultCard(),
+                          )
+                        : const SizedBox.shrink(
+                            key: ValueKey('tracking-idle'),
+                          ),
               ),
 
-              const SizedBox(height: 28),
+              if (!widget.embedded) ...[
+                const SizedBox(height: 28),
 
-              // Kembali Button
-              LiquidStaggeredEntrance(
-                index: 1,
-                child: Center(
-                  child: GlassButton(
-                    variant: GlassButtonVariant.glass,
-                    onPressed: () {
-                      if (Navigator.canPop(context)) {
-                        Navigator.pop(context);
-                      }
-                    },
-                    label: 'Kembali',
+                // Kembali Button
+                LiquidStaggeredEntrance(
+                  index: 1,
+                  child: Center(
+                    child: GlassButton(
+                      variant: GlassButtonVariant.glass,
+                      onPressed: () {
+                        if (Navigator.canPop(context)) {
+                          Navigator.pop(context);
+                        }
+                      },
+                      label: 'Kembali',
+                    ),
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
             ],
-          ),
+          );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    return GlassScaffold(
+      appBar: GlassAppBar(
+        title: Text(
+          ticketType == null ? 'Pelacakan Tiket' : 'Pelacakan $ticketType',
+        ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: content,
         ),
       ),
     );
@@ -289,7 +295,7 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
     return GlassTextFormField(
       controller: trackingController,
       decoration: InputDecoration(
-        hintText: 'Masukkan Kode Tracking',
+        hintText: 'Masukkan nomor tiket (contoh: A00000004)',
         prefixIcon: Icon(
           Icons.qr_code_scanner_rounded,
           color: DashboardV2Tokens.primaryIcon(context),
@@ -318,11 +324,10 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
     final accent = DashboardV2Tokens.primaryIcon(context);
     final statusText = isDummy
         ? 'Sedang Diproses'
-        : _ticketValue(const [
-            'status',
-            'status_name',
-            'nama_status',
-          ], 'Status tidak tersedia');
+        : _ticketValue(
+            const ['status', 'status_name', 'nama_status'],
+            'Status tidak tersedia',
+          );
 
     return GlassCard(
       quality: GlassQuality.fallback,
@@ -380,11 +385,8 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
             'Tanggal Pengajuan',
             isDummy
                 ? '20-11-2026'
-                : _ticketValue(const [
-                    'created_at',
-                    'tanggal',
-                    'tanggal_pengajuan',
-                  ]),
+                : _ticketValue(
+                    const ['created_at', 'tanggal', 'tanggal_pengajuan']),
           ),
           const SizedBox(height: 12),
           buildInfoRow(
@@ -414,6 +416,63 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                 ? 'Pemeriksaan switch dan router instalasi'
                 : _ticketValue(const ['keterangan', 'deskripsi']),
           ),
+          if (!isDummy && ticketDetail?.detail['is_expired'] == true) ...[
+            const SizedBox(height: 12),
+            buildInfoRow(
+              Icons.timer_off_outlined,
+              'Sesi Tiket 24 Jam',
+              'Hangus / Expired (melewati batas 24 jam)',
+            ),
+          ] else if (!isDummy &&
+              ((ticketDetail?.detail['remaining_seconds'] as num?)?.toInt() ??
+                      0) >
+                  0) ...[
+            const SizedBox(height: 12),
+            Builder(
+              builder: (_) {
+                final sec =
+                    (ticketDetail!.detail['remaining_seconds'] as num).toInt();
+                final h = sec ~/ 3600;
+                final m = (sec % 3600) ~/ 60;
+                return buildInfoRow(
+                  Icons.hourglass_bottom_rounded,
+                  'Sisa Waktu Sesi 24 Jam',
+                  '$h jam $m menit',
+                );
+              },
+            ),
+          ],
+          if (!isDummy &&
+              (ticketDetail?.detail['pending_note']?.toString().trim().isNotEmpty ??
+                  false)) ...[
+            const SizedBox(height: 12),
+            buildInfoRow(
+              Icons.report_problem_outlined,
+              'Catatan Kendala (${ticketDetail?.detail['pending_note_by'] ?? 'Teknisi'})',
+              '${ticketDetail!.detail['pending_note']} ${ticketDetail!.detail['pending_at'] != null ? "• ${ticketDetail!.detail['pending_at']}" : ""}',
+            ),
+          ],
+          if (!isDummy &&
+              (ticketDetail?.detail['completed_by']?.toString().trim().isNotEmpty ??
+                  false)) ...[
+            const SizedBox(height: 12),
+            buildInfoRow(
+              Icons.verified_outlined,
+              'Diselesaikan Oleh',
+              '${ticketDetail!.detail['completed_by']} ${ticketDetail!.detail['selesai_at'] != null ? "• ${ticketDetail!.detail['selesai_at']}" : ""}',
+            ),
+          ],
+          if (!isDummy &&
+              ticketType == 'Komplain' &&
+              ticketDetail?.detail['can_review'] == true) ...[
+            const SizedBox(height: 16),
+            GlassButton(
+              variant: GlassButtonVariant.primary,
+              icon: Icons.star_rate_rounded,
+              label: 'Beri Ulasan & Rating',
+              onPressed: () => _showRatingDialog(),
+            ),
+          ],
 
           if (!isDummy && (ticketDetail?.history.isNotEmpty ?? false)) ...[
             const SizedBox(height: 18),
@@ -425,27 +484,31 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Icon(Icons.history_rounded, size: 18, color: accent),
+                Icon(
+                  Icons.history_rounded,
+                  size: 18,
+                  color: accent,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Histori Tiket',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: DashboardV2Tokens.primaryText(context),
-                  ),
+                        fontWeight: FontWeight.w700,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             ...ticketDetail!.history.asMap().entries.map((entry) {
               final item = entry.value;
-              final status =
-                  item['status'] ??
+              final status = item['status'] ??
                   item['status_name'] ??
                   item['nama_status'] ??
                   'Pembaruan';
               final note = item['keterangan'] ?? item['catatan'] ?? '';
               final date = item['created_at'] ?? item['tanggal'] ?? '';
+              final author = item['user_name']?.toString().trim() ?? '';
 
               return LiquidStaggeredEntrance(
                 index: entry.key,
@@ -453,14 +516,12 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: (isDark ? Colors.white : Colors.white).withValues(
-                      alpha: isDark ? 0.08 : 0.72,
-                    ),
+                    color: (isDark ? Colors.white : Colors.white)
+                        .withValues(alpha: isDark ? 0.08 : 0.72),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: (isDark ? Colors.white : Colors.white).withValues(
-                        alpha: isDark ? 0.16 : 0.90,
-                      ),
+                      color: (isDark ? Colors.white : Colors.white)
+                          .withValues(alpha: isDark ? 0.16 : 0.90),
                     ),
                   ),
                   child: Row(
@@ -484,7 +545,9 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    status.toString(),
+                                    author.isNotEmpty
+                                        ? '$status • $author'
+                                        : status.toString(),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13,
@@ -512,9 +575,7 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                                 note.toString(),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: DashboardV2Tokens.subtitleText(
-                                    context,
-                                  ),
+                                  color: DashboardV2Tokens.subtitleText(context),
                                 ),
                               ),
                             ],
@@ -530,6 +591,211 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _showRatingDialog() async {
+    final code = searchedCode;
+    if (code == null || ticketDetail == null) return;
+    final ratingTechs = (ticketDetail!.detail['rating_teknisi'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => e['name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    // Tidak ada nilai default agar user tidak memberikan rating tanpa sadar.
+    int selectedStars = 0;
+    final Set<String> selectedCategories = <String>{};
+    final ulasanCtrl = TextEditingController();
+    bool isSubmitting = false;
+
+    const categories = [
+      'Cepat & Tuntas',
+      'Responsif',
+      'Ramah & Profesional',
+      'Sesuai Permintaan',
+      'Sesuai Estimasi',
+      'Perlu Peningkatan',
+    ];
+
+    final saved = await showGlassDialog<bool>(
+      context: context,
+      title: Text('Beri Ulasan #$code'),
+      content: StatefulBuilder(
+        builder: (ctx, setModalState) {
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ratingTechs.length > 1
+                      ? 'Teknisi yang Dinilai (${ratingTechs.length} orang):'
+                      : 'Teknisi yang Dinilai:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.subtitleText(ctx),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (ratingTechs.isEmpty)
+                  Text(
+                    'Tim Helpdesk IT RSAB',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryIcon(ctx),
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: ratingTechs
+                        .map(
+                          (name) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: DashboardV2Tokens.primaryIcon(ctx)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              name,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: DashboardV2Tokens.primaryIcon(ctx),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (i) {
+                    final star = i + 1;
+                    return IconButton(
+                      tooltip: '$star bintang',
+                      onPressed: () => setModalState(() => selectedStars = star),
+                      icon: Icon(
+                        star <= selectedStars
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        color: const Color(0xFFF59E0B),
+                        size: 32,
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: categories.map((cat) {
+                    final isSelected = selectedCategories.contains(cat);
+                    return GlassChip(
+                      label: cat,
+                      selected: isSelected,
+                      onSelected: (_) => setModalState(() {
+                        if (isSelected) {
+                          selectedCategories.remove(cat);
+                        } else {
+                          selectedCategories.add(cat);
+                        }
+                      }),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                GlassTextFormField(
+                  controller: ulasanCtrl,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    hintText: 'Komentar tambahan (opsional)...',
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+      actions: [
+        Expanded(
+          child: GlassButton(
+            variant: GlassButtonVariant.glass,
+            onPressed: () => Navigator.pop(context, false),
+            label: 'Batal',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: StatefulBuilder(
+            builder: (ctx, setBtnState) => GlassButton(
+              variant: GlassButtonVariant.primary,
+              isLoading: isSubmitting,
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      if (selectedStars == 0) {
+                        showGlassSnackBar(
+                          context,
+                          message: 'Pilih jumlah bintang terlebih dahulu.',
+                          icon: Icons.error_outline_rounded,
+                        );
+                        return;
+                      }
+                      if (selectedCategories.isEmpty) {
+                        showGlassSnackBar(
+                          context,
+                          message: 'Pilih minimal 1 kategori penilaian.',
+                          icon: Icons.error_outline_rounded,
+                        );
+                        return;
+                      }
+                      setBtnState(() => isSubmitting = true);
+                      try {
+                        await ApiService.instance.submitUlasan(
+                          ticketNo: code,
+                          rating: selectedStars,
+                          ulasanKategori: selectedCategories.join(', '),
+                          ulasan: ulasanCtrl.text.trim(),
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (e) {
+                        setBtnState(() => isSubmitting = false);
+                        if (mounted) {
+                          showGlassSnackBar(
+                            context,
+                            message: 'Gagal mengirim ulasan: $e',
+                            icon: Icons.error_outline_rounded,
+                          );
+                        }
+                      }
+                    },
+              label: 'Kirim Ulasan',
+            ),
+          ),
+        ),
+      ],
+    );
+    Future.delayed(const Duration(milliseconds: 300), ulasanCtrl.dispose);
+
+    if (saved == true && mounted) {
+      LiquidHaptics.confirm();
+      showGlassSnackBar(
+        context,
+        message: 'Terima kasih! Ulasan Anda berhasil disimpan.',
+        icon: Icons.check_circle_rounded,
+      );
+      await submitTracking();
+    }
   }
 
   String _ticketValue(List<String> keys, [String fallback = 'Tidak tersedia']) {

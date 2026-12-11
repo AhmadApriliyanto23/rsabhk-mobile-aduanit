@@ -108,6 +108,7 @@ class AdminTechnicianPerformanceCard extends StatelessWidget {
                 dataTextStyle: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   color: DashboardV2Tokens.primaryText(context),
                 ),
                 columns: const [

@@ -2,25 +2,27 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
-import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:req_rsab/app/di/providers.dart';
-import 'package:req_rsab/core/network/api_client.dart';
-import 'package:req_rsab/features/ticket/data/ticket_models.dart';
+import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
+import 'package:req_rsab/features/qr/presentation/widgets/qr_scanner_sheet.dart';
+import 'package:req_rsab/services/api_service.dart';
 
-class KomplainFormPage extends ConsumerStatefulWidget {
-  const KomplainFormPage({super.key});
+class KomplainFormPage extends StatefulWidget {
+  const KomplainFormPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
-  ConsumerState<KomplainFormPage> createState() => _KomplainFormPageState();
+  State<KomplainFormPage> createState() => _KomplainFormPageState();
 }
 
-class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
+class _KomplainFormPageState extends State<KomplainFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController noTeleponController = TextEditingController();
@@ -38,27 +40,32 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
   bool _isLoading = false;
   double _captchaTurns = 0;
   late String currentCaptcha;
+  bool _profileAutofilled = false;
+  bool _showIdentityFields = true;
+  bool _didInitProfile = false;
+  ProviderSubscription<AuthSession>? _sessionSub;
+  RoomScanResult? _scannedRoom;
 
   final List<Map<String, dynamic>> daftarKategori = [
     {
       'name': 'Hardware',
       'icon': Icons.desktop_windows_rounded,
-      'color': const Color(0xFF0284C7),
+      'color': const Color(0xFF0F766E), // Kemenkes Deep Teal (kontras tinggi)
     },
     {
       'name': 'Jaringan',
       'icon': Icons.wifi_tethering_rounded,
-      'color': const Color(0xFF0D9488),
+      'color': const Color(0xFF0284C7), // Clinical Sky Blue
     },
     {
       'name': 'Software',
       'icon': Icons.laptop_chromebook_rounded,
-      'color': const Color(0xFF6366F1),
+      'color': const Color(0xFF0E7490), // Clinical Cyan-Teal
     },
     {
       'name': 'Sistem Aplikasi',
       'icon': Icons.apps_rounded,
-      'color': const Color(0xFFD97706),
+      'color': const Color(0xFF22D48A), // Web Hijau Mint/Emerald
     },
   ];
 
@@ -66,6 +73,130 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
   void initState() {
     super.initState();
     generateCaptcha();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didInitProfile) {
+      _didInitProfile = true;
+      _bindSessionProfile();
+    }
+  }
+
+  void _bindSessionProfile() {
+    try {
+      final hasScope =
+          context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+              context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+                  null;
+      if (!hasScope) return;
+      final container = ProviderScope.containerOf(context, listen: false);
+      _applyProfileFromSession(container.read(authSessionProvider));
+      _sessionSub ??= container.listen<AuthSession>(
+        authSessionProvider,
+        (previous, next) {
+          if (!mounted) return;
+          if (previous?.profile != next.profile ||
+              previous?.displayName != next.displayName) {
+            setState(() => _applyProfileFromSession(next));
+          }
+        },
+      );
+    } catch (_) {}
+  }
+
+  void _applyProfileFromSession([AuthSession? explicitSession]) {
+    try {
+      AuthSession? resolved = explicitSession;
+      if (resolved == null) {
+        final hasScope =
+            context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+                context.findAncestorWidgetOfExactType<
+                        UncontrolledProviderScope>() !=
+                    null;
+        if (!hasScope) return;
+        resolved = ProviderScope.containerOf(context, listen: false)
+            .read(authSessionProvider);
+      }
+      final session = resolved;
+      if (session == null) return;
+      final profile = session.profile;
+      if (profile == null) {
+        if (namaPelaporController.text.isEmpty &&
+            session.displayName.trim().isNotEmpty) {
+          namaPelaporController.text = session.displayName.trim();
+        }
+        return;
+      }
+
+      if (profile.isCompleteForAutofill) {
+        selectedJenisPelapor = profile.jenisPelapor;
+        unitKerjaController.text = profile.unitKerja.isNotEmpty
+            ? profile.unitKerja
+            : profile.ruangan;
+        ruanganController.text = profile.ruangan.isNotEmpty
+            ? profile.ruangan
+            : profile.unitKerja;
+        namaPelaporController.text = profile.name;
+        noTeleponController.text = profile.noTelepon;
+        extensionController.text = profile.extension;
+        _profileAutofilled = true;
+        _showIdentityFields = false;
+      } else {
+        // Profil belum lengkap -> pra-isi bagian yang sudah ada, tetapi tetap tampilkan form
+        selectedJenisPelapor = profile.jenisPelapor;
+        if (profile.name.isNotEmpty) {
+          namaPelaporController.text = profile.name;
+        }
+        if (profile.unitKerja.isNotEmpty) {
+          unitKerjaController.text = profile.unitKerja;
+        }
+        if (profile.ruangan.isNotEmpty) {
+          ruanganController.text = profile.ruangan;
+        }
+        if (profile.noTelepon.isNotEmpty) {
+          noTeleponController.text = profile.noTelepon;
+        }
+        if (profile.extension.isNotEmpty) {
+          extensionController.text = profile.extension;
+        }
+        _profileAutofilled = false;
+        _showIdentityFields = true;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openQrScanner() async {
+    final picked = await showGlassBottomSheet<RoomScanResult>(
+      context: context,
+      builder: (_) => const QrOfficerScannerSheet(),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _scannedRoom = picked;
+        // QR hanya membawa lokasi. Jika profil sudah otomatis terisi, jangan
+        // timpa data profil yang sedang disembunyikan dari form.
+        if (!_profileAutofilled && picked.unitKerja.isNotEmpty) {
+          unitKerjaController.text = picked.unitKerja;
+        }
+        if (!_profileAutofilled && picked.ruangan.isNotEmpty) {
+          ruanganController.text = picked.ruangan;
+        }
+      });
+      showGlassSnackBar(
+        context,
+        message: picked.ruangan.isEmpty
+            ? 'Petugas on-duty: ${picked.officerName ?? "menunggu sistem"}'
+            : _profileAutofilled
+                ? 'QR ${picked.ruangan} terbaca • Lokasi tetap mengikuti profil. '
+                    'Petugas: ${picked.officerName ?? "menunggu sistem"}'
+                : 'QR ${picked.ruangan} terbaca • Petugas: '
+                    '${picked.officerName ?? "menunggu sistem"}',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.qr_code_scanner_rounded,
+      );
+    }
   }
 
   void generateCaptcha({bool animate = false}) {
@@ -79,6 +210,7 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
 
   @override
   void dispose() {
+    _sessionSub?.close();
     noTeleponController.dispose();
     extensionController.dispose();
     unitKerjaController.dispose();
@@ -100,6 +232,27 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
       return;
     }
 
+    if (!_showIdentityFields) {
+      final hasLocation = selectedJenisPelapor == 'Internal'
+          ? unitKerjaController.text.trim().isNotEmpty
+          : ruanganController.text.trim().isNotEmpty;
+      if (namaPelaporController.text.trim().isEmpty ||
+          noTeleponController.text.trim().isEmpty ||
+          !hasLocation) {
+        setState(() {
+          _profileAutofilled = false;
+          _showIdentityFields = true;
+        });
+        showGlassSnackBar(
+          context,
+          message:
+              'Data diri akun belum lengkap (Unit & No. Telepon wajib terisi). Silakan lengkapi terlebih dahulu.',
+          icon: Icons.info_outline_rounded,
+        );
+        return;
+      }
+    }
+
     if (!_formKey.currentState!.validate()) return;
 
     if (captchaController.text.trim() != currentCaptcha) {
@@ -119,27 +272,29 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
       final TicketResult result;
 
       if (selectedJenisPelapor == 'Internal') {
-        result = await ref
-            .read(ticketRepositoryProvider)
-            .submitKomplainInternal(
-              unitKerjaInternal: unitKerjaController.text.trim(),
-              picInternal: namaPelaporController.text.trim(),
-              permintaan: selectedKategori!,
-              noTelepon: noTeleponController.text.trim(),
-              kerusakan: judulKerusakanController.text.trim(),
-              keterangan: keteranganController.text.trim(),
-            );
+        result = await ApiService.instance.submitKomplainInternal(
+          unitKerjaInternal: unitKerjaController.text.trim(),
+          picInternal: namaPelaporController.text.trim(),
+          permintaan: selectedKategori!,
+          noTelepon: noTeleponController.text.trim(),
+          extension: extensionController.text.trim(),
+          ruangan: _scannedRoom?.ruangan,
+          qrPayload: _scannedRoom?.qrPayload,
+          kerusakan: judulKerusakanController.text.trim(),
+          keterangan: keteranganController.text.trim(),
+        );
       } else {
-        result = await ref
-            .read(ticketRepositoryProvider)
-            .submitKomplainEksternal(
-              lokasiExternal: ruanganController.text.trim(),
-              picEksternal: namaPelaporController.text.trim(),
-              permintaan: selectedKategori!,
-              noTelepon: noTeleponController.text.trim(),
-              kerusakan: judulKerusakanController.text.trim(),
-              keterangan: keteranganController.text.trim(),
-            );
+        result = await ApiService.instance.submitKomplainEksternal(
+          lokasiExternal: ruanganController.text.trim(),
+          picEksternal: namaPelaporController.text.trim(),
+          permintaan: selectedKategori!,
+          noTelepon: noTeleponController.text.trim(),
+          extension: extensionController.text.trim(),
+          ruangan: _scannedRoom?.ruangan,
+          qrPayload: _scannedRoom?.qrPayload,
+          kerusakan: judulKerusakanController.text.trim(),
+          keterangan: keteranganController.text.trim(),
+        );
       }
 
       if (!mounted) return;
@@ -182,7 +337,9 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                     'Simpan nomor tiket untuk cek status komplain.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Theme.of(context).colorScheme.onSurface
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
                           .withValues(alpha: 0.6),
                     ),
                   ),
@@ -194,8 +351,10 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
         actions: [
           GlassButton(
             onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
+              final navigator = Navigator.of(context);
+              navigator.pop(true);
+              // Kembali ke halaman sebelumnya hanya bila memang ada.
+              if (navigator.canPop()) navigator.pop();
             },
             label: 'OK',
           ),
@@ -234,23 +393,20 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = DashboardV2Tokens.primaryIcon(context);
 
-    return GlassScaffold(
-      appBar: const GlassAppBar(title: Text('Buat Komplain Baru')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Hero Header Tinted Glass Card v2 (aktif glass 2/2)
-              LiquidStaggeredEntrance(
-                index: 0,
-                child: GlassCard(
-                  variant: GlassSurfaceVariant.tinted,
-                  quality: GlassQuality.standard,
-                  borderRadius: BorderRadius.circular(28),
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Hero Header Tinted Glass Card v2 (aktif glass 2/2)
+        LiquidStaggeredEntrance(
+          index: 0,
+          child: GlassCard(
+            variant: GlassSurfaceVariant.tinted,
+            quality: widget.embedded
+                ? GlassQuality.fallback
+                : GlassQuality.standard,
+            borderRadius: BorderRadius.circular(28),
+            padding: const EdgeInsets.all(20),
+            child: Row(
                     children: [
                       Container(
                         width: 44,
@@ -315,6 +471,172 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Scan QR Petugas On-Duty / Stiker Ruangan (Fitur 1)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.qr_code_scanner_rounded, color: accent),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _scannedRoom == null
+                                          ? 'Scan QR Petugas (Opsional)'
+                                          : 'Petugas On-Site: ${_scannedRoom!.officerName ?? "Menunggu Sistem"}',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: DashboardV2Tokens.primaryText(context),
+                                      ),
+                                    ),
+                                    Text(
+                                      _scannedRoom == null
+                                          ? 'Lewati untuk masuk antrean IT, atau scan QR jika teknisi di lokasi'
+                                          : 'Tiket otomatis ditugaskan ke petugas ini saat dikirim',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: DashboardV2Tokens.subtitleText(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                    onPressed: _openQrScanner,
+                                    child: Text(
+                                      _scannedRoom == null ? 'Scan QR' : 'Ganti',
+                                    ),
+                                  ),
+                                  if (_scannedRoom != null)
+                                    IconButton(
+                                      tooltip: 'Lepas QR Petugas',
+                                      visualDensity: VisualDensity.compact,
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 32,
+                                        minHeight: 32,
+                                      ),
+                                      onPressed: () {
+                                        LiquidHaptics.selection();
+                                        setState(() {
+                                          _scannedRoom = null;
+                                        });
+                                        showGlassSnackBar(
+                                          context,
+                                          message:
+                                              'QR dilepas. Tiket akan masuk ke antrean IT saat dikirim.',
+                                          icon: Icons.link_off_rounded,
+                                        );
+                                      },
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                        color: DashboardV2Tokens.subtitleText(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Ringkasan Profil Otomatis (Fitur 6) jika sudah pernah diisi
+                        if (_profileAutofilled && !_showIdentityFields) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7)
+                                  .withValues(alpha: isDark ? 0.15 : 0.85),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: LiquidGlassTokens.accentGreenAccessible
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: LiquidGlassTokens.accentGreenAccessible,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        [
+                                          namaPelaporController.text.trim(),
+                                          unitKerjaController.text.trim(),
+                                        ].where((s) => s.isNotEmpty).join(' • '),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: DashboardV2Tokens.primaryText(context),
+                                        ),
+                                      ),
+                                      Text(
+                                        [
+                                          ruanganController.text.trim(),
+                                          noTeleponController.text.trim(),
+                                        ].where((s) => s.isNotEmpty).join(' • '),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          color: DashboardV2Tokens.subtitleText(context),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    final updated = await Navigator.push<UserProfile>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const ProfilePage(),
+                                      ),
+                                    );
+                                    if (updated != null && mounted) {
+                                      setState(_applyProfileFromSession);
+                                    } else if (mounted) {
+                                      setState(() => _showIdentityFields = true);
+                                    }
+                                  },
+                                  child: const Text('Ubah'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
+                        if (_showIdentityFields) ...[
                         // 1. Jenis Pelapor
                         buildLabel('Jenis Pelapor'),
                         Wrap(
@@ -338,9 +660,8 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                               LiquidFocusGlow(
                                 child: TextFormField(
                                   controller: unitKerjaController,
-                                  decoration: inputDecoration(
-                                    'Masukkan unit kerja',
-                                  ),
+                                  decoration:
+                                      inputDecoration('Masukkan unit kerja'),
                                   validator: (value) {
                                     if (selectedJenisPelapor == 'Internal' &&
                                         (value == null ||
@@ -360,9 +681,7 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: ruanganController,
-                            decoration: inputDecoration(
-                              'Masukkan nama ruangan',
-                            ),
+                            decoration: inputDecoration('Masukkan nama ruangan'),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Ruangan wajib diisi';
@@ -377,9 +696,7 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: namaPelaporController,
-                            decoration: inputDecoration(
-                              'Masukkan nama pelapor',
-                            ),
+                            decoration: inputDecoration('Masukkan nama pelapor'),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Nama pelapor wajib diisi';
@@ -390,19 +707,21 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                         ),
 
                         const SizedBox(height: 20),
+                        ],
 
                         // 2. Kategori Komplain
                         buildLabel('Kategori Komplain'),
                         GridView.builder(
+                          padding: EdgeInsets.zero,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: 10,
-                                mainAxisSpacing: 10,
-                                mainAxisExtent: 64,
-                              ),
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                            mainAxisExtent: 64,
+                          ),
                           itemCount: daftarKategori.length,
                           itemBuilder: (context, index) {
                             final item = daftarKategori[index];
@@ -461,10 +780,9 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                                       color: isSelected
                                           ? accent
                                           : (isDark
-                                                ? Colors.white.withValues(
-                                                    alpha: 0.20,
-                                                  )
-                                                : Colors.white),
+                                              ? Colors.white
+                                                  .withValues(alpha: 0.20)
+                                              : Colors.white),
                                       width: isSelected ? 1.5 : 1.0,
                                     ),
                                     boxShadow: [
@@ -505,9 +823,8 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                                       Icon(
                                         item['icon'],
                                         size: 18,
-                                        color: isSelected
-                                            ? accent
-                                            : item['color'],
+                                        color:
+                                            isSelected ? accent : item['color'],
                                       ),
                                       const SizedBox(width: 6),
                                       Expanded(
@@ -538,7 +855,8 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
 
                         const SizedBox(height: 20),
 
-                        // 3. No Telepon
+                        // 3 & 4. No Telepon & Extension (otomatis tersembunyi bila profil sudah lengkap)
+                        if (_showIdentityFields) ...[
                         buildLabel('No Telepon'),
                         LiquidFocusGlow(
                           child: TextFormField(
@@ -549,7 +867,7 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                               FilteringTextInputFormatter.digitsOnly,
                               LengthLimitingTextInputFormatter(13),
                             ],
-                            decoration: inputDecoration('Masukkan no HP'),
+                            decoration: inputDecoration('Masukkan nomor telepon aktif'),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Nomor telepon wajib diisi';
@@ -593,25 +911,26 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                           child: TextFormField(
                             controller: extensionController,
                             keyboardType: TextInputType.number,
-                            decoration: inputDecoration('masukan extension'),
+                            decoration:
+                                inputDecoration('Masukkan extension (opsional)'),
                             validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Extension wajib diisi';
-                              }
+                              // Backend membolehkan extension kosong; jangan
+                              // menggagalkan submit karena field tersembunyi.
                               return null;
                             },
                           ),
                         ),
 
                         const SizedBox(height: 20),
+                        ],
 
-                        // 5. Judul kerusakan
-                        buildLabel('Judul kerusakan'),
+                        // 5. Judul Kerusakan
+                        buildLabel('Judul Kerusakan'),
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: judulKerusakanController,
                             decoration: inputDecoration(
-                              'masukan judul kerusakan',
+                              'Masukkan ringkasan kendala (contoh: Printer macet)',
                             ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
@@ -623,11 +942,10 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Contoh: Komputer, Printer, Jaringan internet, Monitor, dan lain-lain.',
+                          'Contoh: Komputer tidak menyala, printer macet, atau koneksi internet terputus.',
                           style: TextStyle(
                             color: DashboardV2Tokens.chevronColor(context),
-                            fontSize: 11,
-                            fontStyle: FontStyle.italic,
+                            fontSize: 11.5,
                           ),
                         ),
 
@@ -640,7 +958,9 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                             controller: keteranganController,
                             minLines: 3,
                             maxLines: 5,
-                            decoration: inputDecoration('Masukkan Keterangan'),
+                            decoration: inputDecoration(
+                              'Jelaskan detail kendala dan lokasi perangkat',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Keterangan wajib diisi';
@@ -651,11 +971,10 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Contoh: Komputer tidak dapat menyala, Printer tidak bisa mencetak, Jaringan internet lambat, Monitor berkedip, dan lain-lain.',
+                          'Sertakan gejala kerusakan atau pesan error yang tampil agar teknisi lebih cepat menangani.',
                           style: TextStyle(
                             color: DashboardV2Tokens.chevronColor(context),
-                            fontSize: 11,
-                            fontStyle: FontStyle.italic,
+                            fontSize: 11.5,
                           ),
                         ),
 
@@ -668,14 +987,11 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                                 MediaQuery.textScalerOf(context).scale(14) > 18;
                             final captchaDisplay = Container(
                               constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.only(
-                                left: 14,
-                                right: 4,
-                              ),
+                              padding: const EdgeInsets.only(left: 14, right: 4),
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF131A29)
-                                          .withValues(alpha: 0.78)
+                                        .withValues(alpha: 0.78)
                                     : Colors.white.withValues(alpha: 0.84),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
@@ -716,9 +1032,8 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                                             LiquidHaptics.selection();
                                             generateCaptcha(animate: true);
                                           },
-                                          borderRadius: BorderRadius.circular(
-                                            24,
-                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(24),
                                           child: ConstrainedBox(
                                             constraints: const BoxConstraints(
                                               minWidth: 48,
@@ -802,20 +1117,22 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                                 label: 'Submit',
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: GlassButton(
-                                variant: GlassButtonVariant.glass,
-                                onPressed: _isLoading
-                                    ? null
-                                    : () {
-                                        if (Navigator.canPop(context)) {
-                                          Navigator.pop(context);
-                                        }
-                                      },
-                                label: 'Kembali',
+                            if (!widget.embedded) ...[
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: GlassButton(
+                                  variant: GlassButtonVariant.glass,
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () {
+                                          if (Navigator.canPop(context)) {
+                                            Navigator.pop(context);
+                                          }
+                                        },
+                                  label: 'Kembali',
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ],
@@ -824,7 +1141,20 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                 ),
               ),
             ],
-          ),
+          );
+
+    if (widget.embedded) {
+      return content;
+    }
+
+    return GlassScaffold(
+      appBar: const GlassAppBar(
+        title: Text('Buat Komplain Baru'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: content,
         ),
       ),
     );
@@ -857,15 +1187,15 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
             color: isSelected
                 ? accent.withValues(alpha: isDark ? 0.20 : 0.11)
                 : (isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.white.withValues(alpha: 0.78)),
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.78)),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected
                   ? accent
                   : (isDark
-                        ? Colors.white.withValues(alpha: 0.20)
-                        : Colors.white),
+                      ? Colors.white.withValues(alpha: 0.20)
+                      : Colors.white),
               width: isSelected ? 1.5 : 1.0,
             ),
           ),
@@ -970,11 +1300,17 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
       ),
       errorBorder: const OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(color: LiquidGlassTokens.accentRed, width: 1),
+        borderSide: BorderSide(
+          color: LiquidGlassTokens.accentRed,
+          width: 1,
+        ),
       ),
       focusedErrorBorder: const OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(color: LiquidGlassTokens.accentRed, width: 1.6),
+        borderSide: BorderSide(
+          color: LiquidGlassTokens.accentRed,
+          width: 1.6,
+        ),
       ),
     );
   }

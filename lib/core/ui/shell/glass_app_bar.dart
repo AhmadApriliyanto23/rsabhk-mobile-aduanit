@@ -105,9 +105,8 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       header: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: centerTitle
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.start,
+        crossAxisAlignment:
+            centerTitle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
           DefaultTextStyle(
             maxLines: 1,

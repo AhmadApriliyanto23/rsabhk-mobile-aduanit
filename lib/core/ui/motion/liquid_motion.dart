@@ -131,7 +131,7 @@ class LiquidContentTransition extends StatelessWidget {
           alignment: alignment,
           children: <Widget>[
             ...previousChildren,
-            ?currentChild,
+            if(currentChild!=null)currentChild,
           ],
         );
       },

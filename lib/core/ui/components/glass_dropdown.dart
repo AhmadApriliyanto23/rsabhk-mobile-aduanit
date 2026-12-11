@@ -341,7 +341,7 @@ class _GlassDropdownFieldState<T> extends State<GlassDropdownField<T>> {
                         alignment: Alignment.centerLeft,
                         children: [
                           ...previousChildren,
-                          ?currentChild,
+                          if (currentChild != null) currentChild,
                         ],
                       ),
                       child: Text(
@@ -550,7 +550,7 @@ class _GlassDropdownPopupRoute<T> extends PopupRoute<T> {
       padding: const EdgeInsets.all(6),
       shrinkWrap: true,
       itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 2),
+      separatorBuilder: (context, index) => const SizedBox(height: 2),
       itemBuilder: (context, index) {
         final item = items[index];
         final isSelected = item == selectedValue;
@@ -764,7 +764,7 @@ class GlassDropdownTrigger extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         children: [
                           ...previousChildren,
-                          ?currentChild,
+                          if(currentChild!=null) currentChild,
                         ],
                       ),
                       child: Text(

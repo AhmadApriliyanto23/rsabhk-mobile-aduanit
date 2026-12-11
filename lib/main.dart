@@ -17,15 +17,22 @@ Future<void> main() async {
 
 /// Ambil `api_aduan` dari Firestore (`mobile/mobile`) sebagai base URL API.
 ///
-/// Strategi: pakai cache dulu agar startup cepat & tetap jalan offline,
-/// lalu sinkronisasi terbaru di latar belakang (tidak memblokir [runApp]).
+/// Strategi: pakai cache dulu agar tetap jalan offline, lalu ambil nilai
+/// terbaru dari Firestore (dibatasi timeout agar startup tidak menggantung).
+/// Seluruh kegagalan di sini non-fatal: aplikasi jatuh ke [ApiConfig.baseUrl].
 Future<void> _loadApiAduan() async {
   final firestore = FirestoreService();
 
-  ApiConfig.setRemoteBaseUrl(await firestore.getCachedApiAduan());
+  try {
+    ApiConfig.setRemoteBaseUrl(await firestore.getCachedApiAduan());
+  } catch (error) {
+    debugPrint('Gagal membaca cache api_aduan: $error');
+  }
 
   try {
-    final apiAduan = await firestore.getApiAduan();
+    final apiAduan = await firestore.getApiAduan().timeout(
+      const Duration(seconds: 5),
+    );
     if (apiAduan != null) {
       ApiConfig.setRemoteBaseUrl(apiAduan);
     }
@@ -39,9 +46,7 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ProviderScope(
-      child: _ReqRsabApp(),
-    );
+    return const ProviderScope(child: _ReqRsabApp());
   }
 }
 

@@ -22,11 +22,40 @@ class ApiConfig {
   static String? _remoteBaseUrl;
 
   /// Dipanggil saat startup dengan nilai `api_aduan` dari Firestore.
+  ///
+  /// Nilai yang tidak valid (mis. tanpa host) diabaikan agar aplikasi tetap
+  /// memakai fallback, bukan crash saat [Dio] memvalidasi `baseUrl`.
   static void setRemoteBaseUrl(String? url) {
-    final normalized = url?.trim();
-    _remoteBaseUrl = (normalized == null || normalized.isEmpty)
-        ? null
-        : normalized.replaceFirst(RegExp(r'/$'), '');
+    final normalized = normalizeBaseUrl(url);
+    if (normalized == null && (url?.trim().isNotEmpty ?? false)) {
+      debugPrint('[ApiConfig] Base URL tidak valid, diabaikan: "$url"');
+    }
+    _remoteBaseUrl = normalized;
+  }
+
+  /// Normalisasi & validasi base URL.
+  ///
+  /// - Trim spasi & trailing slash.
+  /// - Tambahkan `http://` bila skema tidak ditulis
+  ///   (mis. `172.16.111.242:8000/api/v1`).
+  /// - Kembalikan `null` bila hasilnya tetap tidak punya host / skema http(s),
+  ///   karena [Dio] akan melempar `ArgumentError` untuk URL seperti itu.
+  static String? normalizeBaseUrl(String? url) {
+    var value = url?.trim() ?? '';
+    if (value.isEmpty) return null;
+
+    if (!RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(value)) {
+      value = 'http://$value';
+    }
+    value = value.replaceFirst(RegExp(r'/+$'), '');
+
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        uri.host.isEmpty ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
+    }
+    return value;
   }
 
   static String? get remoteBaseUrl => _remoteBaseUrl;
@@ -40,7 +69,8 @@ class ApiConfig {
   ///    - Android Emulator : http://10.0.2.2:8000/api/v1
   ///    - Web/iOS/Desktop  : http://127.0.0.1:8000/api/v1
   static String get baseUrl {
-    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+    final envBaseUrl = normalizeBaseUrl(_envBaseUrl);
+    if (envBaseUrl != null) return envBaseUrl;
     if (_remoteBaseUrl != null) return _remoteBaseUrl!;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000/api/v1';
@@ -108,13 +138,16 @@ class MobileApiClient {
     VoidCallback? onUnauthorized,
     int maxGetRetries = ApiConfig.maxGetRetries,
     bool enableDebugLogging = kDebugMode,
-  }) : _baseUri = Uri.parse(
-          '${(baseUrl ?? ApiConfig.baseUrl).replaceFirst(RegExp(r'/$'), '')}/',
-        ) {
-    _dio = dio ??
+  }) {
+    final finalBaseUrl =
+        '${(baseUrl ?? ApiConfig.baseUrl).replaceFirst(RegExp(r'/$'), '')}/';
+    if (enableDebugLogging) debugPrint('[API] Base URL: $finalBaseUrl');
+
+    _dio =
+        dio ??
         Dio(
           BaseOptions(
-            baseUrl: _baseUri.toString(),
+            baseUrl: finalBaseUrl,
             connectTimeout: ApiConfig.connectTimeout,
             sendTimeout: ApiConfig.sendTimeout,
             receiveTimeout: ApiConfig.receiveTimeout,
@@ -138,10 +171,7 @@ class MobileApiClient {
 
     if (maxGetRetries > 0) {
       _dio.interceptors.add(
-        _IdempotentRetryInterceptor(
-          dio: _dio,
-          maxRetries: maxGetRetries,
-        ),
+        _IdempotentRetryInterceptor(dio: _dio, maxRetries: maxGetRetries),
       );
     }
 
@@ -150,14 +180,15 @@ class MobileApiClient {
     }
   }
 
-  final Uri _baseUri;
   late final Dio _dio;
 
   /// Akses instance [Dio] untuk kebutuhan enterprise lanjutan (mis. SSL pinning).
   Dio get dio => _dio;
 
   Uri endpoint(String path, {Map<String, String>? query}) =>
-      _baseUri.resolve(path).replace(queryParameters: query);
+      Uri.parse(_dio.options.baseUrl)
+          .resolve(path)
+          .replace(queryParameters: query);
 
   Future<Map<String, dynamic>> get(
     String path, {
@@ -180,12 +211,16 @@ class MobileApiClient {
     String path,
     Map<String, dynamic> payload, {
     CancelToken? cancelToken,
+    Map<String, String>? headers,
   }) async {
     try {
       final response = await _dio.post<dynamic>(
         path,
         data: payload,
-        options: Options(contentType: Headers.jsonContentType),
+        options: Options(
+          contentType: Headers.jsonContentType,
+          headers: headers,
+        ),
         cancelToken: cancelToken,
       );
       return decodeResponse(response);
@@ -254,10 +289,7 @@ class MobileApiClient {
     }
 
     if (decoded is! Map) {
-      throw ApiException(
-        statusCode,
-        'Format respons server tidak valid.',
-      );
+      throw ApiException(statusCode, 'Format respons server tidak valid.');
     }
 
     return Map<String, dynamic>.from(decoded);
@@ -316,16 +348,18 @@ class MobileApiClient {
 }
 
 class _AuthInterceptor extends Interceptor {
-  _AuthInterceptor({
-    this.tokenProvider,
-    this.onUnauthorized,
-  });
+  _AuthInterceptor({this.tokenProvider, this.onUnauthorized});
 
   final String? Function()? tokenProvider;
   final VoidCallback? onUnauthorized;
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    // Header Authorization eksplisit (mis. saat logout) tidak ditimpa.
+    if (options.headers.containsKey('Authorization')) {
+      handler.next(options);
+      return;
+    }
     final token = tokenProvider?.call()?.trim();
     if (token != null && token.isNotEmpty) {
       options.headers['Authorization'] = 'Bearer $token';
@@ -346,10 +380,7 @@ class _AuthInterceptor extends Interceptor {
 /// sementara (timeout / connectionError). Request POST/PUT/DELETE tidak pernah
 /// di-retry untuk mencegah duplikasi tiket komplain atau permintaan.
 class _IdempotentRetryInterceptor extends Interceptor {
-  _IdempotentRetryInterceptor({
-    required this.dio,
-    required this.maxRetries,
-  });
+  _IdempotentRetryInterceptor({required this.dio, required this.maxRetries});
 
   final Dio dio;
   final int maxRetries;

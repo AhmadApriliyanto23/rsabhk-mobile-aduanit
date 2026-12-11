@@ -5,16 +5,19 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
-import 'package:req_rsab/services/api_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/network/api_client.dart';
+import 'package:req_rsab/features/ticket/data/ticket_models.dart';
 
-class CekStatusPage extends StatefulWidget {
+class CekStatusPage extends ConsumerStatefulWidget {
   const CekStatusPage({super.key});
 
   @override
-  State<CekStatusPage> createState() => _CekStatusPageState();
+  ConsumerState<CekStatusPage> createState() => _CekStatusPageState();
 }
 
-class _CekStatusPageState extends State<CekStatusPage> {
+class _CekStatusPageState extends ConsumerState<CekStatusPage> {
   final TextEditingController trackingController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -38,11 +41,15 @@ class _CekStatusPageState extends State<CekStatusPage> {
         late final TicketDetail result;
         late final String detectedType;
         try {
-          result = await ApiService.instance.getPermintaanStatus(code);
+          result = await ref
+              .read(ticketRepositoryProvider)
+              .getPermintaanStatus(code);
           detectedType = 'Permintaan';
         } on ApiException catch (e) {
           if (e.statusCode != 404) rethrow;
-          result = await ApiService.instance.getKomplainStatus(code);
+          result = await ref
+              .read(ticketRepositoryProvider)
+              .getKomplainStatus(code);
           detectedType = 'Komplain';
         }
         if (!mounted) return;
@@ -203,8 +210,8 @@ class _CekStatusPageState extends State<CekStatusPage> {
                         // Input & Submit Button
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final largeText = MediaQuery.textScalerOf(context)
-                                    .scale(14) >
+                            final largeText =
+                                MediaQuery.textScalerOf(context).scale(14) >
                                 16.8;
                             if (constraints.maxWidth < 340 || largeText) {
                               return Column(
@@ -245,14 +252,12 @@ class _CekStatusPageState extends State<CekStatusPage> {
                         ),
                       )
                     : (searchedCode != null && ticketDetail != null)
-                        ? Padding(
-                            key: ValueKey('tracking-result-$searchedCode'),
-                            padding: const EdgeInsets.only(top: 20),
-                            child: buildTrackingResultCard(),
-                          )
-                        : const SizedBox.shrink(
-                            key: ValueKey('tracking-idle'),
-                          ),
+                    ? Padding(
+                        key: ValueKey('tracking-result-$searchedCode'),
+                        padding: const EdgeInsets.only(top: 20),
+                        child: buildTrackingResultCard(),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('tracking-idle')),
               ),
 
               const SizedBox(height: 28),
@@ -313,10 +318,11 @@ class _CekStatusPageState extends State<CekStatusPage> {
     final accent = DashboardV2Tokens.primaryIcon(context);
     final statusText = isDummy
         ? 'Sedang Diproses'
-        : _ticketValue(
-            const ['status', 'status_name', 'nama_status'],
-            'Status tidak tersedia',
-          );
+        : _ticketValue(const [
+            'status',
+            'status_name',
+            'nama_status',
+          ], 'Status tidak tersedia');
 
     return GlassCard(
       quality: GlassQuality.fallback,
@@ -374,8 +380,11 @@ class _CekStatusPageState extends State<CekStatusPage> {
             'Tanggal Pengajuan',
             isDummy
                 ? '20-11-2026'
-                : _ticketValue(
-                    const ['created_at', 'tanggal', 'tanggal_pengajuan']),
+                : _ticketValue(const [
+                    'created_at',
+                    'tanggal',
+                    'tanggal_pengajuan',
+                  ]),
           ),
           const SizedBox(height: 12),
           buildInfoRow(
@@ -416,25 +425,22 @@ class _CekStatusPageState extends State<CekStatusPage> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Icon(
-                  Icons.history_rounded,
-                  size: 18,
-                  color: accent,
-                ),
+                Icon(Icons.history_rounded, size: 18, color: accent),
                 const SizedBox(width: 8),
                 Text(
                   'Histori Tiket',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: DashboardV2Tokens.primaryText(context),
-                      ),
+                    fontWeight: FontWeight.w700,
+                    color: DashboardV2Tokens.primaryText(context),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             ...ticketDetail!.history.asMap().entries.map((entry) {
               final item = entry.value;
-              final status = item['status'] ??
+              final status =
+                  item['status'] ??
                   item['status_name'] ??
                   item['nama_status'] ??
                   'Pembaruan';
@@ -447,12 +453,14 @@ class _CekStatusPageState extends State<CekStatusPage> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: (isDark ? Colors.white : Colors.white)
-                        .withValues(alpha: isDark ? 0.08 : 0.72),
+                    color: (isDark ? Colors.white : Colors.white).withValues(
+                      alpha: isDark ? 0.08 : 0.72,
+                    ),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: (isDark ? Colors.white : Colors.white)
-                          .withValues(alpha: isDark ? 0.16 : 0.90),
+                      color: (isDark ? Colors.white : Colors.white).withValues(
+                        alpha: isDark ? 0.16 : 0.90,
+                      ),
                     ),
                   ),
                   child: Row(
@@ -504,7 +512,9 @@ class _CekStatusPageState extends State<CekStatusPage> {
                                 note.toString(),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: DashboardV2Tokens.subtitleText(context),
+                                  color: DashboardV2Tokens.subtitleText(
+                                    context,
+                                  ),
                                 ),
                               ),
                             ],

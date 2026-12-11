@@ -9,16 +9,19 @@ import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
-import 'package:req_rsab/services/api_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/network/api_client.dart';
+import 'package:req_rsab/features/ticket/data/ticket_models.dart';
 
-class RequestFormPage extends StatefulWidget {
+class RequestFormPage extends ConsumerStatefulWidget {
   const RequestFormPage({super.key});
 
   @override
-  State<RequestFormPage> createState() => _RequestFormPageState();
+  ConsumerState<RequestFormPage> createState() => _RequestFormPageState();
 }
 
-class _RequestFormPageState extends State<RequestFormPage> {
+class _RequestFormPageState extends ConsumerState<RequestFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController namaController = TextEditingController();
@@ -132,7 +135,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   Future<void> _loadOptions() async {
     try {
-      final options = await ApiService.instance.getOptions();
+      final options = await ref.read(ticketRepositoryProvider).getOptions();
       if (!mounted) return;
       setState(() {
         _apiUnits = options.units;
@@ -231,30 +234,34 @@ class _RequestFormPageState extends State<RequestFormPage> {
       final TicketResult result;
 
       if (selectedFiles.isNotEmpty) {
-        result = await ApiService.instance.submitPermintaanWithFiles(
-          unitKerja: selectedUnit!,
-          unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
-              ? unitLainnyaController.text.trim()
-              : null,
-          permintaan: selectedPermintaan!,
-          pic: namaController.text.trim(),
-          email: emailController.text.trim(),
-          noTelpon: teleponController.text.trim(),
-          keterangan: keteranganController.text.trim(),
-          files: selectedFiles,
-        );
+        result = await ref
+            .read(ticketRepositoryProvider)
+            .submitPermintaanWithFiles(
+              unitKerja: selectedUnit!,
+              unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
+                  ? unitLainnyaController.text.trim()
+                  : null,
+              permintaan: selectedPermintaan!,
+              pic: namaController.text.trim(),
+              email: emailController.text.trim(),
+              noTelpon: teleponController.text.trim(),
+              keterangan: keteranganController.text.trim(),
+              files: selectedFiles,
+            );
       } else {
-        result = await ApiService.instance.submitPermintaan(
-          unitKerja: selectedUnit!,
-          unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
-              ? unitLainnyaController.text.trim()
-              : null,
-          permintaan: selectedPermintaan!,
-          pic: namaController.text.trim(),
-          email: emailController.text.trim(),
-          noTelpon: teleponController.text.trim(),
-          keterangan: keteranganController.text.trim(),
-        );
+        result = await ref
+            .read(ticketRepositoryProvider)
+            .submitPermintaan(
+              unitKerja: selectedUnit!,
+              unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
+                  ? unitLainnyaController.text.trim()
+                  : null,
+              permintaan: selectedPermintaan!,
+              pic: namaController.text.trim(),
+              email: emailController.text.trim(),
+              noTelpon: teleponController.text.trim(),
+              keterangan: keteranganController.text.trim(),
+            );
       }
 
       if (!mounted) return;
@@ -297,9 +304,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                     'Simpan nomor tiket untuk cek status permintaan.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
+                      color: Theme.of(context).colorScheme.onSurface
                           .withValues(alpha: 0.6),
                     ),
                   ),
@@ -359,9 +364,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
   @override
   Widget build(BuildContext context) {
     return GlassScaffold(
-      appBar: const GlassAppBar(
-        title: Text('Request Permintaan Baru'),
-      ),
+      appBar: const GlassAppBar(title: Text('Request Permintaan Baru')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -460,15 +463,18 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                 });
                               }
                             },
-                            decoration: inputDecoration(
-                              'Pilih Unit Kerja',
-                              Icons.business_rounded,
-                            ).copyWith(
-                              suffixIcon: Icon(
-                                Icons.arrow_drop_down_rounded,
-                                color: DashboardV2Tokens.primaryIcon(context),
-                              ),
-                            ),
+                            decoration:
+                                inputDecoration(
+                                  'Pilih Unit Kerja',
+                                  Icons.business_rounded,
+                                ).copyWith(
+                                  suffixIcon: Icon(
+                                    Icons.arrow_drop_down_rounded,
+                                    color: DashboardV2Tokens.primaryIcon(
+                                      context,
+                                    ),
+                                  ),
+                                ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Unit kerja wajib dipilih';
@@ -722,9 +728,10 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                           style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            color: DashboardV2Tokens.primaryText(
-                                              context,
-                                            ),
+                                            color:
+                                                DashboardV2Tokens.primaryText(
+                                                  context,
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -734,8 +741,8 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                             fontSize: 11,
                                             color:
                                                 DashboardV2Tokens.chevronColor(
-                                              context,
-                                            ),
+                                                  context,
+                                                ),
                                           ),
                                         ),
                                       ],
@@ -781,11 +788,14 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                 MediaQuery.textScalerOf(context).scale(14) > 18;
                             final captchaDisplay = Container(
                               constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.only(left: 14, right: 4),
+                              padding: const EdgeInsets.only(
+                                left: 14,
+                                right: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF131A29)
-                                        .withValues(alpha: 0.78)
+                                          .withValues(alpha: 0.78)
                                     : Colors.white.withValues(alpha: 0.84),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
@@ -827,8 +837,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                             LiquidHaptics.selection();
                                             generateCaptcha(animate: true);
                                           },
-                                          borderRadius:
-                                              BorderRadius.circular(24),
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
                                           child: ConstrainedBox(
                                             constraints: const BoxConstraints(
                                               minWidth: 48,
@@ -847,8 +858,10 @@ class _RequestFormPageState extends State<RequestFormPage> {
                                                 child: Icon(
                                                   Icons.refresh_rounded,
                                                   size: 18,
-                                                  color: DashboardV2Tokens
-                                                      .primaryIcon(context),
+                                                  color:
+                                                      DashboardV2Tokens.primaryIcon(
+                                                        context,
+                                                      ),
                                                 ),
                                               ),
                                             ),
@@ -1049,10 +1062,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                           color: DashboardV2Tokens.chevronColor(context),
                           fontSize: 14,
                         ),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          color: accent,
-                        ),
+                        prefixIcon: Icon(Icons.search_rounded, color: accent),
                         filled: true,
                         fillColor: isDark
                             ? const Color(0xFF131A29).withValues(alpha: 0.78)
@@ -1066,8 +1076,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
                           borderSide: BorderSide(
                             color: isDark
                                 ? Colors.white.withValues(alpha: 0.22)
-                                : DashboardV2Tokens.textPrimary
-                                    .withValues(alpha: 0.14),
+                                : DashboardV2Tokens.textPrimary.withValues(
+                                    alpha: 0.14,
+                                  ),
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
@@ -1075,8 +1086,9 @@ class _RequestFormPageState extends State<RequestFormPage> {
                           borderSide: BorderSide(
                             color: isDark
                                 ? Colors.white.withValues(alpha: 0.22)
-                                : DashboardV2Tokens.textPrimary
-                                    .withValues(alpha: 0.14),
+                                : DashboardV2Tokens.textPrimary.withValues(
+                                    alpha: 0.14,
+                                  ),
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
@@ -1111,10 +1123,11 @@ class _RequestFormPageState extends State<RequestFormPage> {
                           itemCount: filteredList.length,
                           separatorBuilder: (context, index) => Divider(
                             height: 1,
-                            color: (isDark
-                                    ? Colors.white
-                                    : DashboardV2Tokens.textPrimary)
-                                .withValues(alpha: 0.08),
+                            color:
+                                (isDark
+                                        ? Colors.white
+                                        : DashboardV2Tokens.textPrimary)
+                                    .withValues(alpha: 0.08),
                           ),
                           itemBuilder: (context, index) {
                             final unit = filteredList[index];

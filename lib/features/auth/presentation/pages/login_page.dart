@@ -9,16 +9,16 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
-import 'package:req_rsab/services/api_service.dart';
+import 'package:req_rsab/core/network/api_client.dart';
 
-class LoginPage extends StatefulWidget {
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController unitController = TextEditingController();
@@ -51,9 +51,7 @@ class _LoginPageState extends State<LoginPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (GoRouter.maybeOf(context) != null) {
-        ProviderScope.containerOf(context, listen: false)
-            .read(authSessionProvider.notifier)
-            .restoreSession();
+        ref.read(authSessionProvider.notifier).restoreSession();
       }
     });
   }
@@ -94,10 +92,9 @@ class _LoginPageState extends State<LoginPage> {
     DateTime? expiresAt;
 
     try {
-      final user = await ApiService.instance.login(
-        username: username,
-        password: password,
-      );
+      final user = await ref
+          .read(authRepositoryProvider)
+          .login(username: username, password: password);
       isAdmin = user.isAdmin;
       displayName = user.name.isNotEmpty ? user.name : user.username;
       email = user.email;
@@ -129,7 +126,8 @@ class _LoginPageState extends State<LoginPage> {
       setState(() => _isLoading = false);
       showGlassSnackBar(
         context,
-        message: 'Tidak dapat terhubung ke server. Periksa koneksi jaringan Anda.',
+        message:
+            'Tidak dapat terhubung ke server. Periksa koneksi jaringan Anda.',
         backgroundColor: LiquidGlassTokens.accentRed,
         icon: Icons.cloud_off_rounded,
       );
@@ -140,8 +138,6 @@ class _LoginPageState extends State<LoginPage> {
     setState(() {
       _isLoading = false;
     });
-
-    ApiService.instance.setAuthToken(token);
     LiquidHaptics.confirm();
     showGlassSnackBar(
       context,
@@ -155,7 +151,7 @@ class _LoginPageState extends State<LoginPage> {
 
     // Masuk otomatis ke AdminDashboardPage atau HomePage sesuai role akun
     if (GoRouter.maybeOf(context) != null) {
-      ProviderScope.containerOf(context, listen: false)
+      ref
           .read(authSessionProvider.notifier)
           .signIn(
             username: username,
@@ -222,7 +218,9 @@ class _LoginPageState extends State<LoginPage> {
                                       horizontal: 16,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.90),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.90,
+                                      ),
                                       borderRadius: BorderRadius.circular(28),
                                       border: Border.all(
                                         color: Colors.white.withValues(
@@ -245,16 +243,13 @@ class _LoginPageState extends State<LoginPage> {
                                           semanticLabel:
                                               'Logo Kemenkes RSAB Harapan Kita',
                                           fit: BoxFit.contain,
-                                          errorBuilder: (
-                                            context,
-                                            error,
-                                            stackTrace,
-                                          ) {
-                                            return const SizedBox(
-                                              width: 96,
-                                              height: 38,
-                                            );
-                                          },
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                                return const SizedBox(
+                                                  width: 96,
+                                                  height: 38,
+                                                );
+                                              },
                                         ),
                                       ),
                                     ),
@@ -283,7 +278,9 @@ class _LoginPageState extends State<LoginPage> {
                                   style: TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
-                                    color: DashboardV2Tokens.primaryText(context),
+                                    color: DashboardV2Tokens.primaryText(
+                                      context,
+                                    ),
                                     letterSpacing: -0.4,
                                   ),
                                   textAlign: TextAlign.center,
@@ -295,7 +292,9 @@ class _LoginPageState extends State<LoginPage> {
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,
-                                  color: DashboardV2Tokens.subtitleText(context),
+                                  color: DashboardV2Tokens.subtitleText(
+                                    context,
+                                  ),
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -350,12 +349,12 @@ class _LoginPageState extends State<LoginPage> {
                                       ),
                                       transitionBuilder: (child, anim) =>
                                           ScaleTransition(
-                                        scale: anim,
-                                        child: FadeTransition(
-                                          opacity: anim,
-                                          child: child,
-                                        ),
-                                      ),
+                                            scale: anim,
+                                            child: FadeTransition(
+                                              opacity: anim,
+                                              child: child,
+                                            ),
+                                          ),
                                       child: Icon(
                                         _obscurePassword
                                             ? Icons.visibility_off_outlined
@@ -425,12 +424,11 @@ class _LoginPageState extends State<LoginPage> {
                                                             .shrinkWrap,
                                                     visualDensity:
                                                         VisualDensity.compact,
-                                                    shape:
-                                                        RoundedRectangleBorder(
+                                                    shape: RoundedRectangleBorder(
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                        6,
-                                                      ),
+                                                            6,
+                                                          ),
                                                     ),
                                                     onChanged: (val) {
                                                       LiquidHaptics.selection();
@@ -447,8 +445,10 @@ class _LoginPageState extends State<LoginPage> {
                                                   style: TextStyle(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w500,
-                                                    color: DashboardV2Tokens
-                                                        .subtitleText(context),
+                                                    color:
+                                                        DashboardV2Tokens.subtitleText(
+                                                          context,
+                                                        ),
                                                   ),
                                                 ),
                                               ],
@@ -464,8 +464,7 @@ class _LoginPageState extends State<LoginPage> {
                                         LiquidHaptics.tap();
                                         showGlassSnackBar(
                                           context,
-                                          message:
-                                              'Silakan hubungi administrator IT untuk reset password.',
+                                          message: 'Silakan hubungi administrator IT untuk reset password.',
                                           icon: Icons.info_outline_rounded,
                                         );
                                       },

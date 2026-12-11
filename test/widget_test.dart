@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
-import 'package:req_rsab/services/api_service.dart';
+import 'package:req_rsab/features/ticket/data/ticket_models.dart';
 
 void main() {
   test('FormOptions extracts unit names from API objects', () {
@@ -23,7 +24,9 @@ void main() {
   });
 
   testWidgets('CekStatusPage render test', (WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(home: CekStatusPage()));
+    await tester.pumpWidget(
+      ProviderScope(child: const MaterialApp(home: CekStatusPage())),
+    );
 
     expect(find.text('Cek Status Tiket'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
@@ -32,7 +35,9 @@ void main() {
   });
 
   testWidgets('KomplainFormPage render test', (WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(home: KomplainFormPage()));
+    await tester.pumpWidget(
+      ProviderScope(child: const MaterialApp(home: KomplainFormPage())),
+    );
 
     expect(find.text('Form Komplain IT'), findsOneWidget);
     expect(find.text('Hardware'), findsOneWidget);
@@ -51,7 +56,9 @@ void main() {
           widget is RichText && widget.text.toPlainText().contains(text),
     );
 
-    await tester.pumpWidget(const MaterialApp(home: KomplainFormPage()));
+    await tester.pumpWidget(
+      ProviderScope(child: const MaterialApp(home: KomplainFormPage())),
+    );
 
     expect(label('Unit Kerja'), findsOneWidget);
     expect(label('Ruangan'), findsOneWidget);
@@ -75,7 +82,9 @@ void main() {
   testWidgets('Komplain phone number input is limited to 13 digits', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: KomplainFormPage()));
+    await tester.pumpWidget(
+      ProviderScope(child: const MaterialApp(home: KomplainFormPage())),
+    );
 
     final phoneField = find.byKey(const ValueKey('complaint-phone'));
     await tester.ensureVisible(phoneField);
@@ -89,7 +98,9 @@ void main() {
   });
 
   testWidgets('RequestFormPage render test', (WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(home: RequestFormPage()));
+    await tester.pumpWidget(
+      ProviderScope(child: const MaterialApp(home: RequestFormPage())),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Form Permintaan Layanan IT'), findsOneWidget);
@@ -100,7 +111,9 @@ void main() {
   });
 
   testWidgets('DashboardReqPage render test', (WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(home: DashboardReqPage()));
+    await tester.pumpWidget(
+      ProviderScope(child: const MaterialApp(home: DashboardReqPage())),
+    );
 
     expect(find.text('Daftar Komplain IT'), findsWidgets);
     expect(find.byType(Image), findsWidgets);
@@ -115,7 +128,9 @@ void main() {
   });
 
   testWidgets('LoginPage render test', (WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(home: LoginPage()));
+    await tester.pumpWidget(
+      ProviderScope(child: const MaterialApp(home: LoginPage())),
+    );
 
     expect(find.text('Masuk ke Sistem'), findsOneWidget);
     expect(find.text('Nama Unit'), findsOneWidget);

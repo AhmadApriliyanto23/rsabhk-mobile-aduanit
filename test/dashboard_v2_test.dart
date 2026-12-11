@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
@@ -74,11 +75,13 @@ void main() {
     'AuroraBackground renders 6 static radial orbs and disables them on highContrast',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844)),
-            child: AuroraBackground(child: SizedBox.shrink()),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const MediaQuery(
+              data: MediaQueryData(size: Size(390, 844)),
+              child: AuroraBackground(child: SizedBox.shrink()),
+            ),
           ),
         ),
       );
@@ -95,11 +98,13 @@ void main() {
       expect(orbFinder, findsNWidgets(6));
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844), highContrast: true),
-            child: AuroraBackground(child: SizedBox.shrink()),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const MediaQuery(
+              data: MediaQueryData(size: Size(390, 844), highContrast: true),
+              child: AuroraBackground(child: SizedBox.shrink()),
+            ),
           ),
         ),
       );
@@ -111,9 +116,11 @@ void main() {
     'HomePage v2 enforces exact 3 active BackdropFilters and 0 in fallback modes',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const HomePage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const HomePage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
@@ -122,11 +129,13 @@ void main() {
 
       // Reduce Transparency / High Contrast
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const MediaQuery(
-            data: MediaQueryData(accessibleNavigation: true),
-            child: HomePage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const MediaQuery(
+              data: MediaQueryData(accessibleNavigation: true),
+              child: HomePage(),
+            ),
           ),
         ),
       );
@@ -138,9 +147,11 @@ void main() {
       addTearDown(() => GlassSurface.lowEndFallbackMode = false);
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const HomePage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const HomePage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
@@ -160,14 +171,16 @@ void main() {
         addTearDown(tester.view.reset);
 
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: MediaQuery(
-              data: MediaQueryData(
-                size: viewport.$1,
-                textScaler: TextScaler.linear(viewport.$2),
+          ProviderScope(
+            child: MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: viewport.$1,
+                  textScaler: TextScaler.linear(viewport.$2),
+                ),
+                child: const HomePage(),
               ),
-              child: const HomePage(),
             ),
           ),
         );
@@ -179,16 +192,20 @@ void main() {
       final imageWidget = tester.widget<Image>(find.byType(Image).first);
       expect(imageWidget.fit, BoxFit.contain);
       expect(imageWidget.semanticLabel, 'Logo Kemenkes RSAB Harapan Kita');
-      expect(find.bySemanticsLabel('Logo Kemenkes RSAB Harapan Kita'),
-          findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Logo Kemenkes RSAB Harapan Kita'),
+        findsOneWidget,
+      );
 
       // Geometry checks on standard 390x844
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const HomePage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const HomePage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
@@ -205,9 +222,7 @@ void main() {
       );
       expect(primaryCardRect.height, greaterThanOrEqualTo(104.0));
 
-      for (final menuTitle in const [
-        'Dashboard Permintaan',
-      ]) {
+      for (final menuTitle in const ['Dashboard Permintaan']) {
         final cardRect = tester.getRect(
           find.ancestor(
             of: find.text(menuTitle),
@@ -233,11 +248,13 @@ void main() {
       for (final screen in screens) {
         for (final isDark in [false, true]) {
           await tester.pumpWidget(
-            MaterialApp(
-              theme: LiquidGlassTheme.light(),
-              darkTheme: LiquidGlassTheme.dark(),
-              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-              home: screen,
+            ProviderScope(
+              child: MaterialApp(
+                theme: LiquidGlassTheme.light(),
+                darkTheme: LiquidGlassTheme.dark(),
+                themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+                home: screen,
+              ),
             ),
           );
           await tester.pump(const Duration(milliseconds: 350));
@@ -256,9 +273,11 @@ void main() {
           MediaQueryData(accessibleNavigation: true),
         ]) {
           await tester.pumpWidget(
-            MaterialApp(
-              theme: LiquidGlassTheme.light(),
-              home: MediaQuery(data: mq, child: screen),
+            ProviderScope(
+              child: MaterialApp(
+                theme: LiquidGlassTheme.light(),
+                home: MediaQuery(data: mq, child: screen),
+              ),
             ),
           );
           await tester.pump(const Duration(milliseconds: 350));
@@ -273,28 +292,32 @@ void main() {
     (WidgetTester tester) async {
       for (final disableAnimations in [false, true]) {
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: MediaQuery(
-              data: MediaQueryData(disableAnimations: disableAnimations),
-              child: Scaffold(
-                body: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      LiquidFocusGlow(
-                        child: TextFormField(
-                          decoration: const InputDecoration(hintText: 'Fokus'),
+          ProviderScope(
+            child: MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              home: MediaQuery(
+                data: MediaQueryData(disableAnimations: disableAnimations),
+                child: Scaffold(
+                  body: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        LiquidFocusGlow(
+                          child: TextFormField(
+                            decoration: const InputDecoration(
+                              hintText: 'Fokus',
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      LiquidTapScale(
-                        child: ElevatedButton(
-                          onPressed: () {},
-                          child: const Text('Tekan'),
+                        const SizedBox(height: 12),
+                        LiquidTapScale(
+                          child: ElevatedButton(
+                            onPressed: () {},
+                            child: const Text('Tekan'),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -306,8 +329,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
-        final gesture =
-            await tester.startGesture(tester.getCenter(find.text('Tekan')));
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Tekan')),
+        );
         await tester.pump(const Duration(milliseconds: 50));
         await gesture.up();
         await tester.pumpAndSettle();
@@ -321,9 +345,11 @@ void main() {
     'LoginPage routes Admin account automatically to AdminDashboardPage without manual role switcher',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const LoginPage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const LoginPage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
@@ -356,9 +382,11 @@ void main() {
     'AdminDashboardPage filters tabs and executes Tindak Lanjut workflow cleanly',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const AdminDashboardPage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const AdminDashboardPage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 400));
@@ -454,11 +482,13 @@ void main() {
     (WidgetTester tester) async {
       for (final isDark in [false, true]) {
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            darkTheme: LiquidGlassTheme.dark(),
-            themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-            home: const AdminDashboardPage(),
+          ProviderScope(
+            child: MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              darkTheme: LiquidGlassTheme.dark(),
+              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+              home: const AdminDashboardPage(),
+            ),
           ),
         );
         await tester.pump(const Duration(milliseconds: 350));
@@ -474,9 +504,11 @@ void main() {
       ]) {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: MediaQuery(data: mq, child: const AdminDashboardPage()),
+          ProviderScope(
+            child: MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              home: MediaQuery(data: mq, child: const AdminDashboardPage()),
+            ),
           ),
         );
         await tester.pump(const Duration(milliseconds: 350));
@@ -489,14 +521,16 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const MediaQuery(
-            data: MediaQueryData(
-              size: Size(360, 800),
-              textScaler: TextScaler.linear(1.5),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const MediaQuery(
+              data: MediaQueryData(
+                size: Size(360, 800),
+                textScaler: TextScaler.linear(1.5),
+              ),
+              child: AdminDashboardPage(),
             ),
-            child: AdminDashboardPage(),
           ),
         ),
       );
@@ -510,9 +544,11 @@ void main() {
     'HomePage logout button returns to LoginPage for switching between User and Admin',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const HomePage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const HomePage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));

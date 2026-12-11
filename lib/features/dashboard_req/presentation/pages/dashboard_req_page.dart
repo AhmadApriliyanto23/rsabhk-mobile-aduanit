@@ -8,17 +8,20 @@ import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
-import 'package:req_rsab/services/api_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/network/api_client.dart';
+import 'package:req_rsab/features/ticket/data/ticket_models.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 
-class DashboardReqPage extends StatefulWidget {
+class DashboardReqPage extends ConsumerStatefulWidget {
   const DashboardReqPage({super.key});
 
   @override
-  State<DashboardReqPage> createState() => _DashboardReqPageState();
+  ConsumerState<DashboardReqPage> createState() => _DashboardReqPageState();
 }
 
-class _DashboardReqPageState extends State<DashboardReqPage> {
+class _DashboardReqPageState extends ConsumerState<DashboardReqPage> {
   final TextEditingController namaController = TextEditingController();
   DateTime? tanggalAwal;
   DateTime? tanggalAkhir;
@@ -170,7 +173,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
 
   Future<void> _loadRemoteData() async {
     try {
-      final options = await ApiService.instance.getOptions();
+      final options = await ref.read(ticketRepositoryProvider).getOptions();
       if (mounted) {
         setState(() {
           _apiStatuses
@@ -199,23 +202,26 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
       _isLoadingTickets = true;
     });
     try {
-      final result = await ApiService.instance.getKomplainList(
-        search: queryNama.isEmpty ? null : queryNama,
-        statusId: selectedStatusId,
-        unitKerja: selectedRuangan == null || selectedRuangan == 'Semua Ruangan'
-            ? null
-            : selectedRuangan,
-        tanggalAwal: dateStart,
-        tanggalAkhir: dateEnd,
-        page: 1,
-        perPage: 50,
-      );
+      final result = await ref
+          .read(ticketRepositoryProvider)
+          .getKomplainList(
+            search: queryNama.isEmpty ? null : queryNama,
+            statusId: selectedStatusId,
+            unitKerja:
+                selectedRuangan == null || selectedRuangan == 'Semua Ruangan'
+                ? null
+                : selectedRuangan,
+            tanggalAwal: dateStart,
+            tanggalAkhir: dateEnd,
+            page: 1,
+            perPage: 50,
+          );
       final items = result.items.map(_toTableItem).toList();
 
       // Sertakan tiket dari tabel `permintaans` (GET /api/v1/dashboard) agar
       // tiket yang baru disubmit lewat Form Permintaan IT juga tampil di sini.
       try {
-        final dash = await ApiService.instance.getDashboard();
+        final dash = await ref.read(ticketRepositoryProvider).getDashboard();
         final rawPermintaans = dash.raw['latest_permintaans'];
         if (rawPermintaans is List) {
           for (final entry in rawPermintaans) {
@@ -224,7 +230,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
             final ticketNo = raw['ticket_no']?.toString() ?? '-';
             final nama = raw['pic']?.toString() ?? '-';
             final unit = raw['unit_kerja']?.toString() ?? '-';
-            final statusText = (raw['status']?.toString().trim().isNotEmpty ?? false)
+            final statusText =
+                (raw['status']?.toString().trim().isNotEmpty ?? false)
                 ? raw['status'].toString().trim()
                 : _statusLabelFromId(raw['status_id']);
 
@@ -252,7 +259,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
               'namaPengusul': nama,
               'ruangan': unit,
               'kategori': raw['permintaan']?.toString() ?? 'Permintaan IT',
-              'kerusakan': raw['permintaan']?.toString() ?? 'Permintaan Layanan IT',
+              'kerusakan':
+                  raw['permintaan']?.toString() ?? 'Permintaan Layanan IT',
               'teknisi': '-',
               'status': statusText,
               'tanggal': _parseApiDate(rawDate),
@@ -316,9 +324,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     final iso = DateTime.tryParse(trimmed);
     if (iso != null) return iso;
     // Format DD-MM-YYYY (opsional HH:mm) dari Laravel Asia/Jakarta
-    final dmy = RegExp(
-      r'^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}))?',
-    ).firstMatch(trimmed);
+    final dmy = RegExp(r'^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}))?')
+        .firstMatch(trimmed);
     if (dmy != null) {
       final day = int.tryParse(dmy.group(1)!) ?? 1;
       final month = int.tryParse(dmy.group(2)!) ?? 1;
@@ -510,8 +517,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
     final ticketNo = item['noTiket'].toString();
     final isPermintaan = item['jenis'] == 'Permintaan';
     final detailFuture = isPermintaan
-        ? ApiService.instance.getPermintaanStatus(ticketNo)
-        : ApiService.instance.getKomplainStatus(ticketNo);
+        ? ref.read(ticketRepositoryProvider).getPermintaanStatus(ticketNo)
+        : ref.read(ticketRepositoryProvider).getKomplainStatus(ticketNo);
     showGlassDialog(
       context: context,
       title: Text(item['noTiket'].toString()),
@@ -538,9 +545,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const SizedBox(
               height: 120,
-              child: Center(
-                child: CircularProgressIndicator(),
-              ),
+              child: Center(child: CircularProgressIndicator()),
             );
           }
 
@@ -578,9 +583,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                 ),
                 buildDetailRow(
                   'Kerusakan',
-                  read(const [
-                    'kerusakan',
-                  ], item['kerusakan'].toString()),
+                  read(const ['kerusakan'], item['kerusakan'].toString()),
                 ),
                 buildDetailRow(
                   'Teknisi',
@@ -606,9 +609,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                 ),
                 buildDetailRow(
                   'Keterangan',
-                  read(const [
-                    'keterangan',
-                  ], item['keterangan'].toString()),
+                  read(const ['keterangan'], item['keterangan'].toString()),
                 ),
                 if (snapshot.data?.history.isNotEmpty ?? false) ...[
                   const Divider(height: 24),
@@ -618,7 +619,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                   ),
                   const SizedBox(height: 8),
                   ...snapshot.data!.history.map((entry) {
-                    final status = entry['status'] ??
+                    final status =
+                        entry['status'] ??
                         entry['status_name'] ??
                         entry['nama_status'] ??
                         'Pembaruan';
@@ -641,10 +643,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
         },
       ),
       actions: [
-        GlassButton(
-          onPressed: () => Navigator.pop(context),
-          label: 'Tutup',
-        ),
+        GlassButton(onPressed: () => Navigator.pop(context), label: 'Tutup'),
       ],
     );
   }
@@ -679,9 +678,7 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
   @override
   Widget build(BuildContext context) {
     return GlassScaffold(
-      appBar: const GlassAppBar(
-        title: Text('Daftar Komplain IT'),
-      ),
+      appBar: const GlassAppBar(title: Text('Daftar Komplain IT')),
       body: SafeArea(
         child: RefreshIndicator.adaptive(
           onRefresh: () => applyFilter(),
@@ -693,18 +690,16 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Header Logo & Judul
-                LiquidStaggeredEntrance(
-                  index: 0,
-                  child: buildHeaderLogo(),
-                ),
+                LiquidStaggeredEntrance(index: 0, child: buildHeaderLogo()),
 
                 if (_optionsError != null || _ticketError != null) ...[
                   const SizedBox(height: 12),
                   GlassCard(
                     quality: GlassQuality.fallback,
                     borderRadius: BorderRadius.circular(20),
-                    borderColor:
-                        LiquidGlassTokens.accentRed.withValues(alpha: 0.35),
+                    borderColor: LiquidGlassTokens.accentRed.withValues(
+                      alpha: 0.35,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 10,
@@ -719,9 +714,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            [_optionsError, _ticketError]
-                                .whereType<String>()
-                                .join('\n'),
+                            [
+                              _optionsError,
+                              _ticketError,
+                            ].whereType<String>().join('\n'),
                             style: const TextStyle(
                               color: LiquidGlassTokens.accentRed,
                               fontSize: 12,
@@ -744,18 +740,12 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                 const SizedBox(height: 16),
 
                 // Filter Card
-                LiquidStaggeredEntrance(
-                  index: 1,
-                  child: buildFilterCard(),
-                ),
+                LiquidStaggeredEntrance(index: 1, child: buildFilterCard()),
 
                 const SizedBox(height: 16),
 
                 // Tabel Data Komplain
-                LiquidStaggeredEntrance(
-                  index: 2,
-                  child: buildTableCard(),
-                ),
+                LiquidStaggeredEntrance(index: 2, child: buildTableCard()),
                 const SizedBox(height: 24),
               ],
             ),
@@ -896,14 +886,15 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                             decoration: BoxDecoration(
                               color: isDark
                                   ? const Color(0xFF131A29)
-                                      .withValues(alpha: 0.78)
+                                        .withValues(alpha: 0.78)
                                   : Colors.white.withValues(alpha: 0.86),
                               borderRadius: filterFieldRadius,
                               border: Border.all(
                                 color: isDark
                                     ? Colors.white.withValues(alpha: 0.22)
-                                    : DashboardV2Tokens.textPrimary
-                                        .withValues(alpha: 0.14),
+                                    : DashboardV2Tokens.textPrimary.withValues(
+                                        alpha: 0.14,
+                                      ),
                               ),
                             ),
                             child: Row(
@@ -964,14 +955,15 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                             decoration: BoxDecoration(
                               color: isDark
                                   ? const Color(0xFF131A29)
-                                      .withValues(alpha: 0.78)
+                                        .withValues(alpha: 0.78)
                                   : Colors.white.withValues(alpha: 0.86),
                               borderRadius: filterFieldRadius,
                               border: Border.all(
                                 color: isDark
                                     ? Colors.white.withValues(alpha: 0.22)
-                                    : DashboardV2Tokens.textPrimary
-                                        .withValues(alpha: 0.14),
+                                    : DashboardV2Tokens.textPrimary.withValues(
+                                        alpha: 0.14,
+                                      ),
                               ),
                             ),
                             child: Row(
@@ -1161,8 +1153,10 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: const Text(
                       'Buat Baru',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: LiquidGlassTokens.accentGreenAccessible,
@@ -1278,7 +1272,8 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                               DataCell(Text('11/20/2026')),
                               DataCell(Text('Keterangan singkat')),
                               DataCell(
-                                  Icon(Icons.remove_red_eye_outlined, size: 18)),
+                                Icon(Icons.remove_red_eye_outlined, size: 18),
+                              ),
                             ],
                           );
                         }),
@@ -1286,237 +1281,224 @@ class _DashboardReqPageState extends State<DashboardReqPage> {
                     ),
                   )
                 : displayedTiketList.isEmpty
-                    ? Padding(
-                        key: const ValueKey('dashboard-empty'),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 40),
-                        child: Center(
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 64,
-                                height: 64,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(20),
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: isDark
-                                        ? [
-                                            Colors.white
-                                                .withValues(alpha: 0.14),
-                                            Colors.white
-                                                .withValues(alpha: 0.06),
-                                          ]
-                                        : [
-                                            Colors.white
-                                                .withValues(alpha: 0.96),
-                                            Colors.white
-                                                .withValues(alpha: 0.58),
-                                          ],
-                                  ),
-                                  border: Border.all(
-                                    color: isDark
-                                        ? Colors.white.withValues(alpha: 0.22)
-                                        : Colors.white,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      offset: Offset(0, 6),
-                                      blurRadius: 16,
-                                      color: Color.fromRGBO(30, 70, 150, 0.12),
-                                    ),
-                                  ],
+                ? Padding(
+                    key: const ValueKey('dashboard-empty'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 40,
+                    ),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: isDark
+                                    ? [
+                                        Colors.white.withValues(alpha: 0.14),
+                                        Colors.white.withValues(alpha: 0.06),
+                                      ]
+                                    : [
+                                        Colors.white.withValues(alpha: 0.96),
+                                        Colors.white.withValues(alpha: 0.58),
+                                      ],
+                              ),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : Colors.white,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  offset: Offset(0, 6),
+                                  blurRadius: 16,
+                                  color: Color.fromRGBO(30, 70, 150, 0.12),
                                 ),
-                                child: Icon(
-                                  Icons.inbox_rounded,
-                                  size: 32,
+                              ],
+                            ),
+                            child: Icon(
+                              Icons.inbox_rounded,
+                              size: 32,
+                              color: accent,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Tidak ada data komplain yang sesuai',
+                            style: TextStyle(
+                              color: DashboardV2Tokens.subtitleText(context),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    key: const ValueKey('dashboard-table'),
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(
+                        accent.withValues(alpha: isDark ? 0.10 : 0.06),
+                      ),
+                      headingTextStyle: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
+                      dataTextStyle: TextStyle(
+                        fontSize: 12,
+                        color: DashboardV2Tokens.primaryText(context),
+                      ),
+                      horizontalMargin: 16,
+                      columnSpacing: 18,
+                      sortColumnIndex: 0,
+                      sortAscending: isSortedAscending,
+                      columns: [
+                        DataColumn(
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text('Nomor Tiket'),
+                              const SizedBox(width: 4),
+                              Icon(Icons.arrow_upward, size: 12, color: accent),
+                            ],
+                          ),
+                          onSort: (columnIndex, ascending) {
+                            LiquidHaptics.selection();
+                            setState(() {
+                              isSortedAscending = !isSortedAscending;
+                              displayedTiketList.sort((a, b) {
+                                return isSortedAscending
+                                    ? (a['noTiket'] as String).compareTo(
+                                        b['noTiket'] as String,
+                                      )
+                                    : (b['noTiket'] as String).compareTo(
+                                        a['noTiket'] as String,
+                                      );
+                              });
+                            });
+                          },
+                        ),
+                        const DataColumn(label: Text('Nama Pengusul')),
+                        const DataColumn(label: Text('Ruangan')),
+                        const DataColumn(label: Text('Kategori Komplain')),
+                        const DataColumn(label: Text('Kerusakan')),
+                        const DataColumn(label: Text('Teknisi')),
+                        const DataColumn(label: Text('Status')),
+                        const DataColumn(label: Text('Tanggal Dibuat')),
+                        const DataColumn(label: Text('Keterangan')),
+                        const DataColumn(label: Text('#')),
+                      ],
+                      rows: displayedTiketList.map((item) {
+                        final noTiket = (item['noTiket'] ?? '-').toString();
+                        final namaPengusul = (item['namaPengusul'] ?? '-')
+                            .toString();
+                        final ruangan = (item['ruangan'] ?? '-').toString();
+                        final kategori = (item['kategori'] ?? '-').toString();
+                        final kerusakan = (item['kerusakan'] ?? '-').toString();
+                        final teknisi = (item['teknisi'] ?? '-').toString();
+                        final status = (item['status'] ?? 'Dibuat').toString();
+                        final tanggal = item['tanggal'] is DateTime
+                            ? item['tanggal'] as DateTime
+                            : _parseApiDate(item['tanggal']?.toString() ?? '');
+                        final keterangan = (item['keterangan'] ?? '-')
+                            .toString();
+
+                        return DataRow(
+                          cells: [
+                            DataCell(
+                              Text(
+                                noTiket,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
                                   color: accent,
                                 ),
                               ),
-                              const SizedBox(height: 14),
-                              Text(
-                                'Tidak ada data komplain yang sesuai',
-                                style: TextStyle(
-                                  color:
-                                      DashboardV2Tokens.subtitleText(context),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : SingleChildScrollView(
-                        key: const ValueKey('dashboard-table'),
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
-                          headingRowColor: WidgetStateProperty.all(
-                            accent.withValues(alpha: isDark ? 0.10 : 0.06),
-                          ),
-                          headingTextStyle: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                            color: DashboardV2Tokens.primaryText(context),
-                          ),
-                          dataTextStyle: TextStyle(
-                            fontSize: 12,
-                            color: DashboardV2Tokens.primaryText(context),
-                          ),
-                          horizontalMargin: 16,
-                          columnSpacing: 18,
-                          sortColumnIndex: 0,
-                          sortAscending: isSortedAscending,
-                          columns: [
-                            DataColumn(
-                              label: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text('Nomor Tiket'),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.arrow_upward,
-                                    size: 12,
-                                    color: accent,
-                                  ),
-                                ],
-                              ),
-                              onSort: (columnIndex, ascending) {
-                                LiquidHaptics.selection();
-                                setState(() {
-                                  isSortedAscending = !isSortedAscending;
-                                  displayedTiketList.sort((a, b) {
-                                    return isSortedAscending
-                                        ? (a['noTiket'] as String).compareTo(
-                                            b['noTiket'] as String,
-                                          )
-                                        : (b['noTiket'] as String).compareTo(
-                                            a['noTiket'] as String,
-                                          );
-                                  });
-                                });
+                              onTap: () {
+                                LiquidHaptics.tap();
+                                showDetailDialog(item);
                               },
                             ),
-                            const DataColumn(label: Text('Nama Pengusul')),
-                            const DataColumn(label: Text('Ruangan')),
-                            const DataColumn(label: Text('Kategori Komplain')),
-                            const DataColumn(label: Text('Kerusakan')),
-                            const DataColumn(label: Text('Teknisi')),
-                            const DataColumn(label: Text('Status')),
-                            const DataColumn(label: Text('Tanggal Dibuat')),
-                            const DataColumn(label: Text('Keterangan')),
-                            const DataColumn(label: Text('#')),
+                            DataCell(Text(namaPengusul)),
+                            DataCell(Text(ruangan)),
+                            DataCell(Text(kategori)),
+                            DataCell(
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 160,
+                                ),
+                                child: Text(
+                                  kerusakan,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                            DataCell(Text(teknisi)),
+                            DataCell(
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: getStatusBgColor(status),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  status,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: getStatusTextColor(status),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Text(
+                                _formatTableDate(
+                                  tanggal,
+                                  (item['tanggalRaw'] ?? '').toString(),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 180,
+                                ),
+                                child: Text(
+                                  keterangan,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              IconButton(
+                                icon: Icon(
+                                  Icons.remove_red_eye_rounded,
+                                  size: 18,
+                                  color: accent,
+                                ),
+                                tooltip: 'Lihat Detail',
+                                onPressed: () {
+                                  LiquidHaptics.tap();
+                                  showDetailDialog(item);
+                                },
+                              ),
+                            ),
                           ],
-                          rows: displayedTiketList.map((item) {
-                            final noTiket =
-                                (item['noTiket'] ?? '-').toString();
-                            final namaPengusul =
-                                (item['namaPengusul'] ?? '-').toString();
-                            final ruangan =
-                                (item['ruangan'] ?? '-').toString();
-                            final kategori =
-                                (item['kategori'] ?? '-').toString();
-                            final kerusakan =
-                                (item['kerusakan'] ?? '-').toString();
-                            final teknisi =
-                                (item['teknisi'] ?? '-').toString();
-                            final status =
-                                (item['status'] ?? 'Dibuat').toString();
-                            final tanggal = item['tanggal'] is DateTime
-                                ? item['tanggal'] as DateTime
-                                : _parseApiDate(
-                                    item['tanggal']?.toString() ?? '',
-                                  );
-                            final keterangan =
-                                (item['keterangan'] ?? '-').toString();
-
-                            return DataRow(
-                              cells: [
-                                DataCell(
-                                  Text(
-                                    noTiket,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: accent,
-                                    ),
-                                  ),
-                                  onTap: () {
-                                    LiquidHaptics.tap();
-                                    showDetailDialog(item);
-                                  },
-                                ),
-                                DataCell(Text(namaPengusul)),
-                                DataCell(Text(ruangan)),
-                                DataCell(Text(kategori)),
-                                DataCell(
-                                  ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxWidth: 160),
-                                    child: Text(
-                                      kerusakan,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
-                                DataCell(Text(teknisi)),
-                                DataCell(
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: getStatusBgColor(status),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      status,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: getStatusTextColor(status),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  Text(
-                                    _formatTableDate(
-                                      tanggal,
-                                      (item['tanggalRaw'] ?? '').toString(),
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(maxWidth: 180),
-                                    child: Text(
-                                      keterangan,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
-                                DataCell(
-                                  IconButton(
-                                    icon: Icon(
-                                      Icons.remove_red_eye_rounded,
-                                      size: 18,
-                                      color: accent,
-                                    ),
-                                    tooltip: 'Lihat Detail',
-                                    onPressed: () {
-                                      LiquidHaptics.tap();
-                                      showDetailDialog(item);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            );
-                          }).toList(),
-                        ),
-                      ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
           ),
         ],
       ),

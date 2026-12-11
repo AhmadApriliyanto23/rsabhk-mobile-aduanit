@@ -52,9 +52,17 @@ class AuthRepository {
     );
   }
 
-  Future<void> logout() async {
+  /// Revoke token di server. [token] dikirim eksplisit karena sesi lokal
+  /// biasanya sudah dibersihkan sebelum request ini selesai.
+  Future<void> logout({String? token}) async {
     try {
-      await _api.postJson('logout', const {});
+      await _api.postJson(
+        'logout',
+        const {},
+        headers: (token == null || token.isEmpty)
+            ? null
+            : {'Authorization': 'Bearer $token'},
+      );
     } catch (_) {
       // Logout lokal tetap berjalan meskipun server sedang tidak terjangkau
     }

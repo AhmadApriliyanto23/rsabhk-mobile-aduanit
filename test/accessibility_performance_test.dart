@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
@@ -128,16 +129,20 @@ void main() {
       for (final isDark in [false, true]) {
         for (final screen in screens) {
           await tester.pumpWidget(
-            MaterialApp(
-              theme: LiquidGlassTheme.light(),
-              darkTheme: LiquidGlassTheme.dark(),
-              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-              home: screen,
+            ProviderScope(
+              child: MaterialApp(
+                theme: LiquidGlassTheme.light(),
+                darkTheme: LiquidGlassTheme.dark(),
+                themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+                home: screen,
+              ),
             ),
           );
           await tester.pump(const Duration(milliseconds: 300));
 
-          final blurCount = tester.widgetList(find.byType(BackdropFilter)).length;
+          final blurCount = tester
+              .widgetList(find.byType(BackdropFilter))
+              .length;
           expect(
             blurCount,
             lessThanOrEqualTo(3),
@@ -161,11 +166,13 @@ void main() {
       for (final screen in screens) {
         // High Contrast enabled
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: MediaQuery(
-              data: const MediaQueryData(highContrast: true),
-              child: screen,
+          ProviderScope(
+            child: MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              home: MediaQuery(
+                data: const MediaQueryData(highContrast: true),
+                child: screen,
+              ),
             ),
           ),
         );
@@ -174,11 +181,13 @@ void main() {
 
         // Accessible Navigation / Reduce Transparency enabled
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: MediaQuery(
-              data: const MediaQueryData(accessibleNavigation: true),
-              child: screen,
+          ProviderScope(
+            child: MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              home: MediaQuery(
+                data: const MediaQueryData(accessibleNavigation: true),
+                child: screen,
+              ),
             ),
           ),
         );
@@ -197,14 +206,16 @@ void main() {
 
       Future<void> pumpScaled(Widget screen) async {
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: MediaQuery(
-              data: const MediaQueryData(
-                size: Size(360, 800),
-                textScaler: TextScaler.linear(1.5),
+          ProviderScope(
+            child: MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              home: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(360, 800),
+                  textScaler: TextScaler.linear(1.5),
+                ),
+                child: screen,
               ),
-              child: screen,
             ),
           ),
         );
@@ -239,16 +250,10 @@ void main() {
       // 3. CekStatusPage
       await pumpScaled(const CekStatusPage());
       expectMinTouchTarget(
-        find.ancestor(
-          of: find.text('Submit'),
-          matching: find.byType(InkWell),
-        ),
+        find.ancestor(of: find.text('Submit'), matching: find.byType(InkWell)),
       );
       expectMinTouchTarget(
-        find.ancestor(
-          of: find.text('Kembali'),
-          matching: find.byType(InkWell),
-        ),
+        find.ancestor(of: find.text('Kembali'), matching: find.byType(InkWell)),
       );
 
       // 4. RequestFormPage
@@ -263,10 +268,7 @@ void main() {
       // 5. KomplainFormPage
       await pumpScaled(const KomplainFormPage());
       expectMinTouchTarget(
-        find.ancestor(
-          of: find.text('Submit'),
-          matching: find.byType(InkWell),
-        ),
+        find.ancestor(of: find.text('Submit'), matching: find.byType(InkWell)),
       );
 
       // 6. DashboardReqPage
@@ -292,17 +294,18 @@ void main() {
       final handle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
-          MaterialApp(
-            theme: LiquidGlassTheme.light(),
-            home: const HomePage(),
+          ProviderScope(
+            child: MaterialApp(
+              theme: LiquidGlassTheme.light(),
+              home: const HomePage(),
+            ),
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(
           find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics && widget.properties.header == true,
+            (widget) => widget is Semantics && widget.properties.header == true,
           ),
           findsWidgets,
         );

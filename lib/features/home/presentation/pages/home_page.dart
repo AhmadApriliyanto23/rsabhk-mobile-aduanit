@@ -13,16 +13,15 @@ import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
-import 'package:req_rsab/services/api_service.dart';
 
-class HomePage extends StatefulWidget {
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends ConsumerState<HomePage> {
   int _currentNavIndex = 0;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
@@ -50,7 +49,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadLiveSummary() async {
     try {
-      final dash = await ApiService.instance.getDashboard();
+      final dash = await ref.read(ticketRepositoryProvider).getDashboard();
       final summary = dash.raw['summary'] as Map<String, dynamic>? ?? {};
       final previews = <_RecentTicketPreview>[];
 
@@ -94,18 +93,17 @@ class _HomePageState extends State<HomePage> {
       _currentNavIndex = navIndex;
       _isNavVisible = true;
     });
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => page),
-    ).then((_) {
-      if (mounted) {
-        setState(() {
-          _currentNavIndex = 0;
-          _isNavVisible = true;
-        });
-        _loadLiveSummary();
-      }
-    });
+    Navigator.push(context, MaterialPageRoute(builder: (context) => page)).then(
+      (_) {
+        if (mounted) {
+          setState(() {
+            _currentNavIndex = 0;
+            _isNavVisible = true;
+          });
+          _loadLiveSummary();
+        }
+      },
+    );
   }
 
   @override
@@ -247,9 +245,7 @@ class _HomePageState extends State<HomePage> {
 
                           final router = GoRouter.maybeOf(context);
                           if (router != null) {
-                            ProviderScope.containerOf(context, listen: false)
-                                .read(authSessionProvider.notifier)
-                                .signOut();
+                            ref.read(authSessionProvider.notifier).signOut();
                             router.go(AppRoutes.login);
                             return;
                           }
@@ -509,10 +505,13 @@ class _HomePageState extends State<HomePage> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: (ticket.jenis == 'Komplain'
-                                                ? LiquidGlassTokens.accentOrange
-                                                : LiquidGlassTokens.primaryBlue)
-                                            .withValues(alpha: 0.14),
+                                        color:
+                                            (ticket.jenis == 'Komplain'
+                                                    ? LiquidGlassTokens
+                                                          .accentOrange
+                                                    : LiquidGlassTokens
+                                                          .primaryBlue)
+                                                .withValues(alpha: 0.14),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(

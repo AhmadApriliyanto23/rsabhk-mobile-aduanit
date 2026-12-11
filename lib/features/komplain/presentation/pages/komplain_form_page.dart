@@ -8,16 +8,19 @@ import 'package:req_rsab/core/ui/glass/liquid_glass_surface.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
-import 'package:req_rsab/services/api_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/network/api_client.dart';
+import 'package:req_rsab/features/ticket/data/ticket_models.dart';
 
-class KomplainFormPage extends StatefulWidget {
+class KomplainFormPage extends ConsumerStatefulWidget {
   const KomplainFormPage({super.key});
 
   @override
-  State<KomplainFormPage> createState() => _KomplainFormPageState();
+  ConsumerState<KomplainFormPage> createState() => _KomplainFormPageState();
 }
 
-class _KomplainFormPageState extends State<KomplainFormPage> {
+class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController noTeleponController = TextEditingController();
@@ -116,23 +119,27 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
       final TicketResult result;
 
       if (selectedJenisPelapor == 'Internal') {
-        result = await ApiService.instance.submitKomplainInternal(
-          unitKerjaInternal: unitKerjaController.text.trim(),
-          picInternal: namaPelaporController.text.trim(),
-          permintaan: selectedKategori!,
-          noTelepon: noTeleponController.text.trim(),
-          kerusakan: judulKerusakanController.text.trim(),
-          keterangan: keteranganController.text.trim(),
-        );
+        result = await ref
+            .read(ticketRepositoryProvider)
+            .submitKomplainInternal(
+              unitKerjaInternal: unitKerjaController.text.trim(),
+              picInternal: namaPelaporController.text.trim(),
+              permintaan: selectedKategori!,
+              noTelepon: noTeleponController.text.trim(),
+              kerusakan: judulKerusakanController.text.trim(),
+              keterangan: keteranganController.text.trim(),
+            );
       } else {
-        result = await ApiService.instance.submitKomplainEksternal(
-          lokasiExternal: ruanganController.text.trim(),
-          picEksternal: namaPelaporController.text.trim(),
-          permintaan: selectedKategori!,
-          noTelepon: noTeleponController.text.trim(),
-          kerusakan: judulKerusakanController.text.trim(),
-          keterangan: keteranganController.text.trim(),
-        );
+        result = await ref
+            .read(ticketRepositoryProvider)
+            .submitKomplainEksternal(
+              lokasiExternal: ruanganController.text.trim(),
+              picEksternal: namaPelaporController.text.trim(),
+              permintaan: selectedKategori!,
+              noTelepon: noTeleponController.text.trim(),
+              kerusakan: judulKerusakanController.text.trim(),
+              keterangan: keteranganController.text.trim(),
+            );
       }
 
       if (!mounted) return;
@@ -175,9 +182,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                     'Simpan nomor tiket untuk cek status komplain.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
+                      color: Theme.of(context).colorScheme.onSurface
                           .withValues(alpha: 0.6),
                     ),
                   ),
@@ -230,9 +235,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
     final accent = DashboardV2Tokens.primaryIcon(context);
 
     return GlassScaffold(
-      appBar: const GlassAppBar(
-        title: Text('Buat Komplain Baru'),
-      ),
+      appBar: const GlassAppBar(title: Text('Buat Komplain Baru')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -335,8 +338,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                               LiquidFocusGlow(
                                 child: TextFormField(
                                   controller: unitKerjaController,
-                                  decoration:
-                                      inputDecoration('Masukkan unit kerja'),
+                                  decoration: inputDecoration(
+                                    'Masukkan unit kerja',
+                                  ),
                                   validator: (value) {
                                     if (selectedJenisPelapor == 'Internal' &&
                                         (value == null ||
@@ -356,7 +360,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: ruanganController,
-                            decoration: inputDecoration('Masukkan nama ruangan'),
+                            decoration: inputDecoration(
+                              'Masukkan nama ruangan',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Ruangan wajib diisi';
@@ -371,7 +377,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: namaPelaporController,
-                            decoration: inputDecoration('Masukkan nama pelapor'),
+                            decoration: inputDecoration(
+                              'Masukkan nama pelapor',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Nama pelapor wajib diisi';
@@ -390,11 +398,11 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                           physics: const NeverScrollableScrollPhysics(),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
-                            mainAxisExtent: 64,
-                          ),
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 10,
+                                mainAxisExtent: 64,
+                              ),
                           itemCount: daftarKategori.length,
                           itemBuilder: (context, index) {
                             final item = daftarKategori[index];
@@ -453,9 +461,10 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                       color: isSelected
                                           ? accent
                                           : (isDark
-                                              ? Colors.white
-                                                  .withValues(alpha: 0.20)
-                                              : Colors.white),
+                                                ? Colors.white.withValues(
+                                                    alpha: 0.20,
+                                                  )
+                                                : Colors.white),
                                       width: isSelected ? 1.5 : 1.0,
                                     ),
                                     boxShadow: [
@@ -496,8 +505,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                       Icon(
                                         item['icon'],
                                         size: 18,
-                                        color:
-                                            isSelected ? accent : item['color'],
+                                        color: isSelected
+                                            ? accent
+                                            : item['color'],
                                       ),
                                       const SizedBox(width: 6),
                                       Expanded(
@@ -600,8 +610,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: judulKerusakanController,
-                            decoration:
-                                inputDecoration('masukan judul kerusakan'),
+                            decoration: inputDecoration(
+                              'masukan judul kerusakan',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Judul kerusakan wajib diisi';
@@ -657,11 +668,14 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                 MediaQuery.textScalerOf(context).scale(14) > 18;
                             final captchaDisplay = Container(
                               constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.only(left: 14, right: 4),
+                              padding: const EdgeInsets.only(
+                                left: 14,
+                                right: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(0xFF131A29)
-                                        .withValues(alpha: 0.78)
+                                          .withValues(alpha: 0.78)
                                     : Colors.white.withValues(alpha: 0.84),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
@@ -702,8 +716,9 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                                             LiquidHaptics.selection();
                                             generateCaptcha(animate: true);
                                           },
-                                          borderRadius:
-                                              BorderRadius.circular(24),
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
                                           child: ConstrainedBox(
                                             constraints: const BoxConstraints(
                                               minWidth: 48,
@@ -842,15 +857,15 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
             color: isSelected
                 ? accent.withValues(alpha: isDark ? 0.20 : 0.11)
                 : (isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.78)),
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.white.withValues(alpha: 0.78)),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected
                   ? accent
                   : (isDark
-                      ? Colors.white.withValues(alpha: 0.20)
-                      : Colors.white),
+                        ? Colors.white.withValues(alpha: 0.20)
+                        : Colors.white),
               width: isSelected ? 1.5 : 1.0,
             ),
           ),
@@ -955,17 +970,11 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
       ),
       errorBorder: const OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(
-          color: LiquidGlassTokens.accentRed,
-          width: 1,
-        ),
+        borderSide: BorderSide(color: LiquidGlassTokens.accentRed, width: 1),
       ),
       focusedErrorBorder: const OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(
-          color: LiquidGlassTokens.accentRed,
-          width: 1.6,
-        ),
+        borderSide: BorderSide(color: LiquidGlassTokens.accentRed, width: 1.6),
       ),
     );
   }

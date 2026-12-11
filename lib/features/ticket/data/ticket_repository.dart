@@ -1,137 +1,18 @@
-// ============================================================
-//  api_service.dart
-//  Satu file untuk semua komunikasi ke backend Laravel.
-//
-//  Cara ganti Base URL:
-//    Ubah nilai [baseUrl] di bawah sesuai target:
-//    - Android Emulator  : http://10.0.2.2:8000/api/v1
-//    - iOS Simulator     : http://127.0.0.1:8000/api/v1
-//    - Perangkat fisik   : http://<IP-LAN-KOMPUTER>:8000/api/v1
-//    - Production        : https://<HOST-PRODUCTION>/api/v1
-// ============================================================
+import 'package:dio/dio.dart' show CancelToken, MultipartFile, ProgressCallback;
+import 'package:file_picker/file_picker.dart' show PlatformFile;
 
-import 'package:dio/dio.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show VoidCallback;
+import '../../../core/network/api_client.dart';
+import 'ticket_models.dart';
 
-import '../core/network/api_client.dart';
-import '../features/admin/data/admin_monitoring_repository.dart';
-import '../features/admin/data/admin_repository.dart';
-import '../features/auth/data/auth_repository.dart';
+/// Repository untuk endpoint publik tiket: options, dashboard, permintaan,
+/// komplain, cek status, dan ulasan.
+///
+/// Didapat lewat `ref.read(ticketRepositoryProvider)`; di test cukup
+/// di-override dengan `ticketRepositoryProvider.overrideWithValue(...)`.
+class TicketRepository {
+  TicketRepository(this._api);
 
-export '../core/network/api_client.dart';
-export '../features/admin/data/admin_monitoring_repository.dart';
-export '../features/admin/data/admin_repository.dart';
-export '../features/auth/data/auth_repository.dart';
-
-// ------------------------------------------------------------------
-// MODEL — hasil tiket setelah submit permintaan / komplain
-// ------------------------------------------------------------------
-class TicketResult {
-  const TicketResult({required this.ticketNo, required this.message});
-  final String ticketNo;
-  final String message;
-}
-
-// ------------------------------------------------------------------
-// MODEL — data dashboard (ringkasan)
-// ------------------------------------------------------------------
-class DashboardData {
-  const DashboardData({required this.raw});
-  final Map<String, dynamic> raw;
-
-  // Helper akses langsung
-  dynamic operator [](String key) => raw[key];
-}
-
-// ------------------------------------------------------------------
-// MODEL — item komplain di halaman daftar
-// ------------------------------------------------------------------
-class KomplainItem {
-  const KomplainItem({required this.raw});
-  final Map<String, dynamic> raw;
-
-  String get ticketNo => raw['ticket_no']?.toString() ?? '';
-  String get status => raw['status']?.toString() ?? '';
-  String get keterangan => raw['keterangan']?.toString() ?? '';
-  dynamic operator [](String key) => raw[key];
-}
-
-// ------------------------------------------------------------------
-// MODEL — hasil paginasi daftar komplain
-// ------------------------------------------------------------------
-class KomplainListResult {
-  const KomplainListResult({required this.items, required this.meta});
-  final List<KomplainItem> items;
-  final Map<String, dynamic> meta; // current_page, last_page, total, dll.
-}
-
-// ------------------------------------------------------------------
-// MODEL — detail tiket (permintaan atau komplain)
-// ------------------------------------------------------------------
-class TicketDetail {
-  const TicketDetail({required this.detail, required this.history});
-  final Map<String, dynamic> detail;
-  final List<Map<String, dynamic>> history;
-}
-
-// ------------------------------------------------------------------
-// MODEL — pilihan form dari GET options
-// ------------------------------------------------------------------
-class FormOptions {
-  const FormOptions({required this.raw});
-  final Map<String, dynamic> raw;
-
-  List<String> get units => (raw['units'] as List? ?? [])
-      .map((unit) {
-        final name = unit is Map ? unit['name'] : unit;
-        return name?.toString().trim() ?? '';
-      })
-      .where((name) => name.isNotEmpty)
-      .toList();
-
-  List<String> get tipes =>
-      (raw['tipes'] as List? ?? []).map((e) => e.toString()).toList();
-
-  List<String> get ruangans =>
-      (raw['ruangans'] as List? ?? []).map((e) => e.toString()).toList();
-
-  List<Map<String, dynamic>> get statuses => (raw['statuses'] as List? ?? [])
-      .map((e) => Map<String, dynamic>.from(e as Map))
-      .toList();
-}
-
-// ==================================================================
-//  ApiService — Facade terpusat (backwards-compatible) yang mendelegasikan
-//  komunikasi ke [MobileApiClient] dan repository per domain.
-// ==================================================================
-class ApiService {
-  ApiService._() {
-    _api = MobileApiClient(
-      tokenProvider: () => _authToken,
-      onUnauthorized: () => onUnauthorized?.call(),
-    );
-    auth = AuthRepository(_api);
-    admin = AdminRepository(_api);
-    monitoring = AdminMonitoringRepository(_api);
-  }
-
-  static final ApiService instance = ApiService._();
-
-  String? _authToken;
-  VoidCallback? onUnauthorized;
-
-  String? get authToken => _authToken;
-
-  void setAuthToken(String? token) {
-    final normalized = token?.trim();
-    _authToken = (normalized == null || normalized.isEmpty) ? null : normalized;
-  }
-
-  late final MobileApiClient _api;
-  late final AuthRepository auth;
-  late final AdminRepository admin;
-  late final AdminMonitoringRepository monitoring;
+  final MobileApiClient _api;
 
   // ----------------------------------------------------------------
   // HEALTH — ping untuk cek koneksi ke backend
@@ -453,60 +334,4 @@ class ApiService {
     );
     return true;
   }
-
-  // ----------------------------------------------------------------
-  // AUTH & ADMIN — didelegasikan ke repository per domain
-  // ----------------------------------------------------------------
-
-  Future<LoginUserResult> login({
-    required String username,
-    required String password,
-  }) => auth.login(username: username, password: password);
-
-  Future<void> logout() async {
-    await auth.logout();
-    setAuthToken(null);
-  }
-
-  Future<AdminDashboardKomplainData> getAdminDashboardKomplain({
-    required String bulan,
-  }) => admin.getDashboardKomplain(bulan: bulan);
-
-  Future<KomplainItem> submitAdminTindakLanjut({
-    required String ticketNo,
-    required int statusId,
-    List<int>? teknisiIds,
-    String? catatan,
-  }) async {
-    final data = await admin.submitTindakLanjut(
-      ticketNo: ticketNo,
-      statusId: statusId,
-      teknisiIds: teknisiIds,
-      catatan: catatan,
-    );
-    return KomplainItem(raw: data);
-  }
-
-  Future<Map<String, dynamic>> getAdminMonitoringSmart() =>
-      monitoring.getMonitoringSmart();
-
-  Future<Map<String, dynamic>> cancelAdminMonitoringSmartQuery({
-    required String mode,
-  }) => monitoring.cancelMonitoringSmartQuery(mode: mode);
-
-  Future<List<Map<String, dynamic>>> getAdminSerenicUnsentEncounters({
-    String? startDate,
-    String? endDate,
-  }) => monitoring.getSerenicUnsentEncounters(
-    startDate: startDate,
-    endDate: endDate,
-  );
-
-  Future<Map<String, dynamic>> sendAdminSerenicAction(String action) =>
-      monitoring.sendSerenicAction(action);
-
-  Future<List<Map<String, dynamic>>> getAdminUsers() => monitoring.getUsers();
-
-  Future<List<Map<String, dynamic>>> getAdminAplikasi() =>
-      monitoring.getAplikasi();
 }

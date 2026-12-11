@@ -231,7 +231,7 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
               child: MobileScanner(
                 controller: _scannerController,
                 onDetect: _onDetect,
-                errorBuilder: (context, error, child) {
+                errorBuilder: (context, error) {
                   return Container(
                     color: const Color(0xFF0F172A),
                     alignment: Alignment.center,

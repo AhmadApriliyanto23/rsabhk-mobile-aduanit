@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:req_rsab/core/ui/components/components.dart';
@@ -73,14 +75,14 @@ ScannedDutyOfficer? parseDutyOfficerQr(String raw) {
 
 /// Bottom sheet pemindai QR Petugas On-Duty (`rsab_it_duty`) maupun QR Stiker Ruangan (`rsab_ruangan`).
 /// Saat QR dipindai, data petugas yang sedang bertugas terbaca otomatis dan diverifikasi server.
-class QrOfficerScannerSheet extends StatefulWidget {
+class QrOfficerScannerSheet extends ConsumerStatefulWidget {
   const QrOfficerScannerSheet({super.key});
 
   @override
-  State<QrOfficerScannerSheet> createState() => _QrOfficerScannerSheetState();
+  ConsumerState<QrOfficerScannerSheet> createState() => _QrOfficerScannerSheetState();
 }
 
-class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
+class _QrOfficerScannerSheetState extends ConsumerState<QrOfficerScannerSheet> {
   final MobileScannerController _scannerController = MobileScannerController();
   bool _handled = false;
   bool _fetchingFallback = false;
@@ -97,8 +99,8 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
     setState(() => _verifying = true);
     try {
       final result = fallbackDuty != null
-          ? await ApiService.instance.verifyDutyQr(qrPayload)
-          : await ApiService.instance.scanRoomQr(qrPayload);
+          ? await ref.read(apiServiceProvider).verifyDutyQr(qrPayload)
+          : await ref.read(apiServiceProvider).scanRoomQr(qrPayload);
       if (!mounted) return;
       _handled = true;
       LiquidHaptics.confirm();
@@ -163,7 +165,7 @@ class _QrOfficerScannerSheetState extends State<QrOfficerScannerSheet> {
       _errorText = null;
     });
     try {
-      final data = await ApiService.instance.getQrOnDuty();
+      final data = await ref.read(apiServiceProvider).getQrOnDuty();
       final officerRaw = data['primary_officer'];
       final officer = officerRaw is Map
           ? Map<String, dynamic>.from(officerRaw)

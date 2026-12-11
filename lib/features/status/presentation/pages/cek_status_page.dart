@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:req_rsab/app/di/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import 'package:req_rsab/core/ui/components/components.dart';
@@ -6,16 +8,16 @@ import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/services/api_service.dart';
 
-class CekStatusPage extends StatefulWidget {
+class CekStatusPage extends ConsumerStatefulWidget {
   const CekStatusPage({super.key, this.embedded = false});
 
   final bool embedded;
 
   @override
-  State<CekStatusPage> createState() => _CekStatusPageState();
+  ConsumerState<CekStatusPage> createState() => _CekStatusPageState();
 }
 
-class _CekStatusPageState extends State<CekStatusPage> {
+class _CekStatusPageState extends ConsumerState<CekStatusPage> {
   final TextEditingController trackingController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -39,11 +41,11 @@ class _CekStatusPageState extends State<CekStatusPage> {
         late final TicketDetail result;
         late final String detectedType;
         try {
-          result = await ApiService.instance.getPermintaanStatus(code);
+          result = await ref.read(apiServiceProvider).getPermintaanStatus(code);
           detectedType = 'Permintaan';
         } on ApiException catch (e) {
           if (e.statusCode != 404) rethrow;
-          result = await ApiService.instance.getKomplainStatus(code);
+          result = await ref.read(apiServiceProvider).getKomplainStatus(code);
           detectedType = 'Komplain';
         }
         if (!mounted) return;
@@ -761,7 +763,7 @@ class _CekStatusPageState extends State<CekStatusPage> {
                       }
                       setBtnState(() => isSubmitting = true);
                       try {
-                        await ApiService.instance.submitUlasan(
+                        await ref.read(apiServiceProvider).submitUlasan(
                           ticketNo: code,
                           rating: selectedStars,
                           ulasanKategori: selectedCategories.join(', '),

@@ -82,7 +82,7 @@ class FirestoreService {
   /// menyimpannya ke SharedPreferences, dan mengembalikan nilainya.
   ///
   /// Nilai dianggap sebagai base URL backend Laravel (mis.
-  /// `http://172.16.111.242:8000/api/v1`). Jika dokumen/field belum ada
+  /// `http://172.16.111.205:8002/api/v1`). Jika dokumen/field belum ada
   /// di Firestore, kembalikan `null` — pemanggil tetap bisa pakai
   /// [ApiConfig.baseUrl] default.
   Future<String?> getApiAduan() async {
@@ -143,7 +143,11 @@ class FirestoreService {
   }
 
   /// Baca cache `api_aduan` tanpa kembali ke Firestore.
-  Future<String?> getCachedApiAduan() async {
+  Future<String?> getCachedApiAduan() => readCachedApiAduan();
+
+  /// Versi statis: tidak menyentuh [FirebaseFirestore.instance], jadi aman
+  /// dipanggil walau Firebase belum/gagal diinisialisasi (mode offline).
+  static Future<String?> readCachedApiAduan() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(apiAduanCacheKey)?.trim();
   }

@@ -27,20 +27,25 @@ Future<void> main() async {
   runApp(MyApp(prefs: prefs));
 }
 
-/// Ambil `api_aduan` dari Firestore (`mobile/mobile`) sebagai base URL API dinamis.
-/// Strategi: muat cache SharedPreferences dulu agar tetap jalan offline, lalu
-/// sinkronkan dari Firestore (timeout 5 detik) bila Firebase aktif. Non-fatal.
+/// Ambil `api_aduan` dari Firestore (`mobile/mobile`) sebagai base URL API.
+///
+/// Alur (sumber kebenaran base URL adalah Firestore):
+/// 1. SELALU muat cache SharedPreferences dulu, juga saat Firebase belum siap,
+///    agar aplikasi tetap memakai URL terakhir yang diketahui saat offline.
+/// 2. Bila Firebase aktif, ambil nilai terbaru dari Firestore (timeout 5 detik)
+///    lalu perbarui cache.
+/// Seluruh kegagalan non-fatal: aplikasi jatuh ke [ApiConfig.baseUrl].
 Future<void> _loadApiAduan() async {
-  if (!FirebaseBootstrap.isReady) return;
-  final firestore = FirestoreService();
-
   try {
-    ApiConfig.setRemoteBaseUrl(await firestore.getCachedApiAduan());
+    ApiConfig.setRemoteBaseUrl(await FirestoreService.readCachedApiAduan());
   } catch (error) {
     debugPrint('Gagal membaca cache api_aduan: $error');
   }
 
+  if (!FirebaseBootstrap.isReady) return;
+
   try {
+    final firestore = FirestoreService();
     final apiAduan = await firestore.getApiAduan().timeout(
       const Duration(seconds: 5),
     );

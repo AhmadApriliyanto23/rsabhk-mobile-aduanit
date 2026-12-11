@@ -4,6 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Izinkan HTTP lokal (10.0.2.2 / LAN dev) hanya pada build debug; release wajib HTTPS. -->
+    <!-- Izinkan HTTP lokal (10.0.2.2 / LAN dev) pada build debug. Aturan efektif ada di
+         res/xml/network_security_config.xml (debug: semua host; release: hanya LAN api_aduan). -->
     <application android:usesCleartextTraffic="true" />
 </manifest>

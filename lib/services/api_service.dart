@@ -49,7 +49,9 @@ class ApiService {
     notifications = NotificationRepository(_api);
   }
 
-  static final ApiService instance = ApiService();
+  // Tidak ada singleton `ApiService.instance`: ambil lewat
+  // `ref.read(apiServiceProvider)` agar token & 401 hanya punya satu sumber
+  // (authSessionProvider) dan facade ini bisa di-override di test.
 
   String? _authToken;
   VoidCallback? onUnauthorized;

@@ -11,7 +11,7 @@ import 'package:req_rsab/features/auth/presentation/pages/register_page.dart';
 import 'package:req_rsab/features/home/presentation/pages/home_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
-class LoginPage extends StatefulWidget {
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   /// Fallback mock HANYA untuk widget test yang menyuntik flag ini secara
@@ -21,10 +21,10 @@ class LoginPage extends StatefulWidget {
   static bool mockFallbackIsAdmin = false;
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController unitController = TextEditingController();
@@ -79,7 +79,7 @@ class _LoginPageState extends State<LoginPage> {
     String? firebaseCustomToken;
 
     try {
-      final user = await ApiService.instance.login(
+      final user = await ref.read(apiServiceProvider).login(
         username: username,
         password: password,
       );
@@ -131,7 +131,6 @@ class _LoginPageState extends State<LoginPage> {
       _isLoading = false;
     });
 
-    ApiService.instance.setAuthToken(token);
     LiquidHaptics.confirm();
     showGlassSnackBar(
       context,
@@ -145,8 +144,7 @@ class _LoginPageState extends State<LoginPage> {
 
     // Masuk otomatis ke AdminDashboardPage atau HomePage sesuai role akun
     if (GoRouter.maybeOf(context) != null) {
-      ProviderScope.containerOf(context, listen: false)
-          .read(authSessionProvider.notifier)
+      ref.read(authSessionProvider.notifier)
           .signIn(
             username: username,
             displayName: displayName,

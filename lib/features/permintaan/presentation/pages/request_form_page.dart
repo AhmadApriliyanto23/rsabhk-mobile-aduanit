@@ -13,16 +13,16 @@ import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
-class RequestFormPage extends StatefulWidget {
+class RequestFormPage extends ConsumerStatefulWidget {
   const RequestFormPage({super.key, this.embedded = false});
 
   final bool embedded;
 
   @override
-  State<RequestFormPage> createState() => _RequestFormPageState();
+  ConsumerState<RequestFormPage> createState() => _RequestFormPageState();
 }
 
-class _RequestFormPageState extends State<RequestFormPage> {
+class _RequestFormPageState extends ConsumerState<RequestFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController namaController = TextEditingController();
@@ -202,8 +202,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
                         UncontrolledProviderScope>() !=
                     null;
         if (!hasScope) return;
-        resolved = ProviderScope.containerOf(context, listen: false)
-            .read(authSessionProvider);
+        resolved = ref.read(authSessionProvider);
       }
       final session = resolved;
       if (session == null) return;
@@ -248,7 +247,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
 
   Future<void> _loadOptions() async {
     try {
-      final options = await ApiService.instance.getOptions();
+      final options = await ref.read(apiServiceProvider).getOptions();
       if (!mounted) return;
       setState(() {
         _apiUnits = options.units;
@@ -373,7 +372,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
       final TicketResult result;
 
       if (selectedFiles.isNotEmpty) {
-        result = await ApiService.instance.submitPermintaanWithFiles(
+        result = await ref.read(apiServiceProvider).submitPermintaanWithFiles(
           unitKerja: selectedUnit!,
           unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
               ? unitLainnyaController.text.trim()
@@ -386,7 +385,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
           files: selectedFiles,
         );
       } else {
-        result = await ApiService.instance.submitPermintaan(
+        result = await ref.read(apiServiceProvider).submitPermintaan(
           unitKerja: selectedUnit!,
           unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
               ? unitLainnyaController.text.trim()

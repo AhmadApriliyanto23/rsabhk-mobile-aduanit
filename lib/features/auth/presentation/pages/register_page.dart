@@ -67,7 +67,7 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
     setState(() => _isSubmitting = true);
 
     try {
-      final user = await ApiService.instance.register(
+      final user = await ref.read(apiServiceProvider).register(
         name: _nameCtrl.text.trim(),
         username: _usernameCtrl.text.trim(),
         email: _emailCtrl.text.trim(),
@@ -80,7 +80,6 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
       );
       if (!mounted) return;
 
-      ApiService.instance.setAuthToken(user.token);
       LiquidHaptics.confirm();
       showGlassSnackBar(
         context,

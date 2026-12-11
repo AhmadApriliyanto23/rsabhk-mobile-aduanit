@@ -20,6 +20,11 @@ class ApiConfig {
 
   /// Opt-in eksplisit untuk build release di jaringan LAN internal non-HTTPS:
   ///   flutter build apk --release --dart-define=API_BASE_URL=http://172.16.x.x/api/v1 --dart-define=ALLOW_INSECURE_HTTP=true
+  ///
+  /// Catatan: di sisi Dart flag ini hanya memengaruhi peringatan
+  /// [validateBaseUrl]. Izin HTTP yang sebenarnya ditegakkan Android lewat
+  /// `android/app/src/main/res/xml/network_security_config.xml`, yang hanya
+  /// mengizinkan host LAN `api_aduan` (172.16.111.205) di build release.
   static const bool _allowInsecureHttp = bool.fromEnvironment(
     'ALLOW_INSECURE_HTTP',
     defaultValue: false,
@@ -110,6 +115,9 @@ class ApiConfig {
   }
 
   /// Melempar [StateError] bila build release dijalankan dengan API_BASE_URL yang tidak aman.
+  ///
+  /// Hanya untuk pengecekan eksplisit (mis. skrip build/test). JANGAN dipanggil
+  /// dari constructor client atau provider: lihat catatan di [MobileApiClient].
   static void assertValidReleaseConfig() {
     final err = validateBaseUrl(baseUrl);
     if (err != null) {
@@ -180,8 +188,14 @@ class MobileApiClient {
   }) : _baseUri = Uri.parse(
           '${(baseUrl ?? ApiConfig.baseUrl).replaceFirst(RegExp(r'/$'), '')}/',
         ) {
+    // Jangan pernah melempar dari constructor: client ini dibuat di dalam
+    // provider Riverpod, dan exception di sini membuat provider masuk error
+    // state -> "ProviderException ... exception during redirect" di GoRouter.
+    // Base URL release ditentukan `api_aduan` Firestore; konfigurasi yang
+    // mencurigakan cukup dilaporkan, request akan gagal dengan ApiException.
     if (kReleaseMode && baseUrl == null) {
-      ApiConfig.assertValidReleaseConfig();
+      final issue = ApiConfig.validateBaseUrl(ApiConfig.baseUrl);
+      if (issue != null) debugPrint('[ApiConfig] Peringatan: $issue');
     }
     _dio = dio ??
         Dio(

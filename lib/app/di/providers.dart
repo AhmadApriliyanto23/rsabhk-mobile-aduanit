@@ -102,15 +102,15 @@ final secureSessionStorageProvider = Provider<SecureSessionStorage>((ref) {
 });
 
 class AuthSessionNotifier extends Notifier<AuthSession> {
+  /// PENTING: build() harus murni & tidak boleh melempar. Provider ini dibaca
+  /// redirect GoRouter; bila build() gagal (mis. karena membuat HTTP client
+  /// dengan base URL tidak valid), setiap navigasi berakhir dengan
+  /// "ProviderException ... exception during redirect".
+  ///
+  /// Token & penanganan 401 sudah terhubung lewat [apiClientProvider], yang
+  /// membaca token langsung dari state ini (satu sumber kebenaran).
   @override
-  AuthSession build() {
-    ApiService.instance.onUnauthorized = () {
-      if (state.isAuthenticated) {
-        signOut(revokeRemote: false);
-      }
-    };
-    return const AuthSession.unauthenticated();
-  }
+  AuthSession build() => const AuthSession.unauthenticated();
 
   /// Pulihkan sesi tersimpan dari Android Keystore / iOS Keychain saat startup.
   Future<bool> restoreSession() async {
@@ -128,7 +128,6 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       return false;
     }
 
-    ApiService.instance.setAuthToken(stored.token);
     state = AuthSession(
       isAuthenticated: true,
       isAdmin: stored.isAdmin,
@@ -164,7 +163,6 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     bool rememberMe = false,
     String? firebaseCustomToken,
   }) {
-    ApiService.instance.setAuthToken(token);
     state = AuthSession(
       isAuthenticated: true,
       isAdmin: isAdmin,
@@ -248,7 +246,6 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
 
   void signOut({bool revokeRemote = true}) {
     final token = state.token;
-    ApiService.instance.setAuthToken(null);
     // Hapus sebelum state berubah agar ganti akun tidak memulihkan role lama.
     // sengaja fire-and-forget: platform channel tidak bisa di-await di widget test.
     ref.read(secureSessionStorageProvider).clear();

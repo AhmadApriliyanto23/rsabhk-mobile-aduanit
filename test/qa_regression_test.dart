@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
@@ -109,9 +110,11 @@ void main() {
     'RequestFormPage unit sheet search, conditional field & validators work in light theme',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const RequestFormPage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const RequestFormPage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));

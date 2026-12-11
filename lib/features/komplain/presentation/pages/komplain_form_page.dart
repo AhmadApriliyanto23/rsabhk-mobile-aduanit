@@ -13,16 +13,16 @@ import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/features/qr/presentation/widgets/qr_scanner_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
 
-class KomplainFormPage extends StatefulWidget {
+class KomplainFormPage extends ConsumerStatefulWidget {
   const KomplainFormPage({super.key, this.embedded = false});
 
   final bool embedded;
 
   @override
-  State<KomplainFormPage> createState() => _KomplainFormPageState();
+  ConsumerState<KomplainFormPage> createState() => _KomplainFormPageState();
 }
 
-class _KomplainFormPageState extends State<KomplainFormPage> {
+class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController noTeleponController = TextEditingController();
@@ -116,8 +116,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
                         UncontrolledProviderScope>() !=
                     null;
         if (!hasScope) return;
-        resolved = ProviderScope.containerOf(context, listen: false)
-            .read(authSessionProvider);
+        resolved = ref.read(authSessionProvider);
       }
       final session = resolved;
       if (session == null) return;
@@ -272,7 +271,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
       final TicketResult result;
 
       if (selectedJenisPelapor == 'Internal') {
-        result = await ApiService.instance.submitKomplainInternal(
+        result = await ref.read(apiServiceProvider).submitKomplainInternal(
           unitKerjaInternal: unitKerjaController.text.trim(),
           picInternal: namaPelaporController.text.trim(),
           permintaan: selectedKategori!,
@@ -284,7 +283,7 @@ class _KomplainFormPageState extends State<KomplainFormPage> {
           keterangan: keteranganController.text.trim(),
         );
       } else {
-        result = await ApiService.instance.submitKomplainEksternal(
+        result = await ref.read(apiServiceProvider).submitKomplainEksternal(
           lokasiExternal: ruanganController.text.trim(),
           picEksternal: namaPelaporController.text.trim(),
           permintaan: selectedKategori!,

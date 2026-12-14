@@ -65,9 +65,8 @@ class FirebaseBootstrap {
     }
 
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(options: options);
-      }
+      final app = await _initializeOrReuseDefaultApp(options);
+      final projectId = app.options.projectId;
 
       // Aktifkan offline persistence bawaan Cloud Firestore.
       FirebaseFirestore.instance.settings = const Settings(
@@ -78,12 +77,10 @@ class FirebaseBootstrap {
       _lastResult = FirebaseBootstrapResult(
         isReady: true,
         env: env,
-        projectId: options.projectId,
+        projectId: projectId,
       );
       if (kDebugMode) {
-        debugPrint(
-          '[Firebase] Aktif (${env.label} • project=${options.projectId})',
-        );
+        debugPrint('[Firebase] Aktif (${env.label} • project=$projectId)');
       }
       return _lastResult;
     } catch (e) {
@@ -96,6 +93,38 @@ class FirebaseBootstrap {
         debugPrint('[Firebase] Fallback offline: $e');
       }
       return _lastResult;
+    }
+  }
+
+  /// Inisialisasi app `[DEFAULT]`, atau pakai ulang yang sudah ada.
+  ///
+  /// Di Android, plugin `google-services` sudah membuat app `[DEFAULT]` di sisi
+  /// native dari `google-services.json` sebelum Dart berjalan. Bila [options]
+  /// Dart berbeda (apiKey/storageBucket) dari konfigurasi native itu,
+  /// `firebase_core` melempar `duplicate-app`. Ini biasanya terjadi setelah
+  /// `google-services.json` diganti tetapi APK belum di-build & di-install
+  /// ulang (hot reload/restart tidak memperbarui konfigurasi native).
+  ///
+  /// Daripada mematikan Firebase, pakai app native yang sudah ada dan beri
+  /// peringatan bila project-nya berbeda dari [options].
+  static Future<FirebaseApp> _initializeOrReuseDefaultApp(
+    FirebaseOptions options,
+  ) async {
+    if (Firebase.apps.isNotEmpty) return Firebase.app();
+    try {
+      return await Firebase.initializeApp(options: options);
+    } on FirebaseException catch (e) {
+      if (e.code != 'duplicate-app') rethrow;
+      final existing = Firebase.app();
+      if (kDebugMode) {
+        debugPrint(
+          '[Firebase] App [DEFAULT] sudah dibuat native dari '
+          'google-services.json (project=${existing.options.projectId}); '
+          'opsi Dart (project=${options.projectId}) diabaikan. Bila project '
+          'berbeda, stop app lalu build & install ulang (bukan hot restart).',
+        );
+      }
+      return existing;
     }
   }
 

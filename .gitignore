@@ -51,6 +51,11 @@ app.*.map.json
 # Firebase service accounts & local env secrets (jangan pernah commit)
 *firebase-adminsdk*.json
 service-account*.json
+# Konfigurasi Firebase per developer/environment (jangan di-commit)
+android/app/google-services.json
+android/app/src/*/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
 .env
 .env.*
 

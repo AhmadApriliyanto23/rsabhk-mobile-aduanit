@@ -59,6 +59,14 @@ Future<void> _loadApiAduan() async {
     }
   } catch (error) {
     debugPrint('Gagal sinkronisasi api_aduan dari Firestore: $error');
+    // SDK Firestore melaporkan PERMISSION_DENIED di level project/API sebagai
+    // "client is offline". Beri petunjuk agar tidak dikira masalah jaringan.
+    debugPrint(
+      '[Firestore] Jika log native menampilkan PERMISSION_DENIED "Permission '
+      'denied on the service", pastikan project '
+      '"${FirebaseBootstrap.status.projectId}" punya database Firestore '
+      '(default) berisi dokumen mobile/mobile dan rules mengizinkan read.',
+    );
   }
 }
 

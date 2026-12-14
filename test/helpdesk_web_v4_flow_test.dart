@@ -740,6 +740,73 @@ void main() {
       },
     );
 
+    testWidgets('ProfilePage initial setup sends selected IDs', (tester) async {
+      final adapter = _StubAdapter((request) async {
+        if (request.uri.path.endsWith('/profile')) {
+          return _jsonResponse({'data': request.data ?? {}});
+        }
+        final unit = request.uri.path.endsWith('/unit-kerja');
+        return _jsonResponse({
+          'data': [
+            {'id': unit ? 25 : 346, 'name': unit ? 'Bedah' : 'Alergi'},
+          ],
+        });
+      });
+      await tester.pumpWidget(ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(_client(adapter))],
+        child: const MaterialApp(home: ProfilePage(isInitialSetup: true)),
+      ));
+      await tester.pumpAndSettle();
+      final fields = find.byType(EditableText);
+      await tester.enterText(fields.first, 'Rina');
+      await tester.enterText(fields.at(1), '081234567890');
+      final dropdowns = find.byType(DropdownButtonFormField<String>);
+      for (final item in ['Bedah', 'Alergi'].indexed) {
+        final field = dropdowns.at(item.$1);
+        await tester.ensureVisible(field);
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(item.$2).last);
+        await tester.pumpAndSettle();
+      }
+      final save = find.text('Simpan Profil');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      final put = adapter.captured.singleWhere((r) => r.method == 'PUT');
+      expect(put.data['unit_kerja'], '25');
+      expect(put.data['ruangan'], '346');
+      expect(put.data['telephone'], '081234567890');
+      expect(put.data.containsKey('no_telepon'), isFalse);
+      final session = ProviderScope.containerOf(
+        tester.element(find.byType(ProfilePage)),
+        listen: false,
+      ).read(authSessionProvider);
+      expect(session.profile?.noTelepon, '081234567890');
+      expect(session.profile?.isCompleteForAutofill, isTrue);
+    });
+
+    test('Unit login skips setup for saved telephone and location IDs', () {
+      final profile = UserProfile.fromJson({
+        'name': 'Rina',
+        'telephone': '081234567890',
+        'unit_kerja': 25,
+        'ruangan': 346,
+      });
+      final session = AuthSession(
+        isAuthenticated: true,
+        isAdmin: false,
+        displayName: 'Rina',
+        username: 'unit',
+        token: 'unit-token',
+        profile: profile,
+      );
+      expect(session.needsProfileSetup, isFalse);
+      expect(session.copyWith(profile: const UserProfile()).needsProfileSetup,
+          isTrue);
+    });
+
     testWidgets(
       'ProfilePage persists & hydrates profile fields and KomplainFormPage auto-fills only when complete',
       (WidgetTester tester) async {

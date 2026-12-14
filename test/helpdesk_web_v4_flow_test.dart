@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:req_rsab/features/admin/presentation/widgets/history_email_button.dart';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import 'package:req_rsab/core/utils/display_name_formatter.dart';
 import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
 import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
 import 'package:req_rsab/features/auth/data/auth_repository.dart';
+import 'package:req_rsab/features/auth/presentation/pages/register_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/services/api_service.dart';
@@ -59,6 +62,102 @@ MobileApiClient _client(_StubAdapter adapter) {
 }
 
 void main() {
+  testWidgets('Registration displays active names and sends location IDs', (tester) async {
+    final adapter = _StubAdapter((request) async {
+      if (request.method == 'POST') {
+        return _jsonResponse({'message': 'Test'}, statusCode: 422);
+      }
+      final unit = request.uri.path.endsWith('/unit-kerja');
+      return _jsonResponse({
+        'data': [
+          {'id': 9, 'name': 'Nonaktif', 'is_active': false},
+          {'id': unit ? 25 : 346, 'name': unit ? 'Bedah' : 'Alergi'},
+        ],
+      });
+    });
+    await tester.pumpWidget(ProviderScope(
+      overrides: [apiClientProvider.overrideWithValue(_client(adapter))],
+      child: const MaterialApp(home: RegisterPage()),
+    ));
+    await tester.pumpAndSettle();
+    final fields = find.byType(EditableText);
+    for (final entry in ['Rina', 'rina01', 'rina@example.com', '081234567890',
+      '', 'test1234', 'test1234'].indexed) {
+      await tester.enterText(fields.at(entry.$1), entry.$2);
+    }
+    for (final item in ['Bedah', 'Alergi'].indexed) {
+      final field = find.byType(DropdownButtonFormField<String>).at(item.$1);
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(find.text('Nonaktif'), findsNothing);
+      await tester.tap(find.text(item.$2).last);
+      await tester.pumpAndSettle();
+    }
+    final submit = find.text('Daftar & Masuk');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    final post = adapter.captured.singleWhere((r) => r.method == 'POST');
+    expect(post.uri.path, endsWith('/register'));
+    expect(post.data['unit_kerja'], '25');
+    expect(post.data['ruangan'], '346');
+  });
+
+  testWidgets('Only admin can confirm a history email', (tester) async {
+    final adapter = _StubAdapter((_) async => _jsonResponse({
+      'status': true, 'data': null, 'msg': 'Email berhasil terkirim',
+    }));
+    final container = ProviderContainer(overrides: [
+      apiClientProvider.overrideWithValue(_client(adapter)),
+    ]);
+    addTearDown(container.dispose);
+    final auth = container.read(authSessionProvider.notifier);
+    auth.signIn(username: 'unit', displayName: 'Unit', isAdmin: false);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: Scaffold(body: HistoryEmailButton(
+        ticketNo: 'A123', history: {'history_id': '47', 'id': 9},
+      ))),
+    ));
+    expect(find.text('Kirim email'), findsNothing);
+    auth.signIn(username: 'it', displayName: 'IT', isAdmin: false, isTeknisi: 1);
+    await tester.pumpAndSettle();
+    expect(find.text('Kirim email'), findsNothing);
+    auth.signIn(username: 'admin', displayName: 'Admin', isAdmin: true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim email'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(adapter.captured, isEmpty);
+    await tester.tap(find.text('Kirim email'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim'));
+    await tester.pumpAndSettle();
+    expect(adapter.captured.single.uri.path, endsWith('/history/47/send-email'));
+    expect(find.text('Email berhasil terkirim'), findsOneWidget);
+  });
+
+  test('Admin sends email by history ID and reads msg with null data', () async {
+    final adapter = _StubAdapter((request) async => _jsonResponse({
+      'status': true,
+      'data': null,
+      'msg': 'Email berhasil terkirim',
+    }));
+    final container = ProviderContainer(overrides: [
+      apiClientProvider.overrideWithValue(_client(adapter)),
+    ]);
+    addTearDown(container.dispose);
+    final message = await container.read(adminRepositoryProvider).sendHistoryEmail(47);
+    final request = adapter.captured.single;
+    expect(request.method, 'POST');
+    expect(request.uri.path, '/api/v1/admin/permintaan/history/47/send-email');
+    expect(request.headers['Authorization'], 'Bearer rsab_v4_token');
+    expect(message, 'Email berhasil terkirim');
+  });
   group('Web RSAB v4 Flow Sync', () {
     test('KomplainItem & AssignRecordItem parse per-technician Web v4 fields', () {
       final item = KomplainItem(

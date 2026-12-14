@@ -91,6 +91,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.profileSetup;
       }
 
+      if (location == AppRoutes.profileSetup && !session.needsProfileSetup) {
+        return _roleHome(session);
+      }
+
       final isStaff = session.isAdmin || session.isTechnician;
 
       // QR Petugas On-Duty hanya untuk Teknisi IT (is_teknisi = 1).

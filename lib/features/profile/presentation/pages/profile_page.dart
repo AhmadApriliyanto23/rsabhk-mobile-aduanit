@@ -59,6 +59,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
     final session = ref.read(authSessionProvider);
     _applyProfileToControllers(session.profile, fallbackName: session.displayName);
     if (session.token.isNotEmpty) {
+      _isLoadingProfile = true;
       Future.microtask(_hydrateProfileFromServer);
     }
   }
@@ -80,7 +81,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
 
   Future<void> _hydrateProfileFromServer() async {
     if (!mounted) return;
-    setState(() => _isLoadingProfile = true);
+
     try {
       final remote = await ref.read(apiServiceProvider).getProfile();
       if (!mounted) return;
@@ -109,6 +110,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
 
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
+    _formKey.currentState!.save();
     setState(() => _isSaving = true);
 
     try {
@@ -155,6 +157,11 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isInitialSetup && _isLoadingProfile) {
+      return GlassScaffold(
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
     return GlassScaffold(
       appBar: GlassAppBar(
         title: Text(
@@ -229,33 +236,53 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                         ? 'Instansi / Unit Asal (Opsional)'
                         : 'Unit Kerja',
                   ),
-                  GlassTextFormField(
-                    controller: _unitCtrl,
-                    decoration: InputDecoration(
-                      hintText: _jenisPelapor == 'External'
-                          ? 'Contoh: Vendor / Instansi Luar'
-                          : 'Contoh: Instalasi Farmasi / IGD',
-                      prefixIcon: const Icon(Icons.apartment_rounded),
+                  if (widget.isInitialSetup)
+                    _ProfileDropdown(
+                      endpoint: 'unit-kerja',
+                      label: 'unit kerja',
+                      icon: Icons.apartment_rounded,
+                      controller: _unitCtrl,
+                      optional: _jenisPelapor == 'External',
+                      enabled: !_isLoadingProfile && !_isSaving,
+                    )
+                  else
+                    GlassTextFormField(
+                      controller: _unitCtrl,
+                      decoration: InputDecoration(
+                        hintText: _jenisPelapor == 'External'
+                            ? 'Contoh: Vendor / Instansi Luar'
+                            : 'Contoh: Instalasi Farmasi / IGD',
+                        prefixIcon: const Icon(Icons.apartment_rounded),
+                      ),
+                      validator: (v) {
+                        if (_jenisPelapor == 'External') return null;
+                        return (v == null || v.trim().isEmpty)
+                            ? 'Unit kerja wajib diisi'
+                            : null;
+                      },
                     ),
-                    validator: (v) {
-                      if (_jenisPelapor == 'External') return null;
-                      return (v == null || v.trim().isEmpty)
-                          ? 'Unit kerja wajib diisi'
-                          : null;
-                    },
-                  ),
                   const SizedBox(height: 14),
                   _label('Ruangan / Lokasi'),
-                  GlassTextFormField(
-                    controller: _ruanganCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Contoh: Ruang Teratai Lt. 3',
-                      prefixIcon: Icon(Icons.meeting_room_outlined),
+                  if (widget.isInitialSetup)
+                    _ProfileDropdown(
+                      endpoint: 'ruangan',
+                      label: 'ruangan',
+                      icon: Icons.meeting_room_outlined,
+                      controller: _ruanganCtrl,
+                      optional: false,
+                      enabled: !_isLoadingProfile && !_isSaving,
+                    )
+                  else
+                    GlassTextFormField(
+                      controller: _ruanganCtrl,
+                      decoration: const InputDecoration(
+                        hintText: 'Contoh: Ruang Teratai Lt. 3',
+                        prefixIcon: Icon(Icons.meeting_room_outlined),
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Ruangan / lokasi wajib diisi'
+                          : null,
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Ruangan / lokasi wajib diisi'
-                        : null,
-                  ),
                   const SizedBox(height: 14),
                   _label('No. Telepon / WhatsApp'),
                   GlassTextFormField(
@@ -314,4 +341,79 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
           ),
         ),
       );
+}
+
+final _optionsProvider = FutureProvider.autoDispose
+    .family<Map<String, String>, String>((ref, endpoint) async {
+  final response = await ref.watch(apiClientProvider).get(endpoint);
+  final options = <String, String>{};
+  for (final row in response['data'] as List) {
+    if (row['is_active'] == false) continue;
+    final id = row['id']?.toString().trim() ?? '';
+    final name = row['name']?.toString().trim() ?? '';
+    if (id.isNotEmpty && name.isNotEmpty) options[id] = name;
+  }
+  return options;
+});
+
+class _ProfileDropdown extends ConsumerWidget {
+  const _ProfileDropdown({
+    required this.endpoint,
+    required this.label,
+    required this.icon,
+    required this.controller,
+    required this.optional,
+    required this.enabled,
+  });
+
+  final String endpoint;
+  final String label;
+  final IconData icon;
+  final TextEditingController controller;
+  final bool optional;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = _optionsProvider(endpoint);
+    final result = ref.watch(provider);
+    final options = result.asData?.value ?? const <String, String>{};
+    final current = controller.text;
+    final selected = options.containsKey(current)
+        ? current
+        : options.entries.where((e) => e.value == current).firstOrNull?.key;
+    final retry = !result.isLoading && options.isEmpty;
+    return DropdownButtonFormField<String>(
+      key: ValueKey((endpoint, options, enabled)),
+      initialValue: selected,
+      isExpanded: true,
+      menuMaxHeight: 350,
+      decoration: InputDecoration(
+        prefixIcon: Icon(icon),
+        hintText: result.isLoading ? 'Memuat $label...' : 'Pilih $label',
+        suffixIcon: retry
+            ? IconButton(
+                tooltip: 'Muat ulang $label',
+                icon: const Icon(Icons.refresh),
+                onPressed: () => ref.invalidate(provider),
+              )
+            : null,
+        helperText: retry ? 'Daftar $label tidak tersedia. Coba lagi.' : null,
+      ),
+      items: [
+        if (optional && options.isNotEmpty)
+          const DropdownMenuItem(value: '', child: Text('Tanpa unit kerja')),
+        for (final entry in options.entries)
+          DropdownMenuItem(
+            value: entry.key,
+            child: Text(entry.value, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: enabled ? (id) => controller.text = id ?? '' : null,
+      onSaved: (id) => controller.text = id ?? '',
+      validator: (id) => optional || options.containsKey(id)
+          ? null
+          : 'Silakan pilih $label',
+    );
+  }
 }

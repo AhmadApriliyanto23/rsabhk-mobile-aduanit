@@ -33,9 +33,15 @@ class UserProfile {
       noTelepon.trim().isNotEmpty &&
       (unitKerja.trim().isNotEmpty || ruangan.trim().isNotEmpty);
 
-  bool get isCompleteForAutofill => profileCompleted && hasCompleteIdentity;
+  bool get isCompleteForAutofill =>
+      hasCompleteIdentity &&
+      (profileCompleted ||
+          (ruangan.trim().isNotEmpty &&
+              (jenisPelapor == 'External' || unitKerja.trim().isNotEmpty)));
 
   factory UserProfile.fromJson(Map<String, dynamic> map) {
+    final phone = map['telephone']?.toString().trim() ?? '';
+    final completed = map['profile_completed'];
     return UserProfile(
       id: (map['id'] as num?)?.toInt() ?? 0,
       name: cleanDisplayName(map['name']?.toString() ?? ''),
@@ -46,10 +52,15 @@ class UserProfile {
           : 'Internal',
       unitKerja: map['unit_kerja']?.toString().trim() ?? '',
       ruangan: map['ruangan']?.toString().trim() ?? '',
-      noTelepon: map['no_telepon']?.toString().trim() ?? '',
+      noTelepon: phone.isNotEmpty
+          ? phone
+          : map['no_telepon']?.toString().trim() ?? '',
       extension: map['extension']?.toString().trim() ?? '',
       isOnDuty: map['is_on_duty'] == true,
-      profileCompleted: map['profile_completed'] == true,
+      profileCompleted: completed == true ||
+          completed == 1 ||
+          completed == '1' ||
+          completed == 'true',
     );
   }
 
@@ -113,7 +124,8 @@ class AuthRepository {
     });
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
     final expiresRaw = data['expires_at']?.toString();
-    final rawProfile = data['profile'];
+    final rawProfile = data['profile'] ??
+        (data.containsKey('telephone') ? data : null);
     return LoginUserResult(
       id: (data['id'] as num?)?.toInt() ?? 0,
       name: data['name']?.toString() ?? username,
@@ -205,16 +217,17 @@ class AuthRepository {
     required String noTelepon,
     String? extension,
   }) async {
-    final res = await _api.putJson('profile', {
+    final fields = {
       'name': name,
       'jenis_pelapor': jenisPelapor,
       'unit_kerja': unitKerja,
       'ruangan': ruangan,
-      'no_telepon': noTelepon,
+      'telephone': noTelepon,
       if (extension != null) 'extension': extension,
-    });
+    };
+    final res = await _api.putJson('profile', fields);
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
-    return UserProfile.fromJson(data);
+    return UserProfile.fromJson({...fields, ...data});
   }
 
   /// Revoke token di server. [token] dapat dikirim eksplisit karena sesi lokal

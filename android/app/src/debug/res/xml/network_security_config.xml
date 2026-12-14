@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Override khusus build DEBUG: izinkan HTTP ke semua host (emulator 10.0.2.2,
+  localhost, LAN dev). Diperlukan karena saat android:networkSecurityConfig
+  dipasang, atribut usesCleartextTraffic di manifest debug diabaikan.
+  Build release memakai src/main/res/xml/network_security_config.xml.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

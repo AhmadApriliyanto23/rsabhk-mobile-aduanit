@@ -6,6 +6,7 @@ import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
+import 'package:req_rsab/core/ui/components/profile_dropdown.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
@@ -232,27 +233,23 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                   ),
                   const SizedBox(height: 12),
                   _label('Unit Kerja'),
-                  GlassTextFormField(
+                  ProfileDropdown(
+                    endpoint: 'unit-kerja',
+                    label: 'unit kerja',
+                    icon: Icons.apartment_rounded,
                     controller: _unitCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Contoh: Instalasi Farmasi / IGD',
-                      prefixIcon: Icon(Icons.apartment_rounded),
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Unit kerja wajib diisi'
-                        : null,
+                    optional: false,
+                    enabled: !_isSubmitting,
                   ),
                   const SizedBox(height: 12),
                   _label('Ruangan / Lokasi'),
-                  GlassTextFormField(
+                  ProfileDropdown(
+                    endpoint: 'ruangan',
+                    label: 'ruangan',
+                    icon: Icons.meeting_room_outlined,
                     controller: _ruanganCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Contoh: Ruang Teratai Lt. 3',
-                      prefixIcon: Icon(Icons.meeting_room_outlined),
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Ruangan wajib diisi'
-                        : null,
+                    optional: false,
+                    enabled: !_isSubmitting,
                   ),
                   const SizedBox(height: 12),
                   _label('No. Telepon / WhatsApp'),

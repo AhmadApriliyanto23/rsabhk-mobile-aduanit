@@ -169,6 +169,17 @@ class AdminRepository {
     return data;
   }
 
+  Future<String> sendHistoryEmail(int historyId) async {
+    if (historyId <= 0) throw ArgumentError.value(historyId, 'historyId');
+    final response = await _api.postJson(
+      'admin/permintaan/history/$historyId/send-email',
+      const {},
+    );
+    return response['msg']?.toString() ??
+        response['message']?.toString() ??
+        'Email berhasil terkirim';
+  }
+
   Future<Map<String, dynamic>> resendPermintaanEmail({
     required String ticketNo,
   }) async {

@@ -5,7 +5,7 @@ Fondasi Firebase, Firebase Auth Custom Token, Cloud Firestore, dan cache `Shared
 ---
 
 ## 1. Siapkan 2 Firebase Project Terpisah
-- **Development:** mis. `simrs-rsab-dev`
+- **Development:** mis. `rsabhk-mobile-dev`
 - **Production:** mis. `simrs-rsab-prod`
 
 Aktifkan layanan di masing-masing project:
@@ -24,7 +24,7 @@ dart pub global activate flutterfire_cli
 
 # Development
 flutterfire configure \
-  --project=simrs-rsab-dev \
+  --project=rsabhk-mobile-dev \
   --out=lib/core/firebase/firebase_options_dev.dart
 
 # Production
@@ -50,7 +50,7 @@ flutter build apk --release --dart-define=APP_ENV=prod
 Deploy Security Rules yang sudah disiapkan di root repo:
 
 ```bash
-firebase deploy --only firestore:rules --project simrs-rsab-dev
+firebase deploy --only firestore:rules --project rsabhk-mobile-dev
 firebase deploy --only firestore:rules --project simrs-rsab-prod
 ```
 

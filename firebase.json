@@ -6,20 +6,16 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "simrs-rsab-dev",
-          "appId": "1:809735938090:android:dd3b10c0d3d2f6c8956353",
+          "projectId": "rsabhk-mobile-dev",
+          "appId": "1:1014755930948:android:f351e8052bf2839d859d11",
           "fileOutput": "android/app/google-services.json"
         }
       },
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "simrs-rsab-dev",
+          "projectId": "rsabhk-mobile-dev",
           "configurations": {
-            "android": "1:809735938090:android:dd3b10c0d3d2f6c8956353",
-            "ios": "1:809735938090:ios:cb0879dfd25d4364956353",
-            "macos": "1:809735938090:ios:cb0879dfd25d4364956353",
-            "web": "1:809735938090:web:34b780d2b68b8e9b956353",
-            "windows": "1:809735938090:web:0553f7e80ce5d582956353"
+            "android": "1:1014755930948:android:f351e8052bf2839d859d11"
           }
         }
       }

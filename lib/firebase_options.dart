@@ -40,49 +40,52 @@ class DefaultFirebaseOptions {
     }
   }
 
+  // Hanya Android yang terdaftar di project `rsabhk-mobile-dev` (sumber
+  // dokumen `mobile/mobile` -> `api_aduan`). Platform lain sengaja dibiarkan
+  // placeholder sehingga FirebaseBootstrap melewati Firebase dengan aman
+  // (aplikasi tetap jalan memakai cache/default). Daftarkan app-nya di
+  // project yang sama lalu jalankan `flutterfire configure` bila dibutuhkan.
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyAfV6I3pw4xM_H4QMp_W1iqfUq3BcT-bGM',
-    appId: '1:809735938090:web:34b780d2b68b8e9b956353',
-    messagingSenderId: '809735938090',
-    projectId: 'simrs-rsab-dev',
-    authDomain: 'simrs-rsab-dev.firebaseapp.com',
-    storageBucket: 'simrs-rsab-dev.firebasestorage.app',
-    measurementId: 'G-3F6TSG3391',
+    apiKey: 'REPLACE_WITH_DEV_WEB_API_KEY',
+    appId: 'REPLACE_WITH_DEV_WEB_APP_ID',
+    messagingSenderId: '1014755930948',
+    projectId: 'rsabhk-mobile-dev',
+    authDomain: 'rsabhk-mobile-dev.firebaseapp.com',
+    storageBucket: 'rsabhk-mobile-dev.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAfbogI0QME5wMN6PgWUo11T27-Uze_wZU',
-    appId: '1:809735938090:android:dd3b10c0d3d2f6c8956353',
-    messagingSenderId: '809735938090',
-    projectId: 'simrs-rsab-dev',
-    storageBucket: 'simrs-rsab-dev.firebasestorage.app',
+    apiKey: 'AIzaSyDQHMvR1C_kNz2zAkvIwLy_rV2iRHNT9hY',
+    appId: '1:1014755930948:android:f351e8052bf2839d859d11',
+    messagingSenderId: '1014755930948',
+    projectId: 'rsabhk-mobile-dev',
+    storageBucket: 'rsabhk-mobile-dev.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDwhQdd39RMgLEMDZ-mOmIfoEC6BJadO18',
-    appId: '1:809735938090:ios:cb0879dfd25d4364956353',
-    messagingSenderId: '809735938090',
-    projectId: 'simrs-rsab-dev',
-    storageBucket: 'simrs-rsab-dev.firebasestorage.app',
+    apiKey: 'REPLACE_WITH_DEV_IOS_API_KEY',
+    appId: 'REPLACE_WITH_DEV_IOS_APP_ID',
+    messagingSenderId: '1014755930948',
+    projectId: 'rsabhk-mobile-dev',
+    storageBucket: 'rsabhk-mobile-dev.firebasestorage.app',
     iosBundleId: 'com.example.reqRsab',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyDwhQdd39RMgLEMDZ-mOmIfoEC6BJadO18',
-    appId: '1:809735938090:ios:cb0879dfd25d4364956353',
-    messagingSenderId: '809735938090',
-    projectId: 'simrs-rsab-dev',
-    storageBucket: 'simrs-rsab-dev.firebasestorage.app',
+    apiKey: 'REPLACE_WITH_DEV_MACOS_API_KEY',
+    appId: 'REPLACE_WITH_DEV_MACOS_APP_ID',
+    messagingSenderId: '1014755930948',
+    projectId: 'rsabhk-mobile-dev',
+    storageBucket: 'rsabhk-mobile-dev.firebasestorage.app',
     iosBundleId: 'com.example.reqRsab',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyAfV6I3pw4xM_H4QMp_W1iqfUq3BcT-bGM',
-    appId: '1:809735938090:web:0553f7e80ce5d582956353',
-    messagingSenderId: '809735938090',
-    projectId: 'simrs-rsab-dev',
-    authDomain: 'simrs-rsab-dev.firebaseapp.com',
-    storageBucket: 'simrs-rsab-dev.firebasestorage.app',
-    measurementId: 'G-2S0JC4ZQC6',
+    apiKey: 'REPLACE_WITH_DEV_WINDOWS_API_KEY',
+    appId: 'REPLACE_WITH_DEV_WINDOWS_APP_ID',
+    messagingSenderId: '1014755930948',
+    projectId: 'rsabhk-mobile-dev',
+    authDomain: 'rsabhk-mobile-dev.firebaseapp.com',
+    storageBucket: 'rsabhk-mobile-dev.firebasestorage.app',
   );
 }

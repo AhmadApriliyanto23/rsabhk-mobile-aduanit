@@ -23,6 +23,8 @@ Future<void> main() async {
   // Non-blocking / graceful fallback bila konfigurasi Firebase masih placeholder.
   await FirebaseBootstrap.initialize();
   await _loadApiAduan();
+  debugPrint('[API CONFIG] Source: ${ApiConfig.baseUrlSource}');
+  debugPrint('[API CONFIG] URL: ${ApiConfig.baseUrl}');
 
   runApp(MyApp(prefs: prefs));
 }
@@ -46,11 +48,14 @@ Future<void> _loadApiAduan() async {
 
   try {
     final firestore = FirestoreService();
-    final apiAduan = await firestore.getApiAduan().timeout(
+    final apiAduan = await firestore.getApiAduanWithSource().timeout(
       const Duration(seconds: 5),
     );
     if (apiAduan != null) {
-      ApiConfig.setRemoteBaseUrl(apiAduan);
+      ApiConfig.setRemoteBaseUrl(
+        apiAduan.url,
+        source: apiAduan.fromCache ? 'FIREBASE_CACHE' : 'FIREBASE',
+      );
     }
   } catch (error) {
     debugPrint('Gagal sinkronisasi api_aduan dari Firestore: $error');

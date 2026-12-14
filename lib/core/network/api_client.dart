@@ -3,12 +3,9 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart'
     show
-        TargetPlatform,
         VoidCallback,
         debugPrint,
-        defaultTargetPlatform,
         kDebugMode,
-        kIsWeb,
         kReleaseMode;
 
 /// Konfigurasi Base URL & timeout terpusat untuk komunikasi ke backend Laravel.
@@ -34,17 +31,35 @@ class ApiConfig {
   /// Di-set sekali saat aplikasi start, lihat [setRemoteBaseUrl].
   static String? _remoteBaseUrl;
 
-  /// Dipanggil saat startup dengan nilai `api_aduan` dari Firestore.
-  /// Nilai yang tidak valid (mis. tanpa host) diabaikan agar aplikasi tetap
-  /// memakai fallback, bukan crash saat [Dio] memvalidasi `baseUrl`.
-  static void setRemoteBaseUrl(String? url) {
+  static const _localHosts = {'10.0.2.2', '127.0.0.1', 'localhost', '::1'};
+  static const _rsabBaseUrl = 'http://172.16.111.205:8002/api/v1';
+
+  static String? usableApiUrl(String? url) {
     final normalized = normalizeBaseUrl(url);
-    if (normalized == null && (url?.trim().isNotEmpty ?? false)) {
-      debugPrint('[ApiConfig] Base URL tidak valid, diabaikan: "$url"');
+    if (normalized == null) return null;
+    final uri = Uri.parse(normalized);
+    if (_localHosts.contains(uri.host.toLowerCase()) ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !uri.path.endsWith('/api/v1')) {
+      return null;
     }
-    _remoteBaseUrl = normalized;
+    return normalized;
   }
 
+  static String? _remoteSource;
+
+  static String get baseUrlSource =>
+      _remoteSource ?? (usableApiUrl(_envBaseUrl) != null ? 'BUILD' : 'FALLBACK');
+
+  static void setRemoteBaseUrl(String? url, {String source = 'CACHE'}) {
+    // Nilai Firestore yang rusak tidak boleh menimpa cache yang valid.
+    final valid = usableApiUrl(url);
+    if (url != null && valid == null) return;
+    _remoteBaseUrl = valid;
+    _remoteSource = valid == null ? null : source;
+  }
   /// Normalisasi & validasi base URL.
   /// - Trim spasi & trailing slash.
   /// - Tambahkan `http://` bila skema tidak ditulis (mis. `172.16.111.242:8000/api/v1`).
@@ -69,24 +84,10 @@ class ApiConfig {
 
   static String? get remoteBaseUrl => _remoteBaseUrl;
 
-  /// Base URL harus diakhiri dengan /api/v1 (tanpa trailing slash).
-  ///
-  /// Prioritas:
-  /// 1. `--dart-define=API_BASE_URL=...` (override manual)
-  /// 2. `api_aduan` dari Firestore (`mobile/mobile`)
-  /// 3. Default lokal:
-  ///    - Android Emulator : http://10.0.2.2:8000/api/v1
-  ///    - Web/iOS/Desktop  : http://127.0.0.1:8000/api/v1
-  static String get baseUrl {
-    final envBaseUrl = normalizeBaseUrl(_envBaseUrl);
-    if (envBaseUrl != null) return envBaseUrl;
-    if (_remoteBaseUrl != null) return _remoteBaseUrl!;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000/api/v1';
-    }
-    return 'http://127.0.0.1:8000/api/v1';
-  }
-
+  /// Startup memuat cache lalu memperbaruinya dari Firestore.
+  /// Build khusus tetap bisa menyediakan URL cadangan selain default RSAB.
+  static String get baseUrl =>
+      _remoteBaseUrl ?? usableApiUrl(_envBaseUrl) ?? _rsabBaseUrl;
   /// Validasi URL backend untuk build release. Mengembalikan null jika aman,
   /// atau pesan error yang jelas jika konfigurasi release tidak valid.
   static String? validateBaseUrl(
@@ -102,8 +103,7 @@ class ApiConfig {
     if (!isRelease) return null;
 
     final host = uri.host.toLowerCase();
-    const forbiddenReleaseHosts = {'10.0.2.2', '127.0.0.1', 'localhost', '::1'};
-    if (forbiddenReleaseHosts.contains(host)) {
+    if (_localHosts.contains(host)) {
       return 'Build release tidak boleh memakai host lokal ($host). '
           'Set --dart-define=API_BASE_URL=https://<domain-rsab>/api/v1 saat build.';
     }

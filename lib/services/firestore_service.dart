@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../core/network/api_client.dart' show ApiConfig;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -85,7 +86,9 @@ class FirestoreService {
   /// `http://172.16.111.205:8002/api/v1`). Jika dokumen/field belum ada
   /// di Firestore, kembalikan `null` — pemanggil tetap bisa pakai
   /// [ApiConfig.baseUrl] default.
-  Future<String?> getApiAduan() async {
+  Future<String?> getApiAduan() async => (await getApiAduanWithSource())?.url;
+
+  Future<({String url, bool fromCache})?> getApiAduanWithSource() async {
     final doc = await _firestore.collection(_mobileCollection).doc(_mobileDocument).get();
 
     if (!doc.exists) {
@@ -100,9 +103,18 @@ class FirestoreService {
       return null;
     }
 
-    await _saveCache(apiAduanCacheKey, apiAduan);
+    final validUrl = ApiConfig.usableApiUrl(apiAduan);
+    if (validUrl == null) {
+      debugPrint('[Firestore] api_aduan tidak valid, cache dipertahankan.');
+      return null;
+    }
+    try {
+      await _saveCache(apiAduanCacheKey, validUrl);
+    } catch (error) {
+      debugPrint('Gagal menyimpan cache api_aduan: $error');
+    }
 
-    return apiAduan;
+    return (url: validUrl, fromCache: doc.metadata.isFromCache);
   }
 
   // ------------------------------------------------------------------

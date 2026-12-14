@@ -765,6 +765,8 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                       try {
                         await ref.read(apiServiceProvider).submitUlasan(
                           ticketNo: code,
+                          komplainId: ticketDetail?.detail['komplain_id'] ??
+                              ticketDetail?.detail['id'],
                           rating: selectedStars,
                           ulasanKategori: selectedCategories.join(', '),
                           ulasan: ulasanCtrl.text.trim(),

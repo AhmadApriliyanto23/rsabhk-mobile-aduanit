@@ -269,22 +269,28 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
 
     try {
       final TicketResult result;
+      final profile = _profileAutofilled && !_showIdentityFields
+          ? ref.read(authSessionProvider).profile
+          : null;
+      final room = _scannedRoom?.ruangan ??
+          profile?.ruangan ?? ruanganController.text.trim();
 
       if (selectedJenisPelapor == 'Internal') {
         result = await ref.read(apiServiceProvider).submitKomplainInternal(
-          unitKerjaInternal: unitKerjaController.text.trim(),
+          unitKerjaInternal: profile?.unitKerja ?? unitKerjaController.text.trim(),
           picInternal: namaPelaporController.text.trim(),
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
           extension: extensionController.text.trim(),
-          ruangan: _scannedRoom?.ruangan,
+          ruangan: room,
           qrPayload: _scannedRoom?.qrPayload,
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
       } else {
         result = await ref.read(apiServiceProvider).submitKomplainEksternal(
-          lokasiExternal: ruanganController.text.trim(),
+          lokasiExternal: profile?.ruangan ?? ruanganController.text.trim(),
+          unitExternal: profile?.unitKerja,
           picEksternal: namaPelaporController.text.trim(),
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),

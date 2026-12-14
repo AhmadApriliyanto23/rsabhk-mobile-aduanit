@@ -178,7 +178,11 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
       (u) => u.toLowerCase() == cleanUnit.toLowerCase(),
       orElse: () => '',
     );
-    if (exact.isNotEmpty) {
+    if (int.tryParse(cleanUnit) != null) {
+      selectedUnit = cleanUnit;
+      unitDisplayController.text = cleanUnit;
+      unitLainnyaController.clear();
+    } else if (exact.isNotEmpty) {
       selectedUnit = exact;
       unitDisplayController.text = exact;
       unitLainnyaController.clear();
@@ -371,12 +375,19 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
     try {
       final TicketResult result;
 
+      final api = ref.read(apiServiceProvider);
+      final profile = ref.read(authSessionProvider).profile;
+      final roomOnly = _profileAutofilled && !_showIdentityFields &&
+          profile != null && profile.unitKerja.isEmpty && profile.ruangan.isNotEmpty;
+      final unit = roomOnly ? 'Lainnya' : selectedUnit!;
+      final other = roomOnly
+          ? await api.tickets.roomName(profile.ruangan)
+          : unitLainnyaController.text.trim();
+      if (!mounted) return;
       if (selectedFiles.isNotEmpty) {
-        result = await ref.read(apiServiceProvider).submitPermintaanWithFiles(
-          unitKerja: selectedUnit!,
-          unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
-              ? unitLainnyaController.text.trim()
-              : null,
+        result = await api.submitPermintaanWithFiles(
+          unitKerja: unit,
+          unitKerjaLainnya: other.isEmpty ? null : other,
           permintaan: selectedPermintaan!,
           pic: namaController.text.trim(),
           email: emailController.text.trim(),
@@ -385,11 +396,9 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
           files: selectedFiles,
         );
       } else {
-        result = await ref.read(apiServiceProvider).submitPermintaan(
-          unitKerja: selectedUnit!,
-          unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
-              ? unitLainnyaController.text.trim()
-              : null,
+        result = await api.submitPermintaan(
+          unitKerja: unit,
+          unitKerjaLainnya: other.isEmpty ? null : other,
           permintaan: selectedPermintaan!,
           pic: namaController.text.trim(),
           email: emailController.text.trim(),

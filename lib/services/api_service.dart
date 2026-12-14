@@ -173,6 +173,7 @@ class ApiService {
 
   Future<TicketResult> submitKomplainEksternal({
     required String lokasiExternal,
+    String? unitExternal,
     required String picEksternal,
     required String permintaan,
     required String noTelepon,
@@ -184,6 +185,7 @@ class ApiService {
   }) =>
       tickets.submitKomplainEksternal(
         lokasiExternal: lokasiExternal,
+        unitExternal: unitExternal,
         picEksternal: picEksternal,
         permintaan: permintaan,
         noTelepon: noTelepon,
@@ -220,8 +222,12 @@ class ApiService {
   Future<TicketDetail> getKomplainStatus(String ticketNo) =>
       tickets.getKomplainStatus(ticketNo);
 
+  Future<String> getKeteranganKomplain(String ticketNo, {Object? id}) =>
+      tickets.getKeteranganKomplain(ticketNo, id: id);
+
   Future<bool> submitUlasan({
     required String ticketNo,
+    Object? komplainId,
     required int rating,
     required String ulasanKategori,
     List<String>? ulasanKategoris,
@@ -229,6 +235,7 @@ class ApiService {
   }) =>
       tickets.submitUlasan(
         ticketNo: ticketNo,
+        komplainId: komplainId,
         rating: rating,
         ulasanKategori: ulasanKategori,
         ulasanKategoris: ulasanKategoris,
@@ -237,11 +244,13 @@ class ApiService {
 
   Future<Map<String, dynamic>> userCompleteKomplain({
     required String ticketNo,
+    Object? komplainId,
     required String validasiNohp,
     required String keteranganSelesai,
   }) =>
       tickets.userCompleteKomplain(
         ticketNo: ticketNo,
+        komplainId: komplainId,
         validasiNohp: validasiNohp,
         keteranganSelesai: keteranganSelesai,
       );
@@ -381,12 +390,16 @@ class ApiService {
       admin.getDashboardKomplain(bulan: bulan);
 
   Future<KomplainItem> submitAdminTindakLanjut({
+    int? komplainId,
+    int? assignId,
     required String ticketNo,
     required int statusId,
     List<int>? teknisiIds,
     String? catatan,
   }) async {
     final data = await admin.submitTindakLanjut(
+      komplainId: komplainId,
+      assignId: assignId,
       ticketNo: ticketNo,
       statusId: statusId,
       teknisiIds: teknisiIds,
@@ -395,7 +408,15 @@ class ApiService {
     return KomplainItem(raw: data);
   }
 
+  Future<List<Map<String, dynamic>>> getAdminPermintaanList() =>
+      admin.getPermintaanList();
+
+  Future<TicketDetail> getAdminPermintaanDetail(int? id) =>
+      admin.getPermintaanDetail(id);
+
   Future<Map<String, dynamic>> updateAdminPermintaanStatus({
+    int? permintaanId,
+    Object? assignTo,
     required String ticketNo,
     required String status,
     String? tanggalEstimasi,
@@ -404,6 +425,8 @@ class ApiService {
     List<PlatformFile> files = const [],
   }) =>
       admin.updatePermintaanStatus(
+        permintaanId: permintaanId,
+        assignTo: assignTo,
         ticketNo: ticketNo,
         status: status,
         tanggalEstimasi: tanggalEstimasi,

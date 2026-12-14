@@ -291,6 +291,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                                 .read(apiServiceProvider)
                                 .userCompleteKomplain(
                                   ticketNo: ticketNo,
+                                  komplainId: ticket['komplain_id'] ?? ticket['id'],
                                   validasiNohp: phoneCtrl.text.trim(),
                                   keteranganSelesai: noteCtrl.text.trim(),
                                 );
@@ -783,6 +784,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                                                   .read(apiServiceProvider)
                                                   .submitUlasan(
                                                     ticketNo: ticketNo,
+                                                    komplainId: ticket['komplain_id'] ?? ticket['id'],
                                                     rating: selectedStars,
                                                     ulasanKategori:
                                                         cats.join(', '),
@@ -1016,12 +1018,27 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
       borderRadius: BorderRadius.circular(18),
       padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.only(bottom: 12),
-      onTap: () {
+      onTap: () async {
+        var detail = ticket;
+        if (ticket['jenis']?.toString().toLowerCase() == 'komplain' &&
+            (ticket['keterangan']?.toString().trim() ?? '').isEmpty) {
+          try {
+            final note = await ref.read(apiServiceProvider).getKeteranganKomplain(
+              ticket['ticket_no'].toString(),
+              id: ticket['komplain_id'] ?? ticket['id'],
+            );
+            detail = {...ticket, 'keterangan': note};
+          } on ApiException catch (e) {
+            if (!mounted) return;
+            showGlassSnackBar(context, message: e.message);
+          }
+          if (!mounted) return;
+        }
         final hasPendingNote =
             (ticket['pending_note']?.toString() ?? '').trim().isNotEmpty;
         showTeknisiTicketDetailSheet(
           context,
-          ticket: ticket,
+          ticket: detail,
           onViewPendingTxt:
               hasPendingNote ? () => _viewPendingNoteTxt(ticket) : null,
           actionBar: (canReview || canReopen)

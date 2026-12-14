@@ -72,7 +72,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
           onTap: onOpenQrRuangan!,
         ),
       (
-        label: 'Export CSV',
+        label: 'Export Excel',
         sub: 'Rekap Bulanan',
         icon: Icons.file_download_outlined,
         color: const Color(0xFF0284C7),
@@ -384,6 +384,7 @@ Future<void> showExportMonthlyReportSheet(
   required String bulanLabel,
   String? kategori,
 }) async {
+  late final report = api.exportAdminMonthlyReport(bulan: bulan, kategori: kategori);
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -391,7 +392,7 @@ Future<void> showExportMonthlyReportSheet(
     backgroundColor: Colors.transparent,
     builder: (ctx) {
       return FutureBuilder<Map<String, dynamic>>(
-        future: api.exportAdminMonthlyReport(bulan: bulan, kategori: kategori),
+        future: report,
         builder: (sheetCtx, snap) {
           final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
           final textPrimary = isDark ? Colors.white : _kNavyText;
@@ -430,6 +431,40 @@ Future<void> showExportMonthlyReportSheet(
           }
 
           final data = snap.data ?? const {};
+          final excel = data['excel'];
+          if (excel is Uint8List) {
+            final name = data['filename'].toString();
+            return _buildSolidSheetShell(
+              context: sheetCtx,
+              icon: Icons.file_download_outlined,
+              iconColor: const Color(0xFF0284C7),
+              title: 'Export Excel Komplain',
+              subtitle: bulanLabel,
+              body: Padding(
+                padding: const EdgeInsets.all(20),
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.save_alt),
+                  label: Text('Simpan $name'),
+                  onPressed: () async {
+                    try {
+                      final saved = await FilePicker.platform.saveFile(
+                        dialogTitle: 'Simpan laporan komplain',
+                        fileName: name,
+                        bytes: excel,
+                      );
+                      if (saved != null && sheetCtx.mounted) {
+                        showGlassSnackBar(sheetCtx, message: 'Laporan berhasil disimpan.');
+                      }
+                    } catch (_) {
+                      if (sheetCtx.mounted) {
+                        showGlassSnackBar(sheetCtx, message: 'Gagal menyimpan laporan.');
+                      }
+                    }
+                  },
+                ),
+              ),
+            );
+          }
           final csv = data['csv_content']?.toString() ?? '';
           final filename = data['filename']?.toString() ?? 'laporan-$bulan.csv';
           final total = data['total_tickets'] ?? 0;

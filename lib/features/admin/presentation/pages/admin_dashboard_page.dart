@@ -817,7 +817,14 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               _buildDialogInfoRow('Tanggal Dibuat', ticket.tanggal),
               _buildDialogInfoRow('Prioritas', ticket.prioritas),
               _buildDialogInfoRow('Judul / Layanan', ticket.judul),
-              _buildDialogInfoRow('Keterangan', ticket.keterangan),
+              if (!isKomplain)
+                FutureBuilder<TicketDetail?>(
+                  future: remoteDetailFuture,
+                  builder: (_, snapshot) => _buildDialogInfoRow(
+                    'Keterangan',
+                    snapshot.data?.detail['keterangan']?.toString() ?? ticket.keterangan,
+                  ),
+                ),
               if (ticket.pendingNote != null &&
                   ticket.pendingNote!.trim().isNotEmpty)
                 _buildDialogInfoRow(
@@ -846,6 +853,10 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (isKomplain) ...[
+                        _buildDialogInfoRow(
+                          'Keterangan',
+                          remoteDetail?['keterangan']?.toString() ?? ticket.keterangan,
+                        ),
                         _buildAssignedTechniciansSection(
                           context,
                           ticket: ticket,

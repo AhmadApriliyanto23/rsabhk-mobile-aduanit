@@ -283,9 +283,13 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     final post = adapter.captured.singleWhere((r) => r.method == 'POST');
-    expect(post.uri.path, endsWith('/register'));
+    expect(post.uri.path, '/api/v1/auth/register');
     expect(post.data['unit_kerja'], '25');
-    expect(post.data['ruangan'], '346');
+    expect(post.data['ruangan'], 346);
+    expect(post.data['telephone'], '081234567890');
+    expect(post.data.containsKey('no_telepon'), isFalse);
+    expect(post.data.containsKey('jenis_pelapor'), isFalse);
+    expect(post.data.containsKey('extension'), isFalse);
   });
 
   testWidgets('Only admin can confirm a history email', (tester) async {

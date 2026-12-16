@@ -155,16 +155,25 @@ class AuthRepository {
     required String noTelepon,
     String? extension,
   }) async {
-    final res = await _api.postJson('register', {
+    final roomId = int.tryParse(ruangan.trim(), radix: 10);
+    if (roomId == null) {
+      throw const ApiException(422, 'Pilih ruangan yang valid.');
+    }
+    final ext = extension?.trim() ?? '';
+    final extensionNumber = int.tryParse(ext, radix: 10);
+    if (ext.isNotEmpty && extensionNumber == null) {
+      throw const ApiException(422, 'Nomor extension harus berupa angka.');
+    }
+
+    final res = await _api.postJson('auth/register', {
       'name': name,
       'username': username,
       'email': email,
       'password': password,
-      'jenis_pelapor': jenisPelapor,
       'unit_kerja': unitKerja,
-      'ruangan': ruangan,
-      'no_telepon': noTelepon,
-      if (extension != null && extension.isNotEmpty) 'extension': extension,
+      'ruangan': roomId,
+      'telephone': noTelepon,
+      if (extensionNumber != null) 'extension': extensionNumber,
     });
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
     final expiresRaw = data['expires_at']?.toString();

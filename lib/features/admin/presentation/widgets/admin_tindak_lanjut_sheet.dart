@@ -206,7 +206,7 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tindak Lanjut Tiket',
+                      isKomplain ? 'Tindak Lanjut Tiket' : 'Ubah Status Permintaan',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,

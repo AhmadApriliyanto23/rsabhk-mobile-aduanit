@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:req_rsab/features/status/presentation/pages/unit_request_detail.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
@@ -52,6 +53,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   int _lastPage = 1;
   String? _busyKey;
   String _activeFilter = 'all';
+  String _kind = 'Semua tiket';
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
@@ -130,6 +132,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   void _toggleFilter(String filter) {
     LiquidHaptics.selection();
     setState(() {
+      _kind = filter == 'in_progress' ? 'Semua tiket' : 'Komplain';
       _activeFilter = _activeFilter == filter ? 'all' : filter;
     });
   }
@@ -137,7 +140,11 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   List<Map<String, dynamic>> _filteredTickets() {
     final query = _searchQuery.trim().toLowerCase();
     return _tickets.where((t) {
-      final statusId = (t['status_id'] as num?)?.toInt() ?? 0;
+      if (_kind != 'Semua tiket' &&
+          t['jenis']?.toString().trim().toLowerCase() != _kind.toLowerCase()) {
+        return false;
+      }
+      final statusId = int.tryParse('${t['status_id'] ?? t['status_form']}') ?? 0;
       final isPermintaan =
           (t['jenis']?.toString().toLowerCase() ?? '') == 'permintaan';
       final matchesFilter = switch (_activeFilter) {
@@ -1019,6 +1026,10 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
       padding: const EdgeInsets.all(16),
       margin: const EdgeInsets.only(bottom: 12),
       onTap: () async {
+        if (ticket['jenis']?.toString().trim().toLowerCase() == 'permintaan') {
+          await showUnitRequest(context, ref.read(apiServiceProvider), ticket);
+          return;
+        }
         var detail = ticket;
         if (ticket['jenis']?.toString().toLowerCase() == 'komplain' &&
             (ticket['keterangan']?.toString().trim() ?? '').isEmpty) {
@@ -1389,6 +1400,21 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
         ],
       ),
       const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final kind in const ['Semua tiket', 'Komplain', 'Permintaan'])
+          GlassChip(
+            label: kind,
+            selected: _kind == kind,
+            onSelected: (_) => setState(() {
+              _kind = kind;
+              if (kind == 'Permintaan' &&
+                  ['needs_rating', 'rated'].contains(_activeFilter)) {
+                _activeFilter = 'all';
+              }
+            }),
+          ),
+      ]),
+      const SizedBox(height: 12),
       // Pencarian cepat tiket
       TextField(
         controller: _searchController,
@@ -1458,7 +1484,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: filterItems.map((entry) {
+          children: filterItems.where((item) => _kind != 'Permintaan' ||
+              !['needs_rating', 'rated'].contains(item.$1)).map((entry) {
             final key = entry.$1;
             final label = entry.$2;
             final selected = _activeFilter == key;
@@ -1633,7 +1660,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
             index: i.clamp(0, 4),
             child: _buildTicketCard(filteredTickets[i]),
           ),
-        if (_currentPage < _lastPage)
+      ],
+      if (!_isLoading && _error == null && _currentPage < _lastPage)
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),
             child: Center(
@@ -1664,7 +1692,6 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
               ),
             ),
           ),
-      ],
     ];
 
     if (widget.embedded) {

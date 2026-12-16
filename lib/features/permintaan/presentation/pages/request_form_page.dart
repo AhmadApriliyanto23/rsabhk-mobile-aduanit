@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../../../status/presentation/pages/unit_request_detail.dart';
+
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -413,7 +415,7 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
       showGlassDialog(
         context: context,
         title: const Text('Berhasil'),
-        content: Column(
+        content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -453,11 +455,26 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                           .withValues(alpha: 0.6),
                     ),
                   ),
+                  Wrap(children: [
+                    TextButton.icon(
+                      icon: const Icon(Icons.copy, size: 16),
+                      label: const Text('Salin nomor'),
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: result.ticketNo));
+                        if (mounted) showGlassSnackBar(context, message: 'Nomor tiket disalin.');
+                      },
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                      label: const Text('Lihat status'),
+                      onPressed: () => showUnitRequest(context, api, {'ticket_no': result.ticketNo}),
+                    ),
+                  ]),
                 ],
               ),
             ),
           ],
-        ),
+        )),
         actions: [
           GlassButton(
             onPressed: () {

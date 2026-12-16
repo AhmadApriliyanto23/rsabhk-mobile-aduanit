@@ -20,6 +20,7 @@ class AdminDashboardKomplainData {
     required this.selesai,
     required this.total,
     required this.teknisiPerforma,
+    this.teknisiRanking,
     required this.teknisiList,
     required this.statuses,
   });
@@ -33,6 +34,7 @@ class AdminDashboardKomplainData {
   final int selesai;
   final int total;
   final List<Map<String, dynamic>> teknisiPerforma;
+  final List<Map<String, dynamic>>? teknisiRanking;
   final List<Map<String, dynamic>> teknisiList;
   final List<Map<String, dynamic>> statuses;
 }
@@ -62,6 +64,12 @@ class AdminRepository {
       menungguUlasan: count('menunggu_ulasan'),
       selesai: count('selesai'),
       total: count('total'),
+      teknisiRanking: data['teknisi_ranking'] is List
+          ? (data['teknisi_ranking'] as List)
+              .whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .toList()
+          : null,
       teknisiPerforma: perfRaw
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),

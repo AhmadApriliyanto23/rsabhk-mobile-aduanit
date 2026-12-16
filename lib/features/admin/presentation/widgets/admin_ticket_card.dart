@@ -89,7 +89,7 @@ class AdminTicketCard extends StatelessWidget {
                   color: DashboardV2Tokens.primaryText(context),
                 ),
               ),
-              TicketPriorityBadge(priority: ticket.prioritas),
+              if (!isPermintaan) TicketPriorityBadge(priority: ticket.prioritas),
               TicketStatusBadge(status: ticket.effectiveStatus),
               if (ticket.kategori.trim().isNotEmpty &&
                   ticket.jenis == 'Komplain')
@@ -197,7 +197,7 @@ class AdminTicketCard extends StatelessWidget {
                 _MetaChip(icon: Icons.person_outline_rounded, text: ticket.pelapor),
                 _MetaChip(icon: Icons.apartment_rounded, text: ticket.unitKerja),
                 _MetaChip(icon: Icons.schedule_rounded, text: ticket.tanggal),
-                _MetaChip(
+                if (!isPermintaan) _MetaChip(
                   icon: Icons.engineering_outlined,
                   text: 'Teknisi: ${ticket.teknisi ?? 'Belum Ditugaskan'}',
                   highlighted: ticket.teknisi != null,
@@ -320,7 +320,7 @@ class AdminTicketCard extends StatelessWidget {
                   : (ticket.jenis == 'Komplain' &&
                           ticket.status.toLowerCase() == 'dibuat')
                       ? 'Penugasan'
-                      : 'Tindak Lanjut';
+                      : isPermintaan ? 'Ubah Status' : 'Tindak Lanjut';
               // AntiSlop: satu CTA primary dominan per kartu agar hierarki jelas.
               final hasPrimaryWorkflowCta =
                   (onJoinTicket != null && !ticket.isClosedOrExpired) ||
@@ -345,7 +345,7 @@ class AdminTicketCard extends StatelessWidget {
                       variant: followUpVariant,
                       icon: Icons.edit_note_rounded,
                       label: followUpLabel,
-                      onPressed: ticket.isExpired ? null : onTindakLanjut,
+                      onPressed: ticket.canFollowUp ? onTindakLanjut : null,
                     ),
                     const SizedBox(height: 8),
                     GlassButton(
@@ -378,7 +378,7 @@ class AdminTicketCard extends StatelessWidget {
                           variant: followUpVariant,
                           icon: Icons.edit_note_rounded,
                           label: followUpLabel,
-                          onPressed: ticket.isExpired ? null : onTindakLanjut,
+                          onPressed: ticket.canFollowUp ? onTindakLanjut : null,
                         ),
                       ),
                       const SizedBox(width: 10),

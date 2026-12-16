@@ -113,6 +113,9 @@ class AdminTicket {
           ? displayStatus!.trim()
           : status;
 
+  bool get canFollowUp => !isExpired &&
+      (jenis != 'Permintaan' || ((statusId == 1 || statusId == 2) && !isClosedOrExpired));
+
   bool get isClosedOrExpired {
     if (canFinishMyAssignment) return false;
     final st = status.toLowerCase();

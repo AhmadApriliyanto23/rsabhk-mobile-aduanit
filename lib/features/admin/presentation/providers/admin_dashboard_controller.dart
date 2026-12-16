@@ -19,6 +19,8 @@ class AdminDashboardState {
     this.selectedKomplainTab = 'open',
     this.searchQuery = '',
     this.currentUserId = 0,
+    bool adminQueue = false,
+    Map<String, Set<String>> taskNumbers = const {},
     this.isRefreshing = false,
     this.isLoadingSectionData = false,
     this.isLoadingHistoryTab = false,
@@ -33,7 +35,8 @@ class AdminDashboardState {
     this.komplainPage = 1,
     this.komplainLastPage = 1,
     this.isLoadingMoreTickets = false,
-  });
+  }) : _adminQueue = adminQueue,
+       _taskNumbers = taskNumbers;
 
   final DateTime draftMonth;
   final DateTime appliedMonth;
@@ -46,6 +49,11 @@ class AdminDashboardState {
   final String selectedKomplainTab;
   final String searchQuery;
   final int currentUserId;
+  // State sebelum hot reload belum memiliki data antrean admin.
+  final bool? _adminQueue;
+  final Map<String, Set<String>>? _taskNumbers;
+  bool get adminQueue => _adminQueue ?? false;
+  Map<String, Set<String>> get taskNumbers => _taskNumbers ?? const {};
   final bool isRefreshing;
   final bool isLoadingSectionData;
   final bool isLoadingHistoryTab;
@@ -214,6 +222,16 @@ class AdminDashboardState {
 
   bool _matchesTab(AdminTicket ticket, String tab) {
     final st = ticket.status.toLowerCase();
+    if (adminQueue) {
+      if (ticket.jenis != 'Komplain') return false;
+      final id = ticket.statusId;
+      if (tab == 'histori') return ticket.isExpired || (id >= 3 && id <= 7);
+      if (tab == 'ditugaskan' || tab == 'proses') {
+        final mine = taskNumbers[tab]?.contains(ticket.ticketNo) ??
+            ticket.isAssignedToUser(currentUserId);
+        return mine && !ticket.isExpired && id == (tab == 'proses' ? 2 : 8);
+      }
+    }
     switch (tab) {
       case 'open':
         return !ticket.isExpired &&
@@ -319,6 +337,8 @@ class AdminDashboardState {
     String? selectedKomplainTab,
     String? searchQuery,
     int? currentUserId,
+    bool? adminQueue,
+    Map<String, Set<String>>? taskNumbers,
     bool clearDashboard = false,
     bool? isRefreshing,
     bool? isLoadingSectionData,
@@ -348,6 +368,8 @@ class AdminDashboardState {
       selectedKomplainTab: selectedKomplainTab ?? this.selectedKomplainTab,
       searchQuery: searchQuery ?? this.searchQuery,
       currentUserId: currentUserId ?? this.currentUserId,
+      adminQueue: adminQueue ?? this.adminQueue,
+      taskNumbers: taskNumbers ?? this.taskNumbers,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isLoadingSectionData: isLoadingSectionData ?? this.isLoadingSectionData,
       isLoadingHistoryTab: isLoadingHistoryTab ?? this.isLoadingHistoryTab,
@@ -833,6 +855,14 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       final currentUid = ref.read(authSessionProvider).userId;
       state = state.copyWith(
         tickets: liveTickets,
+        taskNumbers: {
+          for (final (index, tab) in const [(6, 'ditugaskan'), (7, 'proses')])
+            if (results[index] != null)
+              tab: {
+                for (final item in results[index] as List<KomplainItem>)
+                  _readRaw(item.raw, const ['ticket_no', 'no_tiket', 'ticketNo'], ''),
+              },
+        },
         serverCounts: {
           if (results[4] != null) 'open': results[4] as int,
           if (results[5] != null) 'ditugaskan': results[5] as int,

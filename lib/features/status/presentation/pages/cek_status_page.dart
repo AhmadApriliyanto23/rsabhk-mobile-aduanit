@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'unit_request_detail.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -322,6 +323,9 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
   }
 
   Widget buildTrackingResultCard({bool isDummy = false}) {
+    if (!isDummy && ticketType == 'Permintaan' && ticketDetail != null) {
+      return UnitRequestDetail(code: searchedCode!, result: ticketDetail!);
+    }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = DashboardV2Tokens.primaryIcon(context);
     final statusText = isDummy

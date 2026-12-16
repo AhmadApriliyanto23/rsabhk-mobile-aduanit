@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/ui/components/ticket_attachment.dart';
 
 import '../../../../core/ui/components/components.dart';
 import '../../../../core/ui/tokens/liquid_glass_tokens.dart';
@@ -37,6 +39,23 @@ class _PublicAplikasiCatalogSheetState
   bool _loading = true;
   String? _error;
   String _query = '';
+  int _visible = 10;
+
+  Future<void> _openApp(String url) async {
+    final uri = Uri.tryParse(url.trim());
+    try {
+      if (uri != null && ['http', 'https'].contains(uri.scheme) &&
+          uri.host.isNotEmpty && uri.userInfo.isEmpty &&
+          await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {
+      // Tetap sediakan aksi salin bila browser tidak tersedia.
+    }
+    if (mounted) {
+      showGlassSnackBar(context, message: 'Tautan tidak bisa dibuka. Periksa URL aplikasi.');
+    }
+  }
 
   @override
   void initState() {
@@ -154,7 +173,7 @@ class _PublicAplikasiCatalogSheetState
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
               child: TextField(
                 controller: _searchCtrl,
-                onChanged: (v) => setState(() => _query = v),
+                onChanged: (v) => setState(() { _query = v; _visible = 10; }),
                 decoration: InputDecoration(
                   hintText: 'Cari nama aplikasi atau alamat URL...',
                   prefixIcon: Icon(Icons.search_rounded, color: accent, size: 20),
@@ -213,11 +232,18 @@ class _PublicAplikasiCatalogSheetState
                             )
                           : ListView.separated(
                               padding: const EdgeInsets.all(16),
-                              itemCount: filtered.length,
+                              itemCount: filtered.length > _visible ? _visible + 1 : filtered.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(height: 10),
                               itemBuilder: (_, idx) {
+                                if (idx == _visible) {
+                                  return TextButton(
+                                    onPressed: () => setState(() => _visible += 10),
+                                    child: const Text('Muat lebih banyak aplikasi'),
+                                  );
+                                }
                                 final app = filtered[idx];
+                                final image = app['gambar_url']?.toString().trim() ?? '';
                                 final nama = app['nama_aplikasi']?.toString() ??
                                     'Aplikasi SIMRS';
                                 final url = app['url']?.toString() ?? '';
@@ -284,6 +310,12 @@ class _PublicAplikasiCatalogSheetState
                                         runSpacing: 6,
                                         children: [
                                           if (url.isNotEmpty)
+                                            FilledButton.icon(
+                                              onPressed: () => _openApp(url),
+                                              icon: const Icon(Icons.open_in_new, size: 16),
+                                              label: const Text('Buka Aplikasi'),
+                                            ),
+                                          if (url.isNotEmpty)
                                             OutlinedButton.icon(
                                               onPressed: () =>
                                                   _copyLink('URL $nama', url),
@@ -315,6 +347,16 @@ class _PublicAplikasiCatalogSheetState
                                             ),
                                         ],
                                       ),
+                                      if (image.isNotEmpty)
+                                        TicketAttachment(
+                                          key: ValueKey('image-$image'),
+                                          file: {'url': image, 'name': app['gambar'] ?? 'Gambar $nama'},
+                                        ),
+                                      if (juknisUrl.isNotEmpty)
+                                        TicketAttachment(
+                                          key: ValueKey('juknis-$juknisUrl'),
+                                          file: {'url': juknisUrl, 'name': app['file_juknis'] ?? 'Juknis $nama.pdf'},
+                                        ),
                                     ],
                                   ),
                                 );

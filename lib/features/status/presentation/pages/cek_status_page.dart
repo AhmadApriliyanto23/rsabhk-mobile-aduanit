@@ -479,6 +479,15 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
               onPressed: () => _showRatingDialog(),
             ),
           ],
+          if (!isDummy && _canUserCancelCurrentTicket()) ...[
+            const SizedBox(height: 12),
+            GlassButton(
+              variant: GlassButtonVariant.destructive,
+              icon: Icons.cancel_outlined,
+              label: 'Batalkan Tiket',
+              onPressed: () => _showUserCancelDialog(),
+            ),
+          ],
 
           if (!isDummy && (ticketDetail?.history.isNotEmpty ?? false)) ...[
             const SizedBox(height: 18),
@@ -597,6 +606,157 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
         ],
       ),
     );
+  }
+
+  bool _canUserCancelCurrentTicket() {
+    final detail = ticketDetail?.detail;
+    if (detail == null) return false;
+    final statusId = int.tryParse('${detail['status_id']}') ?? 0;
+    if (ticketType == 'Komplain') {
+      return statusId == 1 || statusId == 3 || statusId == 8;
+    }
+    if (ticketType == 'Permintaan') {
+      return statusId == 1 || statusId == 2;
+    }
+    return false;
+  }
+
+  Future<void> _showUserCancelDialog() async {
+    final code = searchedCode;
+    final detail = ticketDetail?.detail;
+    if (code == null || code.isEmpty || detail == null) return;
+    final phoneCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    bool isSubmitting = false;
+
+    final cancelled = await showGlassDialog<bool>(
+      context: context,
+      title: Text('Batalkan $ticketType #$code'),
+      content: StatefulBuilder(
+        builder: (ctx, setDialogState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Masukkan 4 digit terakhir No. Telepon pelapor dan alasan pembatalan.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: DashboardV2Tokens.subtitleText(ctx),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              decoration: const InputDecoration(
+                labelText: '4 Digit Terakhir No. HP',
+                hintText: 'Contoh: 5678',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 3,
+              maxLength: 500,
+              decoration: const InputDecoration(
+                labelText: 'Alasan Pembatalan',
+                hintText: 'Jelaskan alasan pembatalan tiket...',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed:
+                      isSubmitting ? null : () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: LiquidGlassTokens.accentRed,
+                  ),
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final hp = phoneCtrl.text.trim();
+                          final reason = reasonCtrl.text.trim();
+                          if (hp.length < 4 || reason.isEmpty) {
+                            showGlassSnackBar(
+                              ctx,
+                              message:
+                                  '4 digit terakhir No. HP dan alasan wajib diisi.',
+                              icon: Icons.warning_amber_rounded,
+                            );
+                            return;
+                          }
+                          setDialogState(() => isSubmitting = true);
+                          try {
+                            final api = ref.read(apiServiceProvider);
+                            if (ticketType == 'Permintaan') {
+                              await api.userCancelPermintaan(
+                                ticketNo: code,
+                                permintaanId:
+                                    detail['permintaan_id'] ?? detail['id'],
+                                validasiNohp: hp,
+                                keterangan: reason,
+                              );
+                            } else {
+                              await api.userCancelKomplain(
+                                ticketNo: code,
+                                komplainId:
+                                    detail['komplain_id'] ?? detail['id'],
+                                validasiNohp: hp,
+                                keteranganBatal: reason,
+                              );
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                          } on ApiException catch (e) {
+                            setDialogState(() => isSubmitting = false);
+                            if (ctx.mounted) {
+                              showGlassSnackBar(
+                                ctx,
+                                message: e.message,
+                                backgroundColor: LiquidGlassTokens.accentRed,
+                                icon: Icons.error_outline_rounded,
+                              );
+                            }
+                          } catch (_) {
+                            setDialogState(() => isSubmitting = false);
+                            if (ctx.mounted) {
+                              showGlassSnackBar(
+                                ctx,
+                                message: 'Gagal membatalkan tiket. Coba lagi.',
+                                backgroundColor: LiquidGlassTokens.accentRed,
+                                icon: Icons.error_outline_rounded,
+                              );
+                            }
+                          }
+                        },
+                  child: Text(
+                    isSubmitting ? 'Memproses...' : 'Batalkan Tiket',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    phoneCtrl.dispose();
+    reasonCtrl.dispose();
+
+    if (cancelled == true && mounted) {
+      showGlassSnackBar(
+        context,
+        message: 'Tiket #$code berhasil dibatalkan.',
+        backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+        icon: Icons.check_circle_rounded,
+      );
+      await submitTracking();
+    }
   }
 
   Future<void> _showRatingDialog() async {

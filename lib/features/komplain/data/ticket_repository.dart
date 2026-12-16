@@ -573,6 +573,53 @@ class TicketRepository {
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
+  /// User membatalkan sendiri komplainnya (`POST /komplain/{id}/batal`,
+  /// status 1/3/8, verifikasi 4 digit terakhir No. HP & alasan).
+  Future<Map<String, dynamic>> userCancelKomplain({
+    required String ticketNo,
+    Object? komplainId,
+    required String validasiNohp,
+    required String keteranganBatal,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${await _complaintId(ticketNo, komplainId)}/batal',
+      {
+        'validasi_nohp': validasiNohp.trim(),
+        'keterangan_batal': keteranganBatal.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<int> _permintaanId(String ticketNo, Object? id) async {
+    final known = int.tryParse('$id');
+    if (known != null && known > 0) return known;
+    final detail = (await getPermintaanStatus(ticketNo)).detail;
+    final resolved = int.tryParse('${detail['permintaan_id'] ?? detail['id']}');
+    if (resolved == null || resolved <= 0) {
+      throw const ApiException(0, 'ID permintaan tidak tersedia dari server.');
+    }
+    return resolved;
+  }
+
+  /// User membatalkan sendiri permintaannya (`POST /permintaan/{id}/batal`,
+  /// status 1/2, verifikasi 4 digit terakhir No. HP & alasan).
+  Future<Map<String, dynamic>> userCancelPermintaan({
+    required String ticketNo,
+    Object? permintaanId,
+    required String validasiNohp,
+    required String keterangan,
+  }) async {
+    final res = await _api.postJson(
+      'permintaan/${await _permintaanId(ticketNo, permintaanId)}/batal',
+      {
+        'validasi_nohp': validasiNohp.trim(),
+        'keterangan': keterangan.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
   Future<MyTicketsResult> getMyTickets({String? statusId, int page = 1}) async {
     final query = <String, dynamic>{if (page > 1) 'page': page};
     if (statusId != null && statusId.isNotEmpty) query['status_id'] = statusId;

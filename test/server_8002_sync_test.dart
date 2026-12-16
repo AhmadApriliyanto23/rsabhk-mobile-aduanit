@@ -159,30 +159,81 @@ void main() {
       expect(body['ulasan_kategori'], 'Baik Sekali');
       expect(body['ulasan'], '[Respon Cepat, Ramah] Mantap');
     });
+
+    test('userCancelKomplain & userCancelPermintaan use official /batal endpoints', () async {
+      final adapter = _StubAdapter((_) async => _ok({}));
+      final repo = TicketRepository(_client(adapter));
+
+      await repo.userCancelKomplain(
+        ticketNo: 'A001',
+        komplainId: 42,
+        validasiNohp: '5678',
+        keteranganBatal: 'Sudah normal',
+      );
+      await repo.userCancelPermintaan(
+        ticketNo: 'P001',
+        permintaanId: 88,
+        validasiNohp: '1234',
+        keterangan: 'Tidak jadi',
+      );
+
+      expect(adapter.captured[0].method, 'POST');
+      expect(adapter.captured[0].path, 'komplain/42/batal');
+      expect((adapter.captured[0].data as Map)['keterangan_batal'], 'Sudah normal');
+      expect(adapter.captured[1].method, 'POST');
+      expect(adapter.captured[1].path, 'permintaan/88/batal');
+      expect((adapter.captured[1].data as Map)['keterangan'], 'Tidak jadi');
+    });
   });
 
   group('Server 8002 — AdminRepository & AdminMonitoringRepository', () {
-    test('getRatingReport aggregates from GET /admin/komplain', () async {
+    test('getRatingReport and getAssignKomplainDetail use official assign-komplain endpoints', () async {
       final adapter = _StubAdapter((opt) async {
-        expect(opt.path, 'admin/komplain');
-        return _ok([
-          {
-            'ticket_no': 'A001',
+        if (opt.path == 'admin/assign-komplain/rekap-rating') {
+          expect(opt.queryParameters['tanggal_awal'], '2026-12-01');
+          expect(opt.queryParameters['tanggal_akhir'], '2026-12-31');
+          return _ok({
+            'total_rating': 2,
+            'rata_rata': 4.5,
+            'belum_rating': 1,
+            'sebaran': {'5': 1, '4': 1, '3': 0, '2': 0, '1': 0},
+            'per_teknisi': [
+              {
+                'user_id': 10,
+                'nama': 'Budi',
+                'jumlah_rating': 2,
+                'rata_rata': 4.5,
+                'terendah': 4,
+                'tertinggi': 5,
+              },
+            ],
+          });
+        }
+        if (opt.path == 'admin/assign-komplain') {
+          expect(opt.queryParameters['sudah_rating'], 'true');
+          return _ok([
+            {
+              'id': 77,
+              'komplain': {'id': 1, 'ticket_no': 'A001', 'unit_kerja': 'IGD'},
+              'teknisi': {'id': 10, 'nama': 'Budi'},
+              'rating': 5,
+              'ulasan_kategori': 'Baik Sekali',
+              'ulasan_isi': 'Cepat',
+            },
+          ]);
+        }
+        if (opt.path == 'admin/assign-komplain/77') {
+          return _ok({
+            'id': 77,
+            'komplain': {'id': 1, 'ticket_no': 'A001', 'unit_kerja': 'IGD'},
+            'teknisi': {'id': 10, 'nama': 'Budi'},
             'rating': 5,
             'ulasan_kategori': 'Baik Sekali',
-            'ulasan': 'Cepat',
-            'teknisi': ['Budi'],
-            'selesai_at': '2026-12-10 10:00:00',
-          },
-          {
-            'ticket_no': 'A002',
-            'rating': 4,
-            'ulasan_kategori': 'Baik',
-            'ulasan': 'Oke',
-            'teknisi': ['Budi', 'Andi'],
-            'selesai_at': '2026-12-11 10:00:00',
-          },
-        ]);
+            'ulasan_isi': 'Cepat',
+            'durasi_menit': 12,
+          });
+        }
+        return _ok({});
       });
       final repo = AdminRepository(_client(adapter));
       final report = await repo.getRatingReport(bulan: '2026-12');
@@ -190,8 +241,12 @@ void main() {
       expect(report['total_rated'], 2);
       expect(report['average_rating'], 4.5);
       expect((report['distribution'] as Map)['5'], 1);
-      expect((report['distribution'] as Map)['4'], 1);
-      expect((report['per_teknisi'] as List).length, 2);
+      expect((report['per_teknisi'] as List).single['name'], 'Budi');
+      expect((report['recent'] as List).single['assign_id'], 77);
+
+      final detail = await repo.getAssignKomplainDetail(77);
+      expect(detail['id'], 77);
+      expect(detail['durasi_menit'], 12);
     });
 
     test('monitoring SMART, Serenic, and Aplikasi match server 8002 paths & payloads', () async {

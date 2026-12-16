@@ -410,23 +410,112 @@ class AdminRepository {
     return data;
   }
 
-  /// Laporan rating admin — diagregasi dari endpoint resmi server `8002`
-  /// (`GET /admin/komplain` & `GET /admin/komplain/dashboard`) karena server
-  /// tidak menyediakan route `/admin/laporan-rating`.
-  Future<Map<String, dynamic>> getRatingReport({String? bulan}) async {
-    final res = await _api.get(_base);
-    final allRows = _rows(res['data']);
+  static const _assignKomplain = 'admin/assign-komplain';
 
-    final period = bulan?.trim() ?? '';
-    final filtered = allRows.where((row) {
-      final rating = int.tryParse('${row['rating']}') ?? 0;
-      if (rating < 1 || rating > 5) return false;
-      if (period.isEmpty) return true;
-      final rawDate =
-          '${row['selesai_at'] ?? row['updated_at'] ?? row['created_at'] ?? ''}';
-      if (rawDate.isEmpty) return true;
-      return rawDate.startsWith(period) || rawDate.contains(period);
-    }).toList();
+  ({String? tanggalAwal, String? tanggalAkhir}) _monthDateBounds(String? bulan) {
+    final trimmed = bulan?.trim() ?? '';
+    final match = RegExp(r'^(\d{4})-(\d{2})$').firstMatch(trimmed);
+    if (match == null) return (tanggalAwal: null, tanggalAkhir: null);
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final lastDay = DateTime(year, month + 1, 0).day;
+    final mm = month.toString().padLeft(2, '0');
+    final dd = lastDay.toString().padLeft(2, '0');
+    return (tanggalAwal: '$year-$mm-01', tanggalAkhir: '$year-$mm-$dd');
+  }
+
+  /// List penugasan & rating (`GET /admin/assign-komplain` — `v1.admin.assign-komplain.index`).
+  Future<List<Map<String, dynamic>>> getAssignKomplainList({
+    int? teknisi,
+    int? rating,
+    bool? sudahRating,
+    bool? isEnd,
+    String? tanggalAwal,
+    String? tanggalAkhir,
+    String? search,
+    int page = 1,
+    int? perPage,
+  }) async {
+    final query = <String, dynamic>{
+      if (teknisi != null && teknisi > 0) 'teknisi': teknisi,
+      if (rating != null && rating >= 1 && rating <= 5) 'rating': rating,
+      if (sudahRating != null) 'sudah_rating': sudahRating.toString(),
+      if (isEnd != null) 'is_end': isEnd.toString(),
+      if (tanggalAwal != null && tanggalAwal.trim().isNotEmpty)
+        'tanggal_awal': tanggalAwal.trim(),
+      if (tanggalAkhir != null && tanggalAkhir.trim().isNotEmpty)
+        'tanggal_akhir': tanggalAkhir.trim(),
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (page > 1) 'page': page,
+      if (perPage != null && perPage > 0) 'per_page': perPage,
+    };
+    final res = await _api.get(
+      _assignKomplain,
+      query: query.isEmpty ? null : query,
+    );
+    final data = res['data'];
+    if (data is List) {
+      return data
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    }
+    if (data is Map) {
+      final nested = data['data'] ?? data['items'];
+      if (nested is List) {
+        return nested
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+      }
+      return data.values
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    }
+    return const [];
+  }
+
+  /// Detail 1 penugasan & rating (`GET /admin/assign-komplain/{id}` — `v1.admin.assign-komplain.show`).
+  Future<Map<String, dynamic>> getAssignKomplainDetail(int id) async {
+    if (id <= 0) {
+      throw const ApiException(0, 'ID penugasan tidak valid.');
+    }
+    final res = await _api.get('$_assignKomplain/$id');
+    return Map<String, dynamic>.from(res['data'] as Map? ?? const {});
+  }
+
+  /// Laporan rating admin menggunakan endpoint resmi server `8002`:
+  /// - `GET /admin/assign-komplain/rekap-rating` (`v1.admin.assign-komplain.rekap-rating`)
+  /// - `GET /admin/assign-komplain` (`v1.admin.assign-komplain.index`)
+  /// - Detail ulasan per item: `GET /admin/assign-komplain/{id}` (`v1.admin.assign-komplain.show`)
+  Future<Map<String, dynamic>> getRatingReport({
+    String? bulan,
+    int? teknisi,
+  }) async {
+    final bounds = _monthDateBounds(bulan);
+    final rekapQuery = <String, dynamic>{
+      if (bounds.tanggalAwal != null) 'tanggal_awal': bounds.tanggalAwal,
+      if (bounds.tanggalAkhir != null) 'tanggal_akhir': bounds.tanggalAkhir,
+      if (teknisi != null && teknisi > 0) 'teknisi': teknisi,
+    };
+
+    final results = await Future.wait<dynamic>([
+      _api.get(
+        '$_assignKomplain/rekap-rating',
+        query: rekapQuery.isEmpty ? null : rekapQuery,
+      ),
+      getAssignKomplainList(
+        teknisi: teknisi,
+        sudahRating: true,
+        tanggalAwal: bounds.tanggalAwal,
+        tanggalAkhir: bounds.tanggalAkhir,
+      ).catchError((_) => <Map<String, dynamic>>[]),
+    ]);
+
+    final rekapRes = results[0] as Map<String, dynamic>;
+    final rekap = Map<String, dynamic>.from(rekapRes['data'] as Map? ?? {});
+    final ratedRows = results[1] as List<Map<String, dynamic>>;
 
     final distribution = <String, int>{
       '5': 0,
@@ -435,96 +524,82 @@ class AdminRepository {
       '2': 0,
       '1': 0,
     };
+    final rawSebaran = rekap['sebaran'];
+    if (rawSebaran is Map) {
+      for (final entry in rawSebaran.entries) {
+        final key = entry.key.toString().trim();
+        if (distribution.containsKey(key)) {
+          distribution[key] = int.tryParse('${entry.value}') ?? 0;
+        }
+      }
+    } else if (rawSebaran is List) {
+      for (var i = 0; i < rawSebaran.length; i++) {
+        final item = rawSebaran[i];
+        if (item is Map) {
+          final star = '${item['rating'] ?? item['bintang'] ?? (i + 1)}';
+          if (distribution.containsKey(star)) {
+            distribution[star] =
+                int.tryParse('${item['total'] ?? item['jumlah'] ?? item['count']}') ??
+                    0;
+          }
+        } else {
+          final star = '${i + 1}';
+          if (distribution.containsKey(star)) {
+            distribution[star] = int.tryParse('$item') ?? 0;
+          }
+        }
+      }
+    }
+
+    final perTeknisiRaw = (rekap['per_teknisi'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final perTeknisi = perTeknisiRaw.map((row) {
+      return <String, dynamic>{
+        'user_id': row['user_id'],
+        'name': (row['nama'] ?? row['name'] ?? '-').toString(),
+        'count': int.tryParse('${row['jumlah_rating'] ?? row['count']}') ?? 0,
+        'average_rating':
+            num.tryParse('${row['rata_rata'] ?? row['average_rating']}') ?? 0,
+        'terendah': row['terendah'],
+        'tertinggi': row['tertinggi'],
+      };
+    }).toList();
+
     final categories = <String, int>{};
-    final techSum = <String, double>{};
-    final techCount = <String, int>{};
-    double totalScore = 0;
-
-    for (final row in filtered) {
-      final rating = (int.tryParse('${row['rating']}') ?? 0).clamp(1, 5);
-      totalScore += rating;
-      distribution['$rating'] = (distribution['$rating'] ?? 0) + 1;
-
+    final recent = <Map<String, dynamic>>[];
+    for (final row in ratedRows) {
       final cat = (row['ulasan_kategori'] ?? '').toString().trim();
       if (cat.isNotEmpty) {
         categories[cat] = (categories[cat] ?? 0) + 1;
       }
-
-      final rawTech = row['teknisi'] ?? row['nama_teknisi'];
-      final names = <String>[];
-      if (rawTech is List) {
-        for (final t in rawTech) {
-          final n = t is Map
-              ? (t['name'] ?? t['nama'] ?? '').toString().trim()
-              : t.toString().trim();
-          if (n.isNotEmpty) names.add(n);
-        }
-      } else if (rawTech != null && rawTech.toString().trim().isNotEmpty) {
-        names.addAll(
-          rawTech
-              .toString()
-              .split(',')
-              .map((s) => s.trim())
-              .where((s) => s.isNotEmpty),
-        );
-      }
-      for (final name in names) {
-        techSum[name] = (techSum[name] ?? 0) + rating;
-        techCount[name] = (techCount[name] ?? 0) + 1;
-      }
+      final komplain = row['komplain'] is Map
+          ? Map<String, dynamic>.from(row['komplain'] as Map)
+          : const <String, dynamic>{};
+      final tech = row['teknisi'] is Map
+          ? Map<String, dynamic>.from(row['teknisi'] as Map)
+          : const <String, dynamic>{};
+      final techName = (tech['nama'] ?? tech['name'] ?? '').toString().trim();
+      final ulasanText =
+          (row['ulasan_isi'] ?? row['ulasan'] ?? '').toString().trim();
+      recent.add({
+        'assign_id': int.tryParse('${row['id']}'),
+        'ticket_no': komplain['ticket_no'] ?? row['ticket_no'] ?? '-',
+        'rating': int.tryParse('${row['rating']}') ?? 0,
+        'ulasan_kategori': cat.isEmpty ? '-' : cat,
+        'ulasan': ulasanText,
+        'teknisi': techName.isEmpty ? const <String>[] : <String>[techName],
+        'ulasan_at': row['ulasan_at'],
+        'durasi_menit': row['durasi_menit'],
+      });
     }
 
-    final perTeknisi = techCount.entries.map((entry) {
-      final avg = techSum[entry.key]! / entry.value;
-      return <String, dynamic>{
-        'name': entry.key,
-        'count': entry.value,
-        'average_rating': double.parse(avg.toStringAsFixed(2)),
-      };
-    }).toList()
-      ..sort(
-        (a, b) => (b['average_rating'] as double)
-            .compareTo(a['average_rating'] as double),
-      );
-
-    final recent = filtered.take(20).map((row) {
-      final rawTech = row['teknisi'] ?? row['nama_teknisi'];
-      final techList = rawTech is List
-          ? rawTech
-              .map(
-                (t) => t is Map
-                    ? (t['name'] ?? t['nama'] ?? '').toString().trim()
-                    : t.toString().trim(),
-              )
-              .where((s) => s.isNotEmpty)
-              .toList()
-          : (rawTech?.toString().trim().isNotEmpty == true
-              ? rawTech
-                  .toString()
-                  .split(',')
-                  .map((s) => s.trim())
-                  .where((s) => s.isNotEmpty)
-                  .toList()
-              : const <String>[]);
-      return <String, dynamic>{
-        'ticket_no': row['ticket_no'] ?? row['no_tiket'] ?? '-',
-        'rating': int.tryParse('${row['rating']}') ?? 0,
-        'ulasan_kategori': row['ulasan_kategori'] ?? '-',
-        'ulasan': row['ulasan'] ?? '',
-        'teknisi': techList,
-        'created_at': row['selesai_at'] ?? row['updated_at'] ?? row['created_at'],
-      };
-    }).toList();
-
-    final totalRated = filtered.length;
-    final avgRating = totalRated > 0
-        ? double.parse((totalScore / totalRated).toStringAsFixed(2))
-        : 0.0;
-
     return {
-      'bulan': period,
-      'average_rating': avgRating,
-      'total_rated': totalRated,
+      'bulan': bulan?.trim() ?? '',
+      'average_rating': rekap['rata_rata'] ?? 0,
+      'total_rated': int.tryParse('${rekap['total_rating']}') ?? ratedRows.length,
+      'belum_rating': int.tryParse('${rekap['belum_rating']}') ?? 0,
       'distribution': distribution,
       'per_teknisi': perTeknisi,
       'categories': categories,

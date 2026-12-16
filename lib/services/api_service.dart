@@ -279,6 +279,32 @@ class ApiService {
         keteranganSelesai: keteranganSelesai,
       );
 
+  Future<Map<String, dynamic>> userCancelKomplain({
+    required String ticketNo,
+    Object? komplainId,
+    required String validasiNohp,
+    required String keteranganBatal,
+  }) =>
+      tickets.userCancelKomplain(
+        ticketNo: ticketNo,
+        komplainId: komplainId,
+        validasiNohp: validasiNohp,
+        keteranganBatal: keteranganBatal,
+      );
+
+  Future<Map<String, dynamic>> userCancelPermintaan({
+    required String ticketNo,
+    Object? permintaanId,
+    required String validasiNohp,
+    required String keterangan,
+  }) =>
+      tickets.userCancelPermintaan(
+        ticketNo: ticketNo,
+        permintaanId: permintaanId,
+        validasiNohp: validasiNohp,
+        keterangan: keterangan,
+      );
+
   Future<MyTicketsResult> getMyTickets({String? statusId, int page = 1}) =>
       tickets.getMyTickets(statusId: statusId, page: page);
 
@@ -469,8 +495,37 @@ class ApiService {
   Future<Map<String, dynamic>> importAdminKomplainExcel(PlatformFile file) =>
       admin.importKomplainExcel(file);
 
-  Future<Map<String, dynamic>> getRatingReport({String? bulan}) =>
-      admin.getRatingReport(bulan: bulan);
+  Future<Map<String, dynamic>> getRatingReport({
+    String? bulan,
+    int? teknisi,
+  }) =>
+      admin.getRatingReport(bulan: bulan, teknisi: teknisi);
+
+  Future<List<Map<String, dynamic>>> getAdminAssignKomplainList({
+    int? teknisi,
+    int? rating,
+    bool? sudahRating,
+    bool? isEnd,
+    String? tanggalAwal,
+    String? tanggalAkhir,
+    String? search,
+    int page = 1,
+    int? perPage,
+  }) =>
+      admin.getAssignKomplainList(
+        teknisi: teknisi,
+        rating: rating,
+        sudahRating: sudahRating,
+        isEnd: isEnd,
+        tanggalAwal: tanggalAwal,
+        tanggalAkhir: tanggalAkhir,
+        search: search,
+        page: page,
+        perPage: perPage,
+      );
+
+  Future<Map<String, dynamic>> getAdminAssignKomplainDetail(int id) =>
+      admin.getAssignKomplainDetail(id);
 
   Future<Map<String, dynamic>> updateAdminKomplain({
     required String ticketNo,

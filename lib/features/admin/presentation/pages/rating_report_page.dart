@@ -100,6 +100,79 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
     return const {};
   }
 
+  Future<void> _openAssignRatingDetail(int assignId) async {
+    LiquidHaptics.tap();
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      final detail = await ref
+          .read(apiServiceProvider)
+          .getAdminAssignKomplainDetail(assignId);
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+
+      final komplain = _asMap(detail['komplain']);
+      final teknisi = _asMap(detail['teknisi']);
+      final ulasanText =
+          (detail['ulasan_isi'] ?? detail['ulasan'] ?? '-').toString().trim();
+
+      await showGlassDialog<void>(
+        context: context,
+        title: Text('Detail Rating #${komplain['ticket_no'] ?? '-'}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _DetailRow('Teknisi', '${teknisi['nama'] ?? '-'}'),
+            _DetailRow('Unit Kerja', '${komplain['unit_kerja'] ?? '-'}'),
+            _DetailRow('Pelapor (PIC)', '${komplain['pic'] ?? '-'}'),
+            _DetailRow('Kategori', '${komplain['kategori'] ?? '-'}'),
+            _DetailRow('Rating', '${detail['rating'] ?? '-'} / 5'),
+            _DetailRow(
+              'Kategori Ulasan',
+              '${detail['ulasan_kategori'] ?? '-'}',
+            ),
+            _DetailRow(
+              'Ulasan',
+              ulasanText.isEmpty ? '-' : ulasanText,
+            ),
+            _DetailRow(
+              'Durasi',
+              detail['durasi_menit'] != null
+                  ? '${detail['durasi_menit']} menit'
+                  : '-',
+            ),
+            _DetailRow('Diproses', '${detail['proses_at'] ?? '-'}'),
+            _DetailRow('Selesai', '${detail['selesai_at'] ?? '-'}'),
+            _DetailRow('Dinilai Pada', '${detail['ulasan_at'] ?? '-'}'),
+          ],
+        ),
+        actions: [
+          GlassButton(
+            variant: GlassButtonVariant.primary,
+            label: 'Tutup',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      showGlassSnackBar(
+        context,
+        message: formatUserFriendlyError(
+          e,
+          fallback: 'Gagal memuat detail penugasan & rating.',
+        ),
+        backgroundColor: LiquidGlassTokens.accentRed,
+        icon: Icons.error_outline_rounded,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -413,63 +486,82 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
                       .toList();
                   final isDark =
                       Theme.of(context).brightness == Brightness.dark;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '#${row['ticket_no']} • ${row['rating']}/5 • '
-                          '${row['ulasan_kategori'] ?? '-'}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                  final assignId = int.tryParse('${row['assign_id']}');
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: assignId != null && assignId > 0
+                        ? () => _openAssignRatingDetail(assignId)
+                        : null,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '#${row['ticket_no']} • ${row['rating']}/5 • '
+                                  '${row['ulasan_kategori'] ?? '-'}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (assignId != null && assignId > 0)
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: DashboardV2Tokens.subtitleText(context),
+                                ),
+                            ],
                           ),
-                        ),
-                        if (techList.isNotEmpty) ...[
-                          const SizedBox(height: 5),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 5,
-                            children: techList
-                                .map(
-                                  (name) => Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: DashboardV2Tokens.primaryIcon(
-                                        context,
-                                      ).withValues(alpha: isDark ? 0.18 : 0.10),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      name,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                          if (techList.isNotEmpty) ...[
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 5,
+                              children: techList
+                                  .map(
+                                    (name) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
                                         color: DashboardV2Tokens.primaryIcon(
                                           context,
+                                        ).withValues(alpha: isDark ? 0.18 : 0.10),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        name,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: DashboardV2Tokens.primaryIcon(
+                                            context,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ],
-                        if ((row['ulasan']?.toString() ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            row['ulasan'].toString(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: DashboardV2Tokens.subtitleText(context),
+                                  )
+                                  .toList(),
                             ),
-                          ),
+                          ],
+                          if ((row['ulasan']?.toString() ?? '').isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              row['ulasan'].toString(),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: DashboardV2Tokens.subtitleText(context),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   );
                 }).toList(),
@@ -582,6 +674,47 @@ class _SectionCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 112,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: DashboardV2Tokens.subtitleText(context),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: DashboardV2Tokens.primaryText(context),
+              ),
+            ),
+          ),
         ],
       ),
     );

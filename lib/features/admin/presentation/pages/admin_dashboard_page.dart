@@ -17,6 +17,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
+import 'package:req_rsab/core/config/feature_flags.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/motion/glass_tab_transition.dart';
 import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
@@ -138,6 +139,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   int _slaAlertCount = 0;
 
   Future<void> _loadSlaAlertBadge() async {
+    if (!FeatureFlags.enableSlaAlerts) return;
     try {
       final data =
           await ref.read(apiServiceProvider).getAdminSlaAlerts(thresholdMinutes: 240);
@@ -1801,10 +1803,14 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     _syncPollingTimer();
   }
 
-  Future<void> _handleCancelSmartQuery(String mode, String label) async {
+  Future<void> _handleCancelSmartQuery(
+    String mode,
+    String label, {
+    int? pid,
+  }) async {
     LiquidHaptics.tap();
     try {
-      final res = await _controller.cancelSmartQuery(mode);
+      final res = await _controller.cancelSmartQuery(mode, pid: pid);
       if (!mounted) return;
       final count = res['canceled_count'] ?? 0;
       showGlassSnackBar(
@@ -1863,13 +1869,17 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   Future<void> _handleSerenicEncounterAction(
     String noRegistrasi, {
     required bool isUpdate,
+    String? noteRujukan,
   }) async {
     LiquidHaptics.tap();
     final api = ref.read(apiServiceProvider);
     final label = isUpdate ? 'Update Encounter' : 'Post Encounter';
     try {
       final res = isUpdate
-          ? await api.updateAdminSerenicEncounter([noRegistrasi])
+          ? await api.updateAdminSerenicEncounterById(
+              encounter: noRegistrasi,
+              noteRujukan: noteRujukan,
+            )
           : await api.postAdminSerenicEncounter([noRegistrasi]);
       if (!mounted) return;
       showGlassSnackBar(
@@ -2666,12 +2676,18 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             nowLabel: _formatNowTime(),
                             remoteData: adminState.remoteMonitoringSmart,
                             onCancelQuery: _handleCancelSmartQuery,
+                            onCancelPid: (pid) => _handleCancelSmartQuery(
+                              'pid',
+                              'Cancel PID $pid',
+                              pid: pid,
+                            ),
                           )
                         else if (_activeSection ==
                             AdminSection.monitoringSerenic)
                           AdminMonitoringSerenicSection(
                             unsentEncounters:
                                 adminState.remoteSerenicEncounters,
+                            serenicLogs: adminState.remoteSerenicLogs,
                             onSendAction: _handleSerenicSend,
                             onSearch: _controller.searchSerenicEncounters,
                             onPostEncounter: (noreg) =>
@@ -2679,10 +2695,11 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                               noreg,
                               isUpdate: false,
                             ),
-                            onUpdateEncounter: (noreg) =>
+                            onUpdateEncounterWithNote: (enc, note) =>
                                 _handleSerenicEncounterAction(
-                              noreg,
+                              enc,
                               isUpdate: true,
+                              noteRujukan: note,
                             ),
                           )
                         else if (_activeSection == AdminSection.masterUser)
@@ -2692,16 +2709,20 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                                 .where((u) => u != 'Semua Unit')
                                 .toList(),
                             remoteUsers: adminState.remoteUsers,
-                            onToggleActive: _confirmToggleUserActive,
-                            onResetPassword: (id, name, email) {
-                              showResetPasswordSheet(
-                                context,
-                                api: ref.read(apiServiceProvider),
-                                userId: id,
-                                userName: name,
-                                userEmail: email,
-                              );
-                            },
+                            onToggleActive: FeatureFlags.enableUserMutations
+                                ? _confirmToggleUserActive
+                                : null,
+                            onResetPassword: FeatureFlags.enableUserMutations
+                                ? (id, name, email) {
+                                    showResetPasswordSheet(
+                                      context,
+                                      api: ref.read(apiServiceProvider),
+                                      userId: id,
+                                      userName: name,
+                                      userEmail: email,
+                                    );
+                                  }
+                                : null,
                           )
                         else
                           AdminMasterAplikasiSection(
@@ -3014,20 +3035,22 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         child: AdminReliabilityToolsStrip(
           isDark: isDark,
           slaAlertCount: _slaAlertCount,
-          onOpenSlaAlerts: () {
-            LiquidHaptics.tap();
-            showSlaAlertsSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-              onEscalateTicket: (ticketNo) {
-                _ticketSection = 'Komplain';
-                _searchController.text = ticketNo;
-                _controller.setSearchQuery(ticketNo);
-                _controller.setStatusFilter('Semua Status');
-                _selectSection(AdminSection.listPermintaan);
-              },
-            );
-          },
+          onOpenSlaAlerts: FeatureFlags.enableSlaAlerts
+              ? () {
+                  LiquidHaptics.tap();
+                  showSlaAlertsSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                    onEscalateTicket: (ticketNo) {
+                      _ticketSection = 'Komplain';
+                      _searchController.text = ticketNo;
+                      _controller.setSearchQuery(ticketNo);
+                      _controller.setStatusFilter('Semua Status');
+                      _selectSection(AdminSection.listPermintaan);
+                    },
+                  );
+                }
+              : null,
           onOpenExportCsv: () {
             LiquidHaptics.tap();
             final m = adminState.appliedMonth;
@@ -3045,16 +3068,19 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               kategori: activeKategori,
             );
           },
-          onOpenImportExcel: () {
-            LiquidHaptics.tap();
-            showImportKomplainExcelSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-              onImported: () =>
-                  _controller.loadAdminData(showFeedback: false),
-            );
-          },
-          onOpenToolsBackdate: ref.watch(authSessionProvider).isAdmin
+          onOpenImportExcel: FeatureFlags.enableImportKomplainExcel
+              ? () {
+                  LiquidHaptics.tap();
+                  showImportKomplainExcelSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                    onImported: () =>
+                        _controller.loadAdminData(showFeedback: false),
+                  );
+                }
+              : null,
+          onOpenToolsBackdate: (ref.watch(authSessionProvider).isAdmin &&
+                  !ref.watch(authSessionProvider).isTechnician)
               ? () {
                   LiquidHaptics.tap();
                   showToolsFinishBackdateSheet(
@@ -3065,37 +3091,46 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   );
                 }
               : null,
-          onOpenShiftTeknisi: () {
-            LiquidHaptics.tap();
-            showTeknisiShiftSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-            );
-          },
-          onOpenQrPetugas: ref.watch(authSessionProvider).isTechnician
+          onOpenShiftTeknisi: FeatureFlags.enableTeknisiShift
+              ? () {
+                  LiquidHaptics.tap();
+                  showTeknisiShiftSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                  );
+                }
+              : null,
+          onOpenQrPetugas: (FeatureFlags.enableQrFeatures &&
+                  ref.watch(authSessionProvider).isTechnician)
               ? () {
                   LiquidHaptics.tap();
                   context.push(AppRoutes.qrPetugas);
                 }
               : null,
-          onOpenQrRuangan: () {
-            LiquidHaptics.tap();
-            context.push(AppRoutes.qrRuangan);
-          },
-          onOpenBroadcast: () {
-            LiquidHaptics.tap();
-            showBroadcastManagerSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-            );
-          },
-          onOpenAuditLogs: () {
-            LiquidHaptics.tap();
-            showAuditLogsSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-            );
-          },
+          onOpenQrRuangan: FeatureFlags.enableQrFeatures
+              ? () {
+                  LiquidHaptics.tap();
+                  context.push(AppRoutes.qrRuangan);
+                }
+              : null,
+          onOpenBroadcast: FeatureFlags.enableAnnouncements
+              ? () {
+                  LiquidHaptics.tap();
+                  showBroadcastManagerSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                  );
+                }
+              : null,
+          onOpenAuditLogs: FeatureFlags.enableAuditLogs
+              ? () {
+                  LiquidHaptics.tap();
+                  showAuditLogsSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                  );
+                }
+              : null,
         ),
       ),
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/config/feature_flags.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
@@ -1014,7 +1015,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
   Widget _buildTicketCard(Map<String, dynamic> ticket) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final canReview = ticket['can_review'] == true;
-    final canReopen = ticket['can_reopen'] == true;
+    final canReopen =
+        FeatureFlags.enableReopenKomplain && ticket['can_reopen'] == true;
     final key = ticket['key']?.toString() ??
         '${ticket['jenis']}-${ticket['ticket_no']}';
     final busy = _busyKey == key;
@@ -1050,8 +1052,9 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
         showTeknisiTicketDetailSheet(
           context,
           ticket: detail,
-          onViewPendingTxt:
-              hasPendingNote ? () => _viewPendingNoteTxt(ticket) : null,
+          onViewPendingTxt: (FeatureFlags.enablePendingNoteTxt && hasPendingNote)
+              ? () => _viewPendingNoteTxt(ticket)
+              : null,
           actionBar: (canReview || canReopen)
               ? Row(
                   children: [
@@ -1182,22 +1185,24 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView> {
                           : const Color(0xFF92400E),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      onPressed: () => _viewPendingNoteTxt(ticket),
-                      icon: const Icon(Icons.description_outlined, size: 15),
-                      label: const Text(
-                        'Lihat Catatan (.txt)',
-                        style: TextStyle(fontSize: 11.5),
+                  if (FeatureFlags.enablePendingNoteTxt) ...[
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () => _viewPendingNoteTxt(ticket),
+                        icon: const Icon(Icons.description_outlined, size: 15),
+                        label: const Text(
+                          'Lihat Catatan (.txt)',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

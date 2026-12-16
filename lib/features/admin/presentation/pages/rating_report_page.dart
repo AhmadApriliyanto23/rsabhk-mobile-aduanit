@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/network/api_error_formatter.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
@@ -82,7 +83,10 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Gagal memuat laporan rating: $e';
+        _error = formatUserFriendlyError(
+          e,
+          fallback: 'Gagal memuat laporan rating. Silakan coba lagi.',
+        );
         _isLoading = false;
       });
     }
@@ -335,12 +339,15 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
                           Expanded(
                             child: Text(
                               row['name']?.toString() ?? '-',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             '${_num(row['average_rating'])} / 5 '
                             '(${_num(row['count'])})',

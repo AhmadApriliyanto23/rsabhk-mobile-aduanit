@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
+import 'package:req_rsab/core/network/api_error_formatter.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/components/profile_dropdown.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
@@ -147,7 +148,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
       if (!mounted) return;
       showGlassSnackBar(
         context,
-        message: 'Gagal menyimpan profil: $e',
+        message: 'Gagal menyimpan profil: ${formatUserFriendlyError(e)}',
         backgroundColor: LiquidGlassTokens.accentRed,
         icon: Icons.error_outline_rounded,
       );

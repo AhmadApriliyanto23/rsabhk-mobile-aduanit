@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/config/feature_flags.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
@@ -332,8 +333,9 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     showTeknisiTicketDetailSheet(
       context,
       ticket: ticket,
-      onViewPendingTxt:
-          hasPendingNote ? () => _viewPendingNoteTxt(ticket) : null,
+      onViewPendingTxt: (FeatureFlags.enablePendingNoteTxt && hasPendingNote)
+          ? () => _viewPendingNoteTxt(ticket)
+          : null,
       actionBar: isExpired
           ? null
           : isAssigned
@@ -585,11 +587,12 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                     ),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: () => _viewPendingNoteTxt(ticket),
-                  icon: const Icon(Icons.description_outlined, size: 15),
-                  label: const Text('.txt', style: TextStyle(fontSize: 11.5)),
-                ),
+                if (FeatureFlags.enablePendingNoteTxt)
+                  TextButton.icon(
+                    onPressed: () => _viewPendingNoteTxt(ticket),
+                    icon: const Icon(Icons.description_outlined, size: 15),
+                    label: const Text('.txt', style: TextStyle(fontSize: 11.5)),
+                  ),
               ],
             ),
           ],

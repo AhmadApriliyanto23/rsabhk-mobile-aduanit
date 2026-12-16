@@ -76,7 +76,7 @@ class ApiService {
   // HEALTH
   // ----------------------------------------------------------------
   Future<bool> ping() async {
-    await _api.get('ping');
+    await _api.get('master/status-komplain');
     return true;
   }
 
@@ -85,6 +85,30 @@ class ApiService {
   // ----------------------------------------------------------------
   Future<FormOptions> getOptions({bool forceRefresh = false}) =>
       tickets.getOptions(forceRefresh: forceRefresh);
+
+  Future<List<Map<String, dynamic>>> getMasterUnitKerja() =>
+      tickets.getMasterUnitKerja();
+
+  Future<List<Map<String, dynamic>>> getMasterUnitKerjaPermintaan() =>
+      tickets.getMasterUnitKerjaPermintaan();
+
+  Future<List<Map<String, dynamic>>> getMasterRuangan() =>
+      tickets.getMasterRuangan();
+
+  Future<List<String>> getRuanganByUnit(String unit) =>
+      tickets.getRuanganByUnit(unit);
+
+  Future<List<String>> getPegawaiByUnit(String unit) =>
+      tickets.getPegawaiByUnit(unit);
+
+  Future<List<Map<String, dynamic>>> getMasterTeknisi() =>
+      tickets.getMasterTeknisi();
+
+  Future<List<Map<String, dynamic>>> getStatusKomplain() =>
+      tickets.getStatusKomplain();
+
+  Future<List<Map<String, dynamic>>> getStatusPermintaan() =>
+      tickets.getStatusPermintaan();
 
   Future<DashboardData> getDashboard({
     String? tanggalAwal,
@@ -362,6 +386,8 @@ class ApiService {
     setAuthToken(null);
   }
 
+  Future<LoginUserResult> getMe() => auth.getMe();
+
   Future<UserProfile> getProfile() => auth.getProfile();
 
   Future<UserProfile> updateProfile({
@@ -534,13 +560,26 @@ class ApiService {
   }) =>
       admin.resetUserPassword(userId: userId, newPassword: newPassword);
 
+  Future<Map<String, dynamic>> getAdminMonitoringHealth() =>
+      monitoring.getMonitoringHealth();
+
+  Future<Map<String, dynamic>> getAdminMonitoringQueries() =>
+      monitoring.getMonitoringQueries();
+
   Future<Map<String, dynamic>> getAdminMonitoringSmart() =>
       monitoring.getMonitoringSmart();
 
   Future<Map<String, dynamic>> cancelAdminMonitoringSmartQuery({
     required String mode,
+    int? pid,
   }) =>
-      monitoring.cancelMonitoringSmartQuery(mode: mode);
+      monitoring.cancelMonitoringSmartQuery(mode: mode, pid: pid);
+
+  Future<List<Map<String, dynamic>>> getAdminSerenicLogs({
+    String? startDate,
+    String? endDate,
+  }) =>
+      monitoring.getSerenicLogs(startDate: startDate, endDate: endDate);
 
   Future<List<Map<String, dynamic>>> getAdminSerenicUnsentEncounters({
     String? startDate,
@@ -573,6 +612,15 @@ class ApiService {
     List<String> noregistrasi,
   ) =>
       monitoring.postSerenicEncounter(noregistrasi);
+
+  Future<Map<String, dynamic>> updateAdminSerenicEncounterById({
+    required String encounter,
+    String? noteRujukan,
+  }) =>
+      monitoring.updateSerenicEncounterById(
+        encounter: encounter,
+        noteRujukan: noteRujukan,
+      );
 
   Future<Map<String, dynamic>> updateAdminSerenicEncounter(
     List<String> noregistrasi,

@@ -31,6 +31,7 @@ class AdminDashboardState {
     this.remoteUsers = const [],
     this.remoteAplikasi = const [],
     this.remoteSerenicEncounters = const [],
+    this.remoteSerenicLogs = const [],
     this.lastSyncedAt,
     this.komplainPage = 1,
     this.komplainLastPage = 1,
@@ -64,6 +65,7 @@ class AdminDashboardState {
   final List<Map<String, dynamic>> remoteUsers;
   final List<Map<String, dynamic>> remoteAplikasi;
   final List<Map<String, dynamic>> remoteSerenicEncounters;
+  final List<Map<String, dynamic>> remoteSerenicLogs;
   final DateTime? lastSyncedAt;
   final int komplainPage;
   final int komplainLastPage;
@@ -350,6 +352,7 @@ class AdminDashboardState {
     List<Map<String, dynamic>>? remoteUsers,
     List<Map<String, dynamic>>? remoteAplikasi,
     List<Map<String, dynamic>>? remoteSerenicEncounters,
+    List<Map<String, dynamic>>? remoteSerenicLogs,
     DateTime? lastSyncedAt,
     int? komplainPage,
     int? komplainLastPage,
@@ -382,6 +385,7 @@ class AdminDashboardState {
       remoteAplikasi: remoteAplikasi ?? this.remoteAplikasi,
       remoteSerenicEncounters:
           remoteSerenicEncounters ?? this.remoteSerenicEncounters,
+      remoteSerenicLogs: remoteSerenicLogs ?? this.remoteSerenicLogs,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       komplainPage: komplainPage ?? this.komplainPage,
       komplainLastPage: komplainLastPage ?? this.komplainLastPage,
@@ -885,21 +889,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       return true;
     } catch (_) {
       if (!ref.mounted) return false;
-      var fallbackTickets = state.tickets;
-      var fallbackUnits = state.unitFilterOptions;
-      if (fallbackTickets.isEmpty && !state.syncedFromApi) {
-        fallbackTickets = _buildSeedTickets();
-        final units = fallbackTickets
-            .map((t) => t.unitKerja.trim())
-            .where((u) => u.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
-        fallbackUnits = ['Semua Unit', ...units];
-      }
       state = state.copyWith(
-        tickets: fallbackTickets,
-        unitFilterOptions: fallbackUnits,
         isRefreshing: false,
         syncedFromApi: false,
       );
@@ -936,9 +926,19 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       }
     } else if (section == AdminSection.monitoringSerenic) {
       try {
-        final list = await _api.getAdminSerenicUnsentEncounters();
+        final results = await Future.wait<List<Map<String, dynamic>>>([
+          _api
+              .getAdminSerenicUnsentEncounters()
+              .catchError((_) => <Map<String, dynamic>>[]),
+          _api
+              .getAdminSerenicLogs()
+              .catchError((_) => <Map<String, dynamic>>[]),
+        ]);
         if (!ref.mounted) return;
-        state = state.copyWith(remoteSerenicEncounters: list);
+        state = state.copyWith(
+          remoteSerenicEncounters: results[0],
+          remoteSerenicLogs: results[1],
+        );
       } catch (_) {}
     } else if (section == AdminSection.masterUser) {
       try {
@@ -1173,8 +1173,14 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     }
   }
 
-  Future<Map<String, dynamic>> cancelSmartQuery(String mode) async {
-    final res = await _api.cancelAdminMonitoringSmartQuery(mode: mode);
+  Future<Map<String, dynamic>> cancelSmartQuery(
+    String mode, {
+    int? pid,
+  }) async {
+    final res = await _api.cancelAdminMonitoringSmartQuery(
+      mode: mode,
+      pid: pid,
+    );
     await loadSectionData(AdminSection.monitoringSmart);
     return res;
   }
@@ -1373,124 +1379,6 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       }
     }
     return fallback;
-  }
-
-  List<AdminTicket> _buildSeedTickets() {
-    const techs = AdminDashboardState.fallbackTeknisi;
-    return [
-      AdminTicket(
-        ticketNo: 'REQ-2026-0104',
-        jenis: 'Permintaan',
-        unitKerja: 'Instalasi Farmasi',
-        pelapor: 'Apt. Nadia Kusuma',
-        noTelepon: '081234567890',
-        judul: 'Pengembangan Modul E-Resep Farmasi',
-        keterangan:
-            'Penambahan validasi dosis otomatis dan cetak etiket obat rawat jalan.',
-        tanggal: '20 Nov 2026',
-        status: 'Dibuat',
-        prioritas: 'Tinggi',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Belum Ditugaskan',
-            catatan: 'Tiket permintaan layanan baru diterima sistem.',
-            waktu: '20 Nov 2026 • 08:45',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'KMP-2026-0219',
-        jenis: 'Komplain',
-        unitKerja: 'Instalasi Gawat Darurat',
-        pelapor: 'Ns. Raka Pratama',
-        noTelepon: '081398765432',
-        judul: 'Printer Thermal IGD Tidak Merespon',
-        keterangan:
-            'Antrean cetak gelang pasien macet di loket triase IGD sejak pagi.',
-        tanggal: '20 Nov 2026',
-        status: 'Proses',
-        statusId: 2,
-        teknisi: techs[0],
-        prioritas: 'Urgent',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Helpdesk IT',
-            catatan: 'Laporan kerusakan perangkat diterima.',
-            waktu: '20 Nov 2026 • 09:05',
-          ),
-          AdminLogEntry(
-            status: 'Proses',
-            teknisi: techs[0],
-            catatan: 'Teknisi menuju IGD untuk pengecekan kabel USB & spooler.',
-            waktu: '20 Nov 2026 • 09:15',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'REQ-2026-0102',
-        jenis: 'Permintaan',
-        unitKerja: 'Instalasi Rekam Medik',
-        pelapor: 'Sari Wulandari',
-        noTelepon: '082112233445',
-        judul: 'Permintaan Data Kunjungan Pasien Rawat Jalan',
-        keterangan:
-            'Ekspor rekap kunjungan per poliklinik periode Oktober 2026 untuk laporan mutu.',
-        tanggal: '19 Nov 2026',
-        status: 'Pending',
-        statusId: 3,
-        teknisi: techs[4],
-        prioritas: 'Normal',
-        logs: [
-          const AdminLogEntry(
-            status: 'Dibuat',
-            teknisi: 'Belum Ditugaskan',
-            catatan: 'Permintaan data masuk antrean verifikasi.',
-            waktu: '19 Nov 2026 • 14:10',
-          ),
-          AdminLogEntry(
-            status: 'Pending',
-            teknisi: techs[4],
-            catatan: 'Menunggu persetujuan kepala instalasi untuk ekspor data.',
-            waktu: '19 Nov 2026 • 15:30',
-          ),
-        ],
-      ),
-      AdminTicket(
-        ticketNo: 'KMP-2026-0215',
-        jenis: 'Komplain',
-        unitKerja: 'Ruang Teratai',
-        pelapor: 'dr. Fania Rahma',
-        noTelepon: '085786472830',
-        judul: 'Koneksi Jaringan WiFi Ruang Teratai Terputus',
-        keterangan:
-            'Akses SIMRS di nurse station terputus intermiten saat jam visite.',
-        tanggal: '19 Nov 2026',
-        status: 'Selesai',
-        statusId: 4,
-        teknisi: techs[1],
-        prioritas: 'Tinggi',
-        rating: 5.0,
-        processMinutes: 10,
-        resolveMinutes: 25,
-        logs: [
-          AdminLogEntry(
-            status: 'Proses',
-            teknisi: techs[1],
-            catatan: 'Restart PoE switch lantai 3 dan pembaruan channel AP.',
-            waktu: '19 Nov 2026 • 10:20',
-          ),
-          AdminLogEntry(
-            status: 'Selesai',
-            teknisi: techs[1],
-            catatan:
-                'Koneksi stabil kembali dan sudah dikonfirmasi perawat jaga.',
-            waktu: '19 Nov 2026 • 11:05',
-          ),
-        ],
-      ),
-    ];
   }
 }
 

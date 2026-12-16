@@ -13,8 +13,22 @@ class ComplaintReportApi {
   const ComplaintReportApi(this.client);
   final MobileApiClient client;
 
-  Future<Map> summary() async {
-    final response = await client.dio.get('admin/laporan-komplain/rekap');
+  static String _isoDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  Future<Map> summary({DateTimeRange? dates}) async {
+    final query = dates == null
+        ? null
+        : {
+            'tanggal_awal': _isoDate(dates.start),
+            'tanggal_akhir': _isoDate(dates.end),
+          };
+    final response = await client.dio.get(
+      'admin/laporan-komplain/rekap',
+      queryParameters: query,
+    );
     final body = response.data;
     if (body is! Map || body['success'] == false || body['status'] == false) {
       throw const FormatException();
@@ -87,7 +101,7 @@ class _ComplaintReportState extends ConsumerState<ComplaintReport> {
       if (reset) {
         page = 0;
         rows.clear();
-        summary = api.summary();
+        summary = api.summary(dates: dates);
       }
     });
     try {
@@ -178,7 +192,12 @@ class _ComplaintReportState extends ConsumerState<ComplaintReport> {
       helpText: 'Tanggal komplain',
       saveText: 'Terapkan',
     );
-    if (mounted && picked != null) setState(() => dates = picked);
+    if (mounted && picked != null) {
+      setState(() {
+        dates = picked;
+        summary = api.summary(dates: picked);
+      });
+    }
   }
 
   Widget filter(String label, List<String> keys) {
@@ -242,7 +261,9 @@ class _ComplaintReportState extends ConsumerState<ComplaintReport> {
                 children: [
                   for (final metric in ComplaintReportApi.metrics.entries)
                     SizedBox(
-                      width: (box.maxWidth - 8) / 2,
+                      width: box.maxWidth >= 300
+                          ? (box.maxWidth - 8) / 2
+                          : box.maxWidth,
                       child: Card(
                         margin: EdgeInsets.zero,
                         child: Padding(
@@ -252,10 +273,14 @@ class _ComplaintReportState extends ConsumerState<ComplaintReport> {
                             children: [
                               Text(
                                 metric.key,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelMedium,
                               ),
                               Text(
                                 '${metric.value.map((k) => data[k]).whereType<Object>().firstOrNull ?? '—'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.headlineSmall?.copyWith(
                                   color: theme.colorScheme.primary,
                                   fontWeight: FontWeight.bold,
@@ -301,6 +326,7 @@ class _ComplaintReportState extends ConsumerState<ComplaintReport> {
                 onPressed: () => setState(() {
                   dates = null;
                   filters.clear();
+                  summary = api.summary();
                 }),
                 child: const Text('Reset filter'),
               ),

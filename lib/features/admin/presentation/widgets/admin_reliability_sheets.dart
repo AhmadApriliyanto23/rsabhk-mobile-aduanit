@@ -17,42 +17,43 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
     super.key,
     required this.isDark,
     required this.slaAlertCount,
-    required this.onOpenSlaAlerts,
+    this.onOpenSlaAlerts,
     required this.onOpenExportCsv,
     this.onOpenImportExcel,
     this.onOpenToolsBackdate,
-    required this.onOpenShiftTeknisi,
+    this.onOpenShiftTeknisi,
     this.onOpenQrPetugas,
     this.onOpenQrRuangan,
-    required this.onOpenBroadcast,
-    required this.onOpenAuditLogs,
+    this.onOpenBroadcast,
+    this.onOpenAuditLogs,
   });
 
   final bool isDark;
   final int slaAlertCount;
-  final VoidCallback onOpenSlaAlerts;
+  final VoidCallback? onOpenSlaAlerts;
   final VoidCallback onOpenExportCsv;
   final VoidCallback? onOpenImportExcel;
   final VoidCallback? onOpenToolsBackdate;
-  final VoidCallback onOpenShiftTeknisi;
+  final VoidCallback? onOpenShiftTeknisi;
   final VoidCallback? onOpenQrPetugas;
   final VoidCallback? onOpenQrRuangan;
-  final VoidCallback onOpenBroadcast;
-  final VoidCallback onOpenAuditLogs;
+  final VoidCallback? onOpenBroadcast;
+  final VoidCallback? onOpenAuditLogs;
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      (
-        label: 'SLA Alert',
-        sub: slaAlertCount > 0 ? '$slaAlertCount Mendesak' : 'Aman (<4j)',
-        icon: Icons.warning_amber_rounded,
-        color: slaAlertCount > 0
-            ? const Color(0xFFDC2626)
-            : const Color(0xFF00796B),
-        badge: slaAlertCount > 0 ? '$slaAlertCount' : null,
-        onTap: onOpenSlaAlerts,
-      ),
+      if (onOpenSlaAlerts != null)
+        (
+          label: 'SLA Alert',
+          sub: slaAlertCount > 0 ? '$slaAlertCount Mendesak' : 'Aman (<4j)',
+          icon: Icons.warning_amber_rounded,
+          color: slaAlertCount > 0
+              ? const Color(0xFFDC2626)
+              : const Color(0xFF00796B),
+          badge: slaAlertCount > 0 ? '$slaAlertCount' : null,
+          onTap: onOpenSlaAlerts!,
+        ),
       if (onOpenQrPetugas != null)
         (
           label: 'QR Saya',
@@ -97,30 +98,33 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
           badge: null,
           onTap: onOpenToolsBackdate!,
         ),
-      (
-        label: 'Shift Teknisi',
-        sub: 'Atur On-Duty',
-        icon: Icons.manage_accounts_outlined,
-        color: const Color(0xFF0E7490),
-        badge: null,
-        onTap: onOpenShiftTeknisi,
-      ),
-      (
-        label: 'Broadcast',
-        sub: 'Info Gangguan',
-        icon: Icons.campaign_outlined,
-        color: const Color(0xFFD97706),
-        badge: null,
-        onTap: onOpenBroadcast,
-      ),
-      (
-        label: 'Audit Trail',
-        sub: 'Log Aktivitas',
-        icon: Icons.history_edu_rounded,
-        color: const Color(0xFF0F766E),
-        badge: null,
-        onTap: onOpenAuditLogs,
-      ),
+      if (onOpenShiftTeknisi != null)
+        (
+          label: 'Shift Teknisi',
+          sub: 'Atur On-Duty',
+          icon: Icons.manage_accounts_outlined,
+          color: const Color(0xFF0E7490),
+          badge: null,
+          onTap: onOpenShiftTeknisi!,
+        ),
+      if (onOpenBroadcast != null)
+        (
+          label: 'Broadcast',
+          sub: 'Info Gangguan',
+          icon: Icons.campaign_outlined,
+          color: const Color(0xFFD97706),
+          badge: null,
+          onTap: onOpenBroadcast!,
+        ),
+      if (onOpenAuditLogs != null)
+        (
+          label: 'Audit Trail',
+          sub: 'Log Aktivitas',
+          icon: Icons.history_edu_rounded,
+          color: const Color(0xFF0F766E),
+          badge: null,
+          onTap: onOpenAuditLogs!,
+        ),
     ];
 
     return Column(

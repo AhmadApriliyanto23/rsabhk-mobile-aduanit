@@ -410,12 +410,126 @@ class AdminRepository {
     return data;
   }
 
-  /// Laporan rating admin (ringkasan, distribusi & per teknisi).
+  /// Laporan rating admin — diagregasi dari endpoint resmi server `8002`
+  /// (`GET /admin/komplain` & `GET /admin/komplain/dashboard`) karena server
+  /// tidak menyediakan route `/admin/laporan-rating`.
   Future<Map<String, dynamic>> getRatingReport({String? bulan}) async {
-    final query = <String, dynamic>{};
-    if (bulan != null && bulan.isNotEmpty) query['bulan'] = bulan;
-    final res = await _api.get('admin/laporan-rating', query: query);
-    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    final res = await _api.get(_base);
+    final allRows = _rows(res['data']);
+
+    final period = bulan?.trim() ?? '';
+    final filtered = allRows.where((row) {
+      final rating = int.tryParse('${row['rating']}') ?? 0;
+      if (rating < 1 || rating > 5) return false;
+      if (period.isEmpty) return true;
+      final rawDate =
+          '${row['selesai_at'] ?? row['updated_at'] ?? row['created_at'] ?? ''}';
+      if (rawDate.isEmpty) return true;
+      return rawDate.startsWith(period) || rawDate.contains(period);
+    }).toList();
+
+    final distribution = <String, int>{
+      '5': 0,
+      '4': 0,
+      '3': 0,
+      '2': 0,
+      '1': 0,
+    };
+    final categories = <String, int>{};
+    final techSum = <String, double>{};
+    final techCount = <String, int>{};
+    double totalScore = 0;
+
+    for (final row in filtered) {
+      final rating = (int.tryParse('${row['rating']}') ?? 0).clamp(1, 5);
+      totalScore += rating;
+      distribution['$rating'] = (distribution['$rating'] ?? 0) + 1;
+
+      final cat = (row['ulasan_kategori'] ?? '').toString().trim();
+      if (cat.isNotEmpty) {
+        categories[cat] = (categories[cat] ?? 0) + 1;
+      }
+
+      final rawTech = row['teknisi'] ?? row['nama_teknisi'];
+      final names = <String>[];
+      if (rawTech is List) {
+        for (final t in rawTech) {
+          final n = t is Map
+              ? (t['name'] ?? t['nama'] ?? '').toString().trim()
+              : t.toString().trim();
+          if (n.isNotEmpty) names.add(n);
+        }
+      } else if (rawTech != null && rawTech.toString().trim().isNotEmpty) {
+        names.addAll(
+          rawTech
+              .toString()
+              .split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty),
+        );
+      }
+      for (final name in names) {
+        techSum[name] = (techSum[name] ?? 0) + rating;
+        techCount[name] = (techCount[name] ?? 0) + 1;
+      }
+    }
+
+    final perTeknisi = techCount.entries.map((entry) {
+      final avg = techSum[entry.key]! / entry.value;
+      return <String, dynamic>{
+        'name': entry.key,
+        'count': entry.value,
+        'average_rating': double.parse(avg.toStringAsFixed(2)),
+      };
+    }).toList()
+      ..sort(
+        (a, b) => (b['average_rating'] as double)
+            .compareTo(a['average_rating'] as double),
+      );
+
+    final recent = filtered.take(20).map((row) {
+      final rawTech = row['teknisi'] ?? row['nama_teknisi'];
+      final techList = rawTech is List
+          ? rawTech
+              .map(
+                (t) => t is Map
+                    ? (t['name'] ?? t['nama'] ?? '').toString().trim()
+                    : t.toString().trim(),
+              )
+              .where((s) => s.isNotEmpty)
+              .toList()
+          : (rawTech?.toString().trim().isNotEmpty == true
+              ? rawTech
+                  .toString()
+                  .split(',')
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .toList()
+              : const <String>[]);
+      return <String, dynamic>{
+        'ticket_no': row['ticket_no'] ?? row['no_tiket'] ?? '-',
+        'rating': int.tryParse('${row['rating']}') ?? 0,
+        'ulasan_kategori': row['ulasan_kategori'] ?? '-',
+        'ulasan': row['ulasan'] ?? '',
+        'teknisi': techList,
+        'created_at': row['selesai_at'] ?? row['updated_at'] ?? row['created_at'],
+      };
+    }).toList();
+
+    final totalRated = filtered.length;
+    final avgRating = totalRated > 0
+        ? double.parse((totalScore / totalRated).toStringAsFixed(2))
+        : 0.0;
+
+    return {
+      'bulan': period,
+      'average_rating': avgRating,
+      'total_rated': totalRated,
+      'distribution': distribution,
+      'per_teknisi': perTeknisi,
+      'categories': categories,
+      'recent': recent,
+    };
   }
 
   /// Hak penuh Admin IT untuk mengedit seluruh data laporan komplain.

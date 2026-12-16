@@ -7,6 +7,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class CekStatusPage extends ConsumerStatefulWidget {
@@ -692,6 +693,28 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                             );
                             return;
                           }
+                          final sure = await showGlassDialog<bool>(
+                            context: ctx,
+                            title: const Text('Konfirmasi Pembatalan'),
+                            content: Text(
+                              'Apakah Anda yakin ingin membatalkan $ticketType #$code? '
+                              'Tiket yang sudah dibatalkan tidak dapat diproses kembali.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Kembali'),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: LiquidGlassTokens.accentRed,
+                                ),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Ya, Batalkan'),
+                              ),
+                            ],
+                          );
+                          if (sure != true || !ctx.mounted) return;
                           setDialogState(() => isSubmitting = true);
                           try {
                             final api = ref.read(apiServiceProvider);

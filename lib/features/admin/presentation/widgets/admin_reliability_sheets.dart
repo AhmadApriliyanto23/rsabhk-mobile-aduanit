@@ -18,7 +18,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
     required this.isDark,
     required this.slaAlertCount,
     this.onOpenSlaAlerts,
-    required this.onOpenExportCsv,
+    this.onOpenExportCsv,
     this.onOpenImportExcel,
     this.onOpenToolsBackdate,
     this.onOpenShiftTeknisi,
@@ -31,7 +31,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
   final bool isDark;
   final int slaAlertCount;
   final VoidCallback? onOpenSlaAlerts;
-  final VoidCallback onOpenExportCsv;
+  final VoidCallback? onOpenExportCsv;
   final VoidCallback? onOpenImportExcel;
   final VoidCallback? onOpenToolsBackdate;
   final VoidCallback? onOpenShiftTeknisi;
@@ -72,14 +72,15 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
           badge: null,
           onTap: onOpenQrRuangan!,
         ),
-      (
-        label: 'Export Excel',
-        sub: 'Rekap Bulanan',
-        icon: Icons.file_download_outlined,
-        color: const Color(0xFF0284C7),
-        badge: null,
-        onTap: onOpenExportCsv,
-      ),
+      if (onOpenExportCsv != null)
+        (
+          label: 'Export Excel',
+          sub: 'Rekap Bulanan',
+          icon: Icons.file_download_outlined,
+          color: const Color(0xFF0284C7),
+          badge: null,
+          onTap: onOpenExportCsv!,
+        ),
       if (onOpenImportExcel != null)
         (
           label: 'Import Excel',
@@ -126,6 +127,10 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
           onTap: onOpenAuditLogs!,
         ),
     ];
+
+    if (items.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

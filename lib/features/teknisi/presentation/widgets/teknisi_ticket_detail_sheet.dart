@@ -30,22 +30,60 @@ Future<void> showTeknisiTicketDetailSheet(
       final border =
           isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
-      final ticketNo = ticket['ticket_no']?.toString() ?? '-';
-      final status = ticket['status']?.toString() ?? '-';
-      final judul =
-          (ticket['kerusakan'] ?? ticket['permintaan'] ?? 'Tiket Komplain IT')
-              .toString();
-      final keterangan = (ticket['keterangan']?.toString() ?? '').trim();
-      final unit = ticket['unit_kerja']?.toString() ?? '-';
-      final pelapor = ticket['pic']?.toString() ?? '-';
-      final phone = ticket['no_telepon']?.toString() ?? '-';
-      final ext = (ticket['extension']?.toString() ?? '').trim();
+      String pickText(List<String> keys, [String fallback = '']) {
+        for (final k in keys) {
+          final v = ticket[k];
+          if (v == null) continue;
+          final s = v is Map
+              ? (v['name'] ?? v['nama'] ?? '').toString().trim()
+              : v.toString().trim();
+          if (s.isNotEmpty && s.toLowerCase() != 'null') return s;
+        }
+        return fallback;
+      }
+
+      String resolveStatus() {
+        final direct = pickText(const ['display_status', 'status', 'status_name']);
+        if (direct.isNotEmpty) return direct;
+        return switch (int.tryParse('${ticket['status_id']}')) {
+          1 => 'Dibuat',
+          2 => 'Proses',
+          3 => 'Pending',
+          4 => 'Selesai',
+          5 => 'Batal',
+          6 => 'Menunggu Ulasan',
+          7 => 'Sudah Dinilai',
+          8 => 'Penugasan',
+          _ => '-',
+        };
+      }
+
+      final ticketNo = pickText(const ['ticket_no', 'no_tiket'], '-');
+      final status = resolveStatus();
+      final judul = pickText(
+        const ['kerusakan', 'judul', 'permintaan'],
+        'Tiket Komplain IT',
+      );
+      final keterangan = pickText(
+        const ['keterangan', 'keterangan_komplain'],
+      );
+      final unit = pickText(const ['unit_kerja', 'unit_kerja_internal'], '-');
+      final pelapor = pickText(const ['pic', 'pelapor'], '-');
+      final phone = pickText(
+        const ['no_telepon', 'no_telpon', 'telephone', 'telepon', 'no_hp'],
+        '-',
+      );
+      final ext = pickText(const ['extension']);
       final phoneDisplay = ext.isNotEmpty ? '$phone (Ext. $ext)' : phone;
-      final createdAt = ticket['created_at']?.toString() ?? '-';
-      final pendingNote = (ticket['pending_note']?.toString() ?? '').trim();
-      final pendingBy = ticket['pending_note_by']?.toString() ?? 'Teknisi IT';
-      final processNote = (ticket['process_note']?.toString() ?? '').trim();
-      final completedBy = (ticket['completed_by']?.toString() ?? '').trim();
+      final createdAt = pickText(const ['created_at', 'tanggal'], '-');
+      final pendingNote = pickText(
+        const ['pending_note', 'keterangan_pending'],
+      );
+      final pendingBy = pickText(const ['pending_note_by'], 'Teknisi IT');
+      final processNote = pickText(
+        const ['process_note', 'keterangan_proses'],
+      );
+      final completedBy = pickText(const ['completed_by']);
       final remaining = (ticket['remaining_seconds'] as num?)?.toInt() ?? 0;
       final isExpired = ticket['is_expired'] == true;
       final isPaused = ticket['is_timer_paused'] == true;
@@ -55,11 +93,24 @@ Future<void> showTeknisiTicketDetailSheet(
           statusLower.contains('hangus') ||
           statusLower.contains('expired');
 
-      final teknisiList = (ticket['teknisi'] as List? ?? [])
-          .whereType<Map>()
-          .map((e) => e['name']?.toString() ?? '')
-          .where((n) => n.isNotEmpty)
-          .toList();
+      final rawTeknisi = ticket['teknisi'];
+      final teknisiList = rawTeknisi is List
+          ? rawTeknisi
+              .map(
+                (e) => e is Map
+                    ? (e['name'] ?? e['nama'] ?? '').toString().trim()
+                    : e.toString().trim(),
+              )
+              .where((n) => n.isNotEmpty)
+              .toList()
+          : (rawTeknisi?.toString().trim().isNotEmpty == true
+              ? rawTeknisi
+                  .toString()
+                  .split(',')
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .toList()
+              : const <String>[]);
 
       final rating = (ticket['my_rating'] ?? ticket['rating']) as num?;
       final ulasanKategori =

@@ -113,10 +113,20 @@ class ApiService {
   Future<DashboardData> getDashboard({
     String? tanggalAwal,
     String? tanggalAkhir,
+    int? userId,
+    String? accountName,
+    String? accountPhone,
+    String? accountEmail,
+    String? accountUsername,
   }) =>
       tickets.getDashboard(
         tanggalAwal: tanggalAwal,
         tanggalAkhir: tanggalAkhir,
+        userId: userId,
+        accountName: accountName,
+        accountPhone: accountPhone,
+        accountEmail: accountEmail,
+        accountUsername: accountUsername,
       );
 
   Future<List<Map<String, dynamic>>> getActiveAnnouncements() =>
@@ -305,8 +315,24 @@ class ApiService {
         keterangan: keterangan,
       );
 
-  Future<MyTicketsResult> getMyTickets({String? statusId, int page = 1}) =>
-      tickets.getMyTickets(statusId: statusId, page: page);
+  Future<MyTicketsResult> getMyTickets({
+    String? statusId,
+    int page = 1,
+    int? userId,
+    String? accountName,
+    String? accountPhone,
+    String? accountEmail,
+    String? accountUsername,
+  }) =>
+      tickets.getMyTickets(
+        statusId: statusId,
+        page: page,
+        userId: userId,
+        accountName: accountName,
+        accountPhone: accountPhone,
+        accountEmail: accountEmail,
+        accountUsername: accountUsername,
+      );
 
   Future<Map<String, dynamic>> reopenKomplain({
     required String ticketNo,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/components/ticket_attachment.dart';
@@ -81,14 +83,44 @@ class UnitRequestDetail extends StatelessWidget {
     return '';
   }
 
+  List<dynamic> _normalizeFiles(dynamic raw) {
+    if (raw == null) return const [];
+    if (raw is List) {
+      return raw.where((e) => e != null && '$e'.trim().isNotEmpty).toList();
+    }
+    if (raw is Map) return [raw];
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty || trimmed == 'null' || trimmed == '[]') {
+        return const [];
+      }
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          return _normalizeFiles(jsonDecode(trimmed));
+        } catch (_) {}
+      }
+      if (trimmed.contains(',') && !trimmed.contains('://')) {
+        return trimmed
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+      }
+      return [trimmed];
+    }
+    return const [];
+  }
+
   List<Widget> attachments(dynamic value) {
-    final list = value is List ? value : [value];
+    final list = _normalizeFiles(value);
     return [
       for (final item in list)
         if (item is Map && (item['url'] != null || item['path'] != null))
           TicketAttachment(file: item)
         else if (item is String && item.trim().isNotEmpty)
-          TicketAttachment(file: {'url': item}),
+          TicketAttachment(
+            file: {'url': item, 'name': item.split('/').last},
+          ),
     ];
   }
 
@@ -101,8 +133,10 @@ class UnitRequestDetail extends StatelessWidget {
       'display_status',
       'status',
     ]);
-    final files = attachments(data['file_dukung_urls']);
-    final outputs = attachments(data['file_urls']);
+    final files = attachments(
+      data['file_dukung_urls'] ?? data['file_dukung'] ?? data['file_upload'],
+    );
+    final outputs = attachments(data['file_urls'] ?? data['file']);
     final title = Theme.of(context).textTheme.titleMedium;
     final label = Theme.of(context).textTheme.bodySmall;
     final seconds = int.tryParse('${data['remaining_seconds']}') ?? 0;

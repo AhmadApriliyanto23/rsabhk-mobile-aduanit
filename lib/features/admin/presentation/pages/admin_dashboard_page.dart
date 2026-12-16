@@ -440,13 +440,14 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
   Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
     if (!ticket.canFollowUp) return;
-    final adminState = ref.read(adminDashboardControllerProvider);
+    final daftarTeknisi = await _controller.ensureTeknisiLoaded();
+    if (!mounted) return;
     final result = await showGlassBottomSheet<TindakLanjutResult>(
       context: context,
       builder: (_) => AdminTindakLanjutSheet(
         ticket: ticket,
         statusOptions: _statusOptions,
-        daftarTeknisi: adminState.daftarTeknisi,
+        daftarTeknisi: daftarTeknisi,
         prioritasOptions: _prioritasOptions,
       ),
     );
@@ -3051,23 +3052,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   );
                 }
               : null,
-          onOpenExportCsv: () {
-            LiquidHaptics.tap();
-            final m = adminState.appliedMonth;
-            final ym =
-                '${m.year}-${m.month.toString().padLeft(2, '0')}';
-            final activeKategori =
-                adminState.selectedKategoriFilter == 'Semua Kategori'
-                    ? null
-                    : adminState.selectedKategoriFilter;
-            showExportMonthlyReportSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-              bulan: ym,
-              bulanLabel: bulanLabel,
-              kategori: activeKategori,
-            );
-          },
+          onOpenExportCsv: null,
           onOpenImportExcel: FeatureFlags.enableImportKomplainExcel
               ? () {
                   LiquidHaptics.tap();
@@ -3237,13 +3222,42 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                 },
               );
 
-              if (compact) {
+              final exportBtn = GlassButton(
+                variant: GlassButtonVariant.glass,
+                icon: Icons.file_download_outlined,
+                label: 'Export Excel',
+                onPressed: () {
+                  LiquidHaptics.tap();
+                  final m = adminState.appliedMonth;
+                  final ym =
+                      '${m.year}-${m.month.toString().padLeft(2, '0')}';
+                  final activeKategori =
+                      adminState.selectedKategoriFilter == 'Semua Kategori'
+                          ? null
+                          : adminState.selectedKategoriFilter;
+                  showExportMonthlyReportSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                    bulan: ym,
+                    bulanLabel: _formatMonthYear(m),
+                    kategori: activeKategori,
+                  );
+                },
+              );
+
+              if (compact || constraints.maxWidth < 460) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     picker,
                     const SizedBox(height: 10),
-                    applyBtn,
+                    Row(
+                      children: [
+                        Expanded(child: applyBtn),
+                        const SizedBox(width: 8),
+                        Expanded(child: exportBtn),
+                      ],
+                    ),
                   ],
                 );
               }
@@ -3253,6 +3267,8 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   Expanded(child: picker),
                   const SizedBox(width: 10),
                   applyBtn,
+                  const SizedBox(width: 8),
+                  exportBtn,
                 ],
               );
             },

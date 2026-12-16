@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import '../../../../core/ui/components/ticket_attachment.dart';
 import '../../../../services/api_service.dart';
@@ -54,8 +56,11 @@ class RequestDetail extends StatelessWidget {
           row('Jenis Permintaan', kind),
           row('Judul Permintaan', field(['judul', 'permintaan'], ticket.judul)),
           row('Keterangan', field(['keterangan'], ticket.keterangan)),
-          if (data['eta_form'] != null)
-            row('Estimasi selesai', data['eta_form'].toString()),
+          if (data['eta_form'] != null || data['tanggal_estimasi'] != null)
+            row(
+              'Estimasi selesai',
+              '${data['eta_form'] ?? data['tanggal_estimasi']}',
+            ),
           const Divider(height: 22),
           if (!loaded)
             const LinearProgressIndicator()
@@ -66,7 +71,9 @@ class RequestDetail extends StatelessWidget {
           else ...[
             Text('Lampiran Pemohon', style: heading),
             _files(
-              data['file_dukung_urls'],
+              data['file_dukung_urls'] ??
+                  data['file_dukung'] ??
+                  data['file_upload'],
               empty: 'Tidak ada lampiran pemohon.',
             ),
             const Divider(height: 22),
@@ -82,10 +89,11 @@ class RequestDetail extends StatelessWidget {
                       '${item['created_at'] ?? item['tanggal'] ?? ''}',
                       '${item['status_name'] ?? item['nama_status'] ?? item['status'] ?? 'Perubahan status'}',
                     ),
-                    if (item['user_name'] != null) Text('${item['user_name']}'),
+                    if (item['user_name'] != null || item['user_input'] != null)
+                      Text('${item['user_name'] ?? item['user_input']}'),
                     if (item['keterangan'] != null || item['catatan'] != null)
                       Text('${item['keterangan'] ?? item['catatan']}'),
-                    _files(item['file_urls']),
+                    _files(item['file_urls'] ?? item['file']),
                     HistoryEmailButton(
                       key: ValueKey(item['history_id'] ?? item['id'] ?? item),
                       history: item,
@@ -100,8 +108,36 @@ class RequestDetail extends StatelessWidget {
     },
   );
 
+  List<dynamic> _normalizeFileEntries(dynamic raw) {
+    if (raw == null) return const [];
+    if (raw is List) {
+      return raw.where((e) => e != null && '$e'.trim().isNotEmpty).toList();
+    }
+    if (raw is Map) return [raw];
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty || trimmed == 'null' || trimmed == '[]') {
+        return const [];
+      }
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          return _normalizeFileEntries(jsonDecode(trimmed));
+        } catch (_) {}
+      }
+      if (trimmed.contains(',') && !trimmed.contains('://')) {
+        return trimmed
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+      }
+      return [trimmed];
+    }
+    return const [];
+  }
+
   Widget _files(dynamic raw, {String? empty}) {
-    final files = raw is List ? raw : [];
+    final files = _normalizeFileEntries(raw);
     if (files.isEmpty) {
       return empty == null ? const SizedBox.shrink() : Text(empty);
     }
@@ -109,7 +145,14 @@ class RequestDetail extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final entry in files)
-          TicketAttachment(file: entry is Map ? entry : {'url': entry}),
+          TicketAttachment(
+            file: entry is Map
+                ? entry
+                : {
+                    'url': entry.toString(),
+                    'name': entry.toString().split('/').last,
+                  },
+          ),
       ],
     );
   }

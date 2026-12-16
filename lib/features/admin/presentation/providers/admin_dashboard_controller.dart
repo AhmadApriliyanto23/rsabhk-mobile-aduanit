@@ -19,6 +19,7 @@ class AdminDashboardState {
     this.selectedKomplainTab = 'open',
     this.searchQuery = '',
     this.currentUserId = 0,
+    this.currentUserName = '',
     bool adminQueue = false,
     Map<String, Set<String>> taskNumbers = const {},
     this.isRefreshing = false,
@@ -27,6 +28,7 @@ class AdminDashboardState {
     this.syncedFromApi = false,
     this.remoteDashboard,
     this.liveTeknisiList = const [],
+    this.remoteTeknisiMaster = const [],
     this.remoteMonitoringSmart,
     this.remoteUsers = const [],
     this.remoteAplikasi = const [],
@@ -50,6 +52,7 @@ class AdminDashboardState {
   final String selectedKomplainTab;
   final String searchQuery;
   final int currentUserId;
+  final String currentUserName;
   // State sebelum hot reload belum memiliki data antrean admin.
   final bool? _adminQueue;
   final Map<String, Set<String>>? _taskNumbers;
@@ -61,6 +64,7 @@ class AdminDashboardState {
   final bool syncedFromApi;
   final AdminDashboardKomplainData? remoteDashboard;
   final List<String> liveTeknisiList;
+  final List<Map<String, dynamic>> remoteTeknisiMaster;
   final Map<String, dynamic>? remoteMonitoringSmart;
   final List<Map<String, dynamic>> remoteUsers;
   final List<Map<String, dynamic>> remoteAplikasi;
@@ -73,16 +77,7 @@ class AdminDashboardState {
 
   bool get hasMoreKomplain => komplainPage < komplainLastPage;
 
-  static const List<String> fallbackTeknisi = [
-    'Andi Pratama — Hardware & Jaringan',
-    'Budi Santoso — Infrastruktur & WiFi',
-    'Citra Lestari — SIMRS & Aplikasi',
-    'Dimas Saputra — Workstation & Printer',
-    'Eka Wijaya — Database & Integrasi',
-  ];
-
-  List<String> get daftarTeknisi =>
-      liveTeknisiList.isNotEmpty ? liveTeknisiList : fallbackTeknisi;
+  List<String> get daftarTeknisi => liveTeknisiList;
 
   List<String> get resolvedMasterUsers => remoteUsers.isNotEmpty
       ? remoteUsers.map((u) {
@@ -222,12 +217,40 @@ class AdminDashboardState {
     return rows;
   }
 
+  bool _isRelatedToCurrentAccount(AdminTicket ticket) {
+    if (ticket.isAssignedToUser(currentUserId)) return true;
+    if (taskNumbers['ditugaskan']?.contains(ticket.ticketNo) == true ||
+        taskNumbers['proses']?.contains(ticket.ticketNo) == true) {
+      return true;
+    }
+    final me = cleanDisplayName(currentUserName).trim().toLowerCase();
+    if (me.isNotEmpty) {
+      if (cleanDisplayName(ticket.pelapor).trim().toLowerCase() == me) {
+        return true;
+      }
+      if (ticket.assignedTeknisiNames
+          .any((n) => cleanDisplayName(n).trim().toLowerCase() == me)) {
+        return true;
+      }
+      if (ticket.logs
+          .any((l) => cleanDisplayName(l.teknisi).trim().toLowerCase() == me)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool _matchesTab(AdminTicket ticket, String tab) {
     final st = ticket.status.toLowerCase();
+    if (tab == 'histori') {
+      if (currentUserId > 0 || currentUserName.trim().isNotEmpty) {
+        return _isRelatedToCurrentAccount(ticket);
+      }
+      return ticket.isHistoryStatus;
+    }
     if (adminQueue) {
       if (ticket.jenis != 'Komplain') return false;
       final id = ticket.statusId;
-      if (tab == 'histori') return ticket.isExpired || (id >= 3 && id <= 7);
       if (tab == 'ditugaskan' || tab == 'proses') {
         final mine = taskNumbers[tab]?.contains(ticket.ticketNo) ??
             ticket.isAssignedToUser(currentUserId);
@@ -251,12 +274,6 @@ class AdminDashboardState {
                 st == 'diproses' ||
                 st == 'pending' ||
                 ticket.canFinishMyAssignment);
-      case 'histori':
-        if (!ticket.isHistoryStatus) return false;
-        if (syncedFromApi || currentUserId > 0) {
-          return ticket.isAssignedToUser(currentUserId);
-        }
-        return true;
       case 'semua':
       default:
         return true;
@@ -339,6 +356,7 @@ class AdminDashboardState {
     String? selectedKomplainTab,
     String? searchQuery,
     int? currentUserId,
+    String? currentUserName,
     bool? adminQueue,
     Map<String, Set<String>>? taskNumbers,
     bool clearDashboard = false,
@@ -348,6 +366,7 @@ class AdminDashboardState {
     bool? syncedFromApi,
     AdminDashboardKomplainData? remoteDashboard,
     List<String>? liveTeknisiList,
+    List<Map<String, dynamic>>? remoteTeknisiMaster,
     Map<String, dynamic>? remoteMonitoringSmart,
     List<Map<String, dynamic>>? remoteUsers,
     List<Map<String, dynamic>>? remoteAplikasi,
@@ -371,6 +390,7 @@ class AdminDashboardState {
       selectedKomplainTab: selectedKomplainTab ?? this.selectedKomplainTab,
       searchQuery: searchQuery ?? this.searchQuery,
       currentUserId: currentUserId ?? this.currentUserId,
+      currentUserName: currentUserName ?? this.currentUserName,
       adminQueue: adminQueue ?? this.adminQueue,
       taskNumbers: taskNumbers ?? this.taskNumbers,
       isRefreshing: isRefreshing ?? this.isRefreshing,
@@ -379,6 +399,7 @@ class AdminDashboardState {
       syncedFromApi: syncedFromApi ?? this.syncedFromApi,
       remoteDashboard: clearDashboard ? null : remoteDashboard ?? this.remoteDashboard,
       liveTeknisiList: liveTeknisiList ?? this.liveTeknisiList,
+      remoteTeknisiMaster: remoteTeknisiMaster ?? this.remoteTeknisiMaster,
       remoteMonitoringSmart:
           remoteMonitoringSmart ?? this.remoteMonitoringSmart,
       remoteUsers: remoteUsers ?? this.remoteUsers,
@@ -723,6 +744,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
         optional(_api.admin.complaintCount(assigned: true)),
         optional(_api.admin.myTasks(processing: false)),
         optional(_api.admin.myTasks(processing: true)),
+        optional(_api.getMasterTeknisi()),
       ]);
 
       final listResult = results[0] as KomplainListResult?;
@@ -846,7 +868,25 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       }..removeWhere((u) => u.trim().isEmpty || u == 'Semua Ruangan');
       final sortedUnits = combinedUnits.toList()..sort();
 
-      final liveTechs = (remoteDash?.teknisiList ?? const <Map<String, dynamic>>[])
+      final directTechs =
+          (results.length > 8 ? results[8] : null) as List<Map<String, dynamic>>?;
+      final masterTechMap = <int, Map<String, dynamic>>{};
+      for (final source in [
+        ...?directTechs,
+        ...?options?.teknisi,
+        ...?remoteDash?.teknisiList,
+      ]) {
+        final id = int.tryParse('${source['id'] ?? source['user_id']}') ?? 0;
+        if (id > 0) {
+          masterTechMap[id] = {
+            ...source,
+            'id': id,
+            'name': (source['name'] ?? source['nama'] ?? '').toString(),
+          };
+        }
+      }
+      final masterTechs = masterTechMap.values.toList();
+      final liveTechs = masterTechs
           .map((t) {
             final name = cleanDisplayName(t['name']?.toString() ?? '');
             final email = t['email']?.toString().trim() ?? '';
@@ -856,7 +896,8 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
           .toList();
 
       _lastSyncAt = DateTime.now();
-      final currentUid = ref.read(authSessionProvider).userId;
+      final session = ref.read(authSessionProvider);
+      final currentUid = session.userId;
       state = state.copyWith(
         tickets: liveTickets,
         taskNumbers: {
@@ -875,7 +916,9 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
         remoteDashboard: remoteDash,
         clearDashboard: remoteDash == null,
         liveTeknisiList: liveTechs,
+        remoteTeknisiMaster: masterTechs,
         currentUserId: currentUid,
+        currentUserName: session.displayName,
         syncedFromApi: true,
         isRefreshing: false,
         lastSyncedAt: _lastSyncAt,
@@ -957,6 +1000,45 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
 
   String? _lastSubmitSuccessMessage;
   String? get lastSubmitSuccessMessage => _lastSubmitSuccessMessage;
+
+  /// Pastikan daftar teknisi dari `GET /master/teknisi` selalu terisi sebelum
+  /// membuka bottom sheet Penugasan / Tindak Lanjut.
+  Future<List<String>> ensureTeknisiLoaded({bool force = false}) async {
+    if (!force && state.liveTeknisiList.isNotEmpty) {
+      return state.liveTeknisiList;
+    }
+    try {
+      final rows = await _api.getMasterTeknisi();
+      if (!ref.mounted) return state.liveTeknisiList;
+      final masterTechMap = <int, Map<String, dynamic>>{};
+      for (final source in [...rows, ...state.remoteTeknisiMaster]) {
+        final id = int.tryParse('${source['id'] ?? source['user_id']}') ?? 0;
+        if (id > 0) {
+          masterTechMap[id] = {
+            ...source,
+            'id': id,
+            'name': (source['name'] ?? source['nama'] ?? '').toString(),
+          };
+        }
+      }
+      final masterTechs = masterTechMap.values.toList();
+      final liveTechs = masterTechs
+          .map((t) {
+            final name = cleanDisplayName(t['name']?.toString() ?? '');
+            final email = t['email']?.toString().trim() ?? '';
+            return email.isNotEmpty ? '$name — $email' : name;
+          })
+          .where((e) => e.isNotEmpty)
+          .toList();
+      state = state.copyWith(
+        liveTeknisiList: liveTechs,
+        remoteTeknisiMaster: masterTechs,
+      );
+      return liveTechs;
+    } catch (_) {
+      return state.liveTeknisiList;
+    }
+  }
 
   Future<String?> submitTindakLanjut({
     required AdminTicket ticket,
@@ -1221,51 +1303,57 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
   }
 
   List<int>? _resolveTeknisiIds(List<String> teknisiLabels) {
-    final expanded = <String>[];
+    final expanded = <({String name, String email})>[];
     for (final raw in teknisiLabels) {
       for (final part in raw.split(',')) {
-        final clean = part.split(' — ').first.trim().toLowerCase();
-        if (clean.isNotEmpty && !expanded.contains(clean)) {
-          expanded.add(clean);
+        final pieces = part.split(' — ');
+        final clean = cleanDisplayName(pieces.first).trim().toLowerCase();
+        final email =
+            pieces.length > 1 ? pieces.sublist(1).join(' — ').trim().toLowerCase() : '';
+        if (clean.isNotEmpty && !expanded.any((e) => e.name == clean && e.email == email)) {
+          expanded.add((name: clean, email: email));
         }
       }
     }
     if (expanded.isEmpty) return null;
 
+    final candidates = <Map<String, dynamic>>[
+      ...state.remoteTeknisiMaster,
+      ...?state.remoteDashboard?.teknisiList,
+      ...state.remoteUsers,
+    ];
+
     final resolved = <int>[];
-    for (final cleanName in expanded) {
+    for (final target in expanded) {
       int? matchedId;
 
-      // 1. Cocokkan dari daftar teknisi pada remoteDashboard
-      for (final tech in state.remoteDashboard?.teknisiList ?? const []) {
-        final name = tech['name']?.toString().trim().toLowerCase() ?? '';
-        final id = (tech['id'] as num?)?.toInt();
-        if (id != null && id > 0 && name == cleanName) {
+      // 1. Cocokkan exact email atau exact nama (raw maupun cleanDisplayName)
+      for (final tech in candidates) {
+        final id = int.tryParse('${tech['id'] ?? tech['user_id']}');
+        if (id == null || id <= 0) continue;
+        final rawName =
+            (tech['name'] ?? tech['nama'] ?? '').toString().trim().toLowerCase();
+        final cleanedName = cleanDisplayName(rawName).trim().toLowerCase();
+        final techEmail = (tech['email'] ?? '').toString().trim().toLowerCase();
+        if ((target.email.isNotEmpty && techEmail == target.email) ||
+            rawName == target.name ||
+            cleanedName == target.name) {
           matchedId = id;
           break;
         }
       }
 
-      // 2. Fallback: cocokkan dari remoteUsers (Master User)
+      // 2. Fallback partial match jika nama memiliki gelar/tambahan
       if (matchedId == null) {
-        for (final u in state.remoteUsers) {
-          final name = u['name']?.toString().trim().toLowerCase() ?? '';
-          final id = (u['id'] as num?)?.toInt();
-          if (id != null && id > 0 && name == cleanName) {
-            matchedId = id;
-            break;
-          }
-        }
-      }
-
-      // 3. Fallback partial match jika nama memiliki gelar/tambahan
-      if (matchedId == null) {
-        for (final tech in state.remoteDashboard?.teknisiList ?? const []) {
-          final name = tech['name']?.toString().trim().toLowerCase() ?? '';
-          final id = (tech['id'] as num?)?.toInt();
-          if (id != null &&
-              id > 0 &&
-              (name.contains(cleanName) || cleanName.contains(name))) {
+        for (final tech in candidates) {
+          final id = int.tryParse('${tech['id'] ?? tech['user_id']}');
+          if (id == null || id <= 0) continue;
+          final cleanedName = cleanDisplayName(
+            (tech['name'] ?? tech['nama'] ?? '').toString(),
+          ).trim().toLowerCase();
+          if (cleanedName.isNotEmpty &&
+              (cleanedName.contains(target.name) ||
+                  target.name.contains(cleanedName))) {
             matchedId = id;
             break;
           }

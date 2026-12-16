@@ -336,8 +336,7 @@ class AdminRepository {
       } else {
         throw const ApiException(0, 'Lampiran hasil tidak dapat dibaca.');
       }
-      final key = files.length > 1 ? 'file_upload_form[]' : 'file_upload_form';
-      uploads.add(MapEntry(key, file));
+      uploads.add(MapEntry('file_upload_form[]', file));
     }
     final res = await _api.postMultipart(
       '$_requests/$id/status',

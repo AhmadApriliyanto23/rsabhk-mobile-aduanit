@@ -308,6 +308,28 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
       label: 'Alasan pembatalan',
     );
     if (reason == null || !mounted) return;
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: const Text('Konfirmasi Pembatalan'),
+      content: Text(
+        'Apakah Anda yakin ingin membatalkan tiket #$no? '
+        'Tindakan ini tidak dapat dibatalkan.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Kembali'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Ya, Batalkan'),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
     await _runAction(
       key: _ticketKey(ticket),
       successMessage: 'Tiket #$no dibatalkan.',

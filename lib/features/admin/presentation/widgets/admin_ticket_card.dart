@@ -13,7 +13,7 @@ class AdminTicketCard extends StatelessWidget {
     required this.statusTextColor,
     required this.priorityBgColor,
     required this.priorityTextColor,
-    required this.onTindakLanjut,
+    this.onTindakLanjut,
     required this.onDetailHistori,
     this.onStartProcess,
     this.onMarkComplete,
@@ -27,7 +27,7 @@ class AdminTicketCard extends StatelessWidget {
   final Color statusTextColor;
   final Color priorityBgColor;
   final Color priorityTextColor;
-  final VoidCallback onTindakLanjut;
+  final VoidCallback? onTindakLanjut;
   final VoidCallback onDetailHistori;
   final VoidCallback? onStartProcess;
   final VoidCallback? onMarkComplete;
@@ -329,69 +329,61 @@ class AdminTicketCard extends StatelessWidget {
               final followUpVariant = hasPrimaryWorkflowCta
                   ? GlassButtonVariant.glass
                   : GlassButtonVariant.primary;
-              if (constraints.maxWidth < 300 || largeText) {
+              final allButtons = <Widget>[
+                ...actionButtons,
+                if (onTindakLanjut != null)
+                  GlassButton(
+                    variant: followUpVariant,
+                    icon: Icons.edit_note_rounded,
+                    label: followUpLabel,
+                    onPressed: ticket.canFollowUp ? onTindakLanjut : null,
+                  ),
+                GlassButton(
+                  variant: GlassButtonVariant.glass,
+                  icon: Icons.history_rounded,
+                  label: 'Detail & Histori',
+                  onPressed: onDetailHistori,
+                ),
+              ];
+
+              if (constraints.maxWidth < 310 || largeText) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (actionButtons.isNotEmpty) ...[
-                      ...actionButtons.map(
-                        (b) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: b,
-                        ),
-                      ),
+                    for (var i = 0; i < allButtons.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      allButtons[i],
                     ],
-                    GlassButton(
-                      variant: followUpVariant,
-                      icon: Icons.edit_note_rounded,
-                      label: followUpLabel,
-                      onPressed: ticket.canFollowUp ? onTindakLanjut : null,
-                    ),
-                    const SizedBox(height: 8),
-                    GlassButton(
-                      variant: GlassButtonVariant.glass,
-                      icon: Icons.history_rounded,
-                      label: 'Detail & Histori',
-                      onPressed: onDetailHistori,
-                    ),
                   ],
                 );
               }
+
+              // Grid presisi maksimal 2 tombol per baris agar komposisi
+              // seragam, proporsional, dan label tidak pernah terpotong.
+              final rows = <List<Widget>>[];
+              for (var i = 0; i < allButtons.length; i += 2) {
+                rows.add(
+                  allButtons.sublist(
+                    i,
+                    i + 2 > allButtons.length ? allButtons.length : i + 2,
+                  ),
+                );
+              }
+
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (actionButtons.isNotEmpty) ...[
+                  for (var r = 0; r < rows.length; r++) ...[
+                    if (r > 0) const SizedBox(height: 8),
                     Row(
                       children: [
-                        for (var i = 0; i < actionButtons.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 10),
-                          Expanded(child: actionButtons[i]),
+                        for (var c = 0; c < rows[r].length; c++) ...[
+                          if (c > 0) const SizedBox(width: 10),
+                          Expanded(child: rows[r][c]),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 8),
                   ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GlassButton(
-                          variant: followUpVariant,
-                          icon: Icons.edit_note_rounded,
-                          label: followUpLabel,
-                          onPressed: ticket.canFollowUp ? onTindakLanjut : null,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: GlassButton(
-                          variant: GlassButtonVariant.glass,
-                          icon: Icons.history_rounded,
-                          label: 'Detail & Histori',
-                          onPressed: onDetailHistori,
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               );
             },

@@ -440,9 +440,14 @@ class MobileApiClient {
         if (response != null && response.data != null) {
           try {
             final parsed = _parseBody(response.data, statusCode);
+            final serverMsg = (parsed['message'] ?? parsed['msg'])
+                ?.toString()
+                .trim();
             return ApiException(
               statusCode,
-              parsed['message']?.toString() ?? 'Request gagal ($statusCode).',
+              (serverMsg != null && serverMsg.isNotEmpty)
+                  ? serverMsg
+                  : 'Request gagal ($statusCode).',
               errors: parsed['errors'],
             );
           } on ApiException catch (parseError) {

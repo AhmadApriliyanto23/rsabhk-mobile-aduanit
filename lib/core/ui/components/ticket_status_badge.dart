@@ -1,5 +1,33 @@
 import 'package:flutter/material.dart';
 
+/// Mengekstrak label status teks yang aman dari berbagai bentuk respons API
+/// (String biasa maupun nested Eloquent Map seperti `{id: 1, status: "Open", ...}`),
+/// sehingga field internal database tidak pernah bocor ke UI.
+String extractStatusLabel(dynamic raw, {String fallback = ''}) {
+  if (raw == null) return fallback;
+  if (raw is Map) {
+    for (final key in const ['status', 'name', 'nama', 'nama_status', 'label']) {
+      final candidate = raw[key];
+      if (candidate != null && candidate is! Map && candidate is! List) {
+        final text = candidate.toString().trim();
+        if (text.isNotEmpty && text.toLowerCase() != 'null') return text;
+      }
+    }
+    return fallback;
+  }
+  final text = raw.toString().trim();
+  if (text.isEmpty || text.toLowerCase() == 'null') return fallback;
+  if (text.startsWith('{') && text.endsWith('}')) {
+    final match = RegExp(
+      r'(?:status|name|nama|nama_status)\s*:\s*([^,}]+)',
+      caseSensitive: false,
+    ).firstMatch(text);
+    final extracted = match?.group(1)?.trim() ?? '';
+    return extracted.isNotEmpty ? extracted : fallback;
+  }
+  return text;
+}
+
 /// Badge status tiket terpadu (AntiSlopUI compliant):
 /// - Selalu menyertakan ikon semantik + label teks (tidak pernah warna saja).
 /// - Rasio kontras terverifikasi WCAG AA (>= 4.5:1) untuk Light & Dark mode.
@@ -17,11 +45,15 @@ class TicketStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final lower = status.trim().toLowerCase();
+    final cleanLabel = extractStatusLabel(status, fallback: '-');
+    final lower = cleanLabel.toLowerCase();
 
     final (IconData icon, Color lightBg, Color lightFg, Color darkBg, Color darkFg) =
         switch (lower) {
-      'selesai' || 'selesai by user' => (
+      'selesai' ||
+      'selesai by user' ||
+      'selesai oleh user' ||
+      'sudah dinilai' => (
           Icons.check_circle_outline_rounded,
           const Color(0xFFDCFCE7),
           const Color(0xFF15803D),
@@ -56,7 +88,7 @@ class TicketStatusBadge extends StatelessWidget {
           const Color(0xFF78350F).withValues(alpha: 0.55),
           const Color(0xFFFDE68A),
         ),
-      'batal' || 'ditolak' => (
+      'batal' || 'dibatalkan' || 'ditolak' => (
           Icons.cancel_outlined,
           const Color(0xFFFEE2E2),
           const Color(0xFFB91C1C),
@@ -100,13 +132,17 @@ class TicketStatusBadge extends StatelessWidget {
         children: [
           Icon(icon, size: compact ? 12 : 13, color: fg),
           const SizedBox(width: 4),
-          Text(
-            status.trim().isEmpty ? '-' : status.trim(),
-            style: TextStyle(
-              fontSize: compact ? 10.5 : 11,
-              fontWeight: FontWeight.w700,
-              color: fg,
-              height: 1.15,
+          Flexible(
+            child: Text(
+              cleanLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 10.5 : 11,
+                fontWeight: FontWeight.w700,
+                color: fg,
+                height: 1.15,
+              ),
             ),
           ),
         ],

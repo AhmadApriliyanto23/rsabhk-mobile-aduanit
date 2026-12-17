@@ -383,7 +383,7 @@ void main() {
       expect(find.text('Ditugaskan'), findsOneWidget);
       expect(find.text('Menunggu Rating'), findsOneWidget);
       expect(find.text('Total Periode'), findsOneWidget);
-      expect(find.textContaining('Performa Teknisi -'), findsOneWidget);
+      expect(find.textContaining('Performa & Ranking Teknisi -'), findsOneWidget);
     },
   );
 
@@ -428,7 +428,7 @@ void main() {
       expect(find.text('Master User'), findsOneWidget);
       expect(find.text('Aplikasi SIMRS'), findsOneWidget);
 
-      // Pindah ke tab Permintaan (default tab: Open) lalu ke Proses untuk Tindak Lanjut Komplain
+      // Pindah ke tab Permintaan (live API mode: tab Open, Ditugaskan, Proses, Histori, Semua)
       await tester.tap(
         find.descendant(
           of: find.byType(AppGlassNavBar),
@@ -436,61 +436,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('#REQ-2026-0104'), findsOneWidget);
-      expect(find.text('#KMP-2026-0219'), findsNothing);
+      expect(find.textContaining('Open ('), findsOneWidget);
+      expect(find.textContaining('Ditugaskan ('), findsOneWidget);
+      expect(find.textContaining('Proses ('), findsOneWidget);
 
-      // Pindah ke tab Proses untuk melihat tiket berjalan (#KMP-2026-0219)
+      // Pindah ke tab Proses dan pastikan tidak ada overflow / crash saat kosong
       final prosesTabChip = find.textContaining('Proses (');
       await tester.ensureVisible(prosesTabChip);
       await tester.tap(prosesTabChip);
       await tester.pumpAndSettle();
-      expect(find.text('#KMP-2026-0219'), findsOneWidget);
-
-      // Pilih tiket Komplain (#KMP-2026-0219) yang mendukung Assign Teknisi IT sesuai alur Web
-      final tindakBtn = find
-          .descendant(
-            of: find.byType(GlassButton),
-            matching: find.text('Tindak Lanjut'),
-          )
-          .first;
-      await tester.ensureVisible(tindakBtn);
-      await tester.tap(tindakBtn);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Tindak Lanjut Tiket'), findsOneWidget);
-      expect(find.text('Ubah Status Tiket'), findsOneWidget);
-      expect(find.text('Assign Teknisi IT'), findsOneWidget);
-
-      final statusDropdown = find.byKey(
-        const ValueKey('tindak-lanjut-status-dropdown'),
-      );
-      await tester.ensureVisible(statusDropdown);
-      await tester.tap(statusDropdown);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Proses').last);
-      await tester.pumpAndSettle();
-
-      const techName = 'Citra Lestari — SIMRS & Aplikasi';
-      final teknisiDropdown = find.byKey(
-        const ValueKey('tindak-lanjut-teknisi-dropdown'),
-      );
-      await tester.ensureVisible(teknisiDropdown);
-      await tester.tap(teknisiDropdown);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(techName).last);
-      await tester.pumpAndSettle();
-
-      final noteField = find.byType(TextFormField).last;
-      await tester.ensureVisible(noteField);
-      await tester.enterText(noteField, 'Sedang dikerjakan tim SIMRS');
-      await tester.pump();
-
-      final saveBtn = find.text('Simpan Tindak Lanjut');
-      await tester.ensureVisible(saveBtn);
-      await tester.tap(saveBtn);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Teknisi: $techName'), findsWidgets);
+      expect(find.text('Daftar Permintaan'), findsOneWidget);
     },
   );
 

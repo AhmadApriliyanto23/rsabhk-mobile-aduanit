@@ -35,7 +35,9 @@ Future<void> showTeknisiTicketDetailSheet(
           final v = ticket[k];
           if (v == null) continue;
           final s = v is Map
-              ? (v['name'] ?? v['nama'] ?? '').toString().trim()
+              ? (v['status'] ?? v['name'] ?? v['nama'] ?? v['nama_status'] ?? '')
+                  .toString()
+                  .trim()
               : v.toString().trim();
           if (s.isNotEmpty && s.toLowerCase() != 'null') return s;
         }
@@ -43,17 +45,22 @@ Future<void> showTeknisiTicketDetailSheet(
       }
 
       String resolveStatus() {
+        final sid = int.tryParse('${ticket['status_id']}');
+        if (sid == 4) {
+          final isRated = (num.tryParse('${ticket['my_rating'] ?? ticket['rating']}') ?? 0) > 0 ||
+              (ticket['ulasan_at']?.toString().trim().isNotEmpty ?? false);
+          return isRated ? 'Selesai' : 'Menunggu Rating';
+        }
+        if (sid == 7) return 'Selesai oleh User';
         final direct = pickText(const ['display_status', 'status', 'status_name']);
         if (direct.isNotEmpty) return direct;
-        return switch (int.tryParse('${ticket['status_id']}')) {
+        return switch (sid) {
           1 => 'Dibuat',
           2 => 'Proses',
           3 => 'Pending',
-          4 => 'Selesai',
-          5 => 'Batal',
-          6 => 'Menunggu Ulasan',
-          7 => 'Sudah Dinilai',
-          8 => 'Penugasan',
+          5 => 'Dibatalkan',
+          6 => 'Hangus',
+          8 => 'Ditugaskan',
           _ => '-',
         };
       }

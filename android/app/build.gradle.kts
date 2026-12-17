@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -5,8 +8,38 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+// ---------------------------------------------------------------------------
+//  Release signing (upload key Play Store)
+//
+//  Kredensial dibaca dari android/key.properties (TIDAK di-commit, lihat
+//  android/.gitignore). Contoh isi: android/key.properties.example.
+//  - Ada key.properties  -> release ditandatangani upload key.
+//  - Tidak ada           -> release memakai debug key (cukup untuk
+//    `flutter run --release` / APK uji), TETAPI `flutter build appbundle`
+//    sengaja digagalkan agar AAB ber-debug-key tidak terunggah ke Play Store.
+// ---------------------------------------------------------------------------
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        FileInputStream(keystorePropertiesFile).use { load(it) }
+    }
+}
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+
+val isBuildingReleaseBundle = gradle.startParameter.taskNames.any {
+    it.contains("bundleRelease", ignoreCase = true)
+}
+if (isBuildingReleaseBundle && !hasReleaseKeystore) {
+    throw GradleException(
+        "android/key.properties tidak ditemukan. App bundle release wajib " +
+            "ditandatangani upload key, bukan debug key. Salin " +
+            "android/key.properties.example menjadi android/key.properties " +
+            "lalu isi sesuai keystore Anda.",
+    )
+}
+
 android {
-    namespace = "com.example.req_rsab"
+    namespace = "com.rsabhk.helpdeskit"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -17,7 +50,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.req_rsab"
+        applicationId = "com.rsabhk.helpdeskit"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -30,11 +63,24 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

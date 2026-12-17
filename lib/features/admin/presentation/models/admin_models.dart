@@ -63,6 +63,7 @@ class AdminTicket {
     this.ratingTeknisi = const [],
     this.prioritas = 'Normal',
     this.rating,
+    this.ulasanAt,
     this.processMinutes = 10,
     this.resolveMinutes = 22,
     List<AdminLogEntry>? logs,
@@ -104,26 +105,51 @@ class AdminTicket {
   List<Map<String, dynamic>> ratingTeknisi;
   String prioritas;
   double? rating;
+  String? ulasanAt;
   int processMinutes;
   int resolveMinutes;
   final List<AdminLogEntry> logs;
 
-  String get effectiveStatus =>
-      (displayStatus != null && displayStatus!.trim().isNotEmpty)
-          ? displayStatus!.trim()
-          : status;
+  bool get isRated {
+    if (rating != null && rating! > 0) return true;
+    if (ulasanAt != null && ulasanAt!.trim().isNotEmpty) return true;
+    for (final r in ratingTeknisi) {
+      final val = num.tryParse('${r['rating'] ?? ''}');
+      if (val != null && val > 0) return true;
+      final at = r['ulasan_at']?.toString().trim() ?? '';
+      if (at.isNotEmpty) return true;
+    }
+    return false;
+  }
+
+  /// Komplain yang sudah diselesaikan teknisi (`status_id == 4`) tetapi belum
+  /// diberi ulasan/rating oleh pelapor berstatus **Menunggu Rating**.
+  bool get isAwaitingRating =>
+      jenis == 'Komplain' && statusId == 4 && !isRated && !isExpired;
+
+  String get effectiveStatus {
+    if (isAwaitingRating) return 'Menunggu Rating';
+    if (jenis == 'Komplain' && statusId == 4 && isRated) return 'Selesai';
+    if (jenis == 'Komplain' && statusId == 7) return 'Selesai oleh User';
+    return (displayStatus != null && displayStatus!.trim().isNotEmpty)
+        ? displayStatus!.trim()
+        : status;
+  }
 
   bool get canFollowUp => !isExpired &&
       (jenis != 'Permintaan' || ((statusId == 1 || statusId == 2) && !isClosedOrExpired));
 
   bool get isClosedOrExpired {
     if (canFinishMyAssignment) return false;
-    final st = status.toLowerCase();
+    final st = effectiveStatus.toLowerCase();
     return isExpired ||
         st == 'selesai' ||
+        st == 'menunggu rating' ||
         st == 'selesai tl' ||
         st == 'selesai by user' ||
+        st == 'selesai oleh user' ||
         st == 'batal' ||
+        st == 'dibatalkan' ||
         st == 'ditolak' ||
         st.contains('hangus') ||
         st.contains('expired');
@@ -144,13 +170,16 @@ class AdminTicket {
   bool get isHistoryStatus {
     if (canFinishMyAssignment) return false;
     if (myIsEnd == 0 && statusId == 4) return false;
-    final st = status.toLowerCase();
+    final st = effectiveStatus.toLowerCase();
     return isExpired ||
         [4, 5, 6, 7].contains(statusId) ||
         st == 'selesai' ||
+        st == 'menunggu rating' ||
         st == 'selesai tl' ||
         st == 'selesai by user' ||
+        st == 'selesai oleh user' ||
         st == 'batal' ||
+        st == 'dibatalkan' ||
         st == 'ditolak' ||
         st.contains('hangus') ||
         st.contains('expired');

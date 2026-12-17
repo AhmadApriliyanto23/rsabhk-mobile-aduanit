@@ -1,13 +1,13 @@
 import 'dart:math';
 
-import '../../../status/presentation/pages/unit_request_detail.dart';
-
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
@@ -16,9 +16,14 @@ import 'package:req_rsab/features/profile/presentation/pages/profile_page.dart';
 import 'package:req_rsab/services/api_service.dart';
 
 class RequestFormPage extends ConsumerStatefulWidget {
-  const RequestFormPage({super.key, this.embedded = false});
+  const RequestFormPage({
+    super.key,
+    this.embedded = false,
+    this.onSubmitted,
+  });
 
   final bool embedded;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   ConsumerState<RequestFormPage> createState() => _RequestFormPageState();
@@ -356,81 +361,29 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
       if (!mounted) return;
 
       LiquidHaptics.confirm();
-      showGlassDialog(
-        context: context,
-        title: const Text('Berhasil'),
-        content: SingleChildScrollView(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Permintaan IT Anda telah berhasil dikirimkan.',
-              style: TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'No. Tiket: ${result.ticketNo}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      color: LiquidGlassTokens.primaryBlue,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Simpan nomor tiket untuk cek status permintaan.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.6),
-                    ),
-                  ),
-                  Wrap(children: [
-                    TextButton.icon(
-                      icon: const Icon(Icons.copy, size: 16),
-                      label: const Text('Salin nomor'),
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: result.ticketNo));
-                        if (mounted) showGlassSnackBar(context, message: 'Nomor tiket disalin.');
-                      },
-                    ),
-                    TextButton.icon(
-                      icon: const Icon(Icons.receipt_long_outlined, size: 16),
-                      label: const Text('Lihat status'),
-                      onPressed: () => showUnitRequest(context, api, {'ticket_no': result.ticketNo}),
-                    ),
-                  ]),
-                ],
-              ),
-            ),
-          ],
-        )),
-        actions: [
-          GlassButton(
-            onPressed: () {
-              final navigator = Navigator.of(context);
-              navigator.pop(true);
-              // Kembali ke halaman sebelumnya hanya bila memang ada.
-              if (navigator.canPop()) navigator.pop();
-            },
-            label: 'OK',
-          ),
-        ],
-      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      final ticketNo = result.ticketNo;
+      if (widget.onSubmitted != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          widget.onSubmitted?.call(ticketNo);
+        });
+      } else {
+        showGlassSnackBar(
+          context,
+          message: 'Permintaan berhasil dikirim (No. Tiket: $ticketNo).',
+          backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+          icon: Icons.check_circle_rounded,
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final router = GoRouter.maybeOf(context);
+          if (router != null) {
+            router.go(AppRoutes.home);
+          } else if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop(true);
+          }
+        });
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       String pesanError = e.message;
@@ -724,40 +677,26 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                         const SizedBox(height: 18),
                         ],
 
-                        // JENIS PERMINTAAN (DropdownButtonFormField required by widget tests)
-                        buildLabel('Jenis Permintaan'),
-                        LiquidFocusGlow(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: selectedPermintaan,
-                            isExpanded: true,
-                            decoration: inputDecoration(
-                              'Pilih Jenis Permintaan',
-                              Icons.assignment_outlined,
-                            ),
-                            items: _availablePermintaan
-                                .map(
-                                  (permintaan) => DropdownMenuItem<String>(
-                                    value: permintaan,
-                                    child: Text(
-                                      permintaan,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: DashboardV2Tokens.primaryText(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (value) {
-                              LiquidHaptics.selection();
-                              setState(() {
-                                selectedPermintaan = value;
-                              });
-                            },
+                        // JENIS PERMINTAAN
+                        buildLabel('Jenis Permintaan', required: true),
+                        GlassDropdownField<String>(
+                          fieldKey: const ValueKey(
+                            'permintaan-jenis-dropdown',
                           ),
+                          value: _availablePermintaan
+                                  .contains(selectedPermintaan)
+                              ? selectedPermintaan
+                              : null,
+                          items: _availablePermintaan,
+                          prefixIcon: _permintaanIcon(selectedPermintaan),
+                          hintText: 'Pilih Jenis Permintaan',
+                          isActive: selectedPermintaan != null,
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setState(() {
+                              selectedPermintaan = value;
+                            });
+                          },
                         ),
 
                         if (_showIdentityFields) ...[
@@ -1195,16 +1134,36 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
     );
   }
 
-  Widget buildLabel(String label) {
+  IconData _permintaanIcon(String? jenis) {
+    final lower = (jenis ?? '').toLowerCase();
+    if (lower.contains('baru')) return Icons.add_to_queue_rounded;
+    if (lower.contains('pengembangan')) return Icons.auto_fix_high_rounded;
+    if (lower.contains('data')) return Icons.dataset_outlined;
+    return Icons.assignment_outlined;
+  }
+
+  Widget buildLabel(String label, {bool required = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-          color: DashboardV2Tokens.subtitleText(context),
-          letterSpacing: -0.1,
+      child: RichText(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            color: DashboardV2Tokens.subtitleText(context),
+            letterSpacing: -0.1,
+          ),
+          children: [
+            if (required)
+              const TextSpan(
+                text: ' *',
+                style: TextStyle(
+                  color: LiquidGlassTokens.accentRed,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -1249,6 +1208,20 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
         borderRadius: radius,
         borderSide: BorderSide(
           color: DashboardV2Tokens.primaryIcon(context),
+          width: 1.6,
+        ),
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(
+          color: LiquidGlassTokens.accentRed,
+          width: 1.2,
+        ),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(
+          color: LiquidGlassTokens.accentRed,
           width: 1.6,
         ),
       ),

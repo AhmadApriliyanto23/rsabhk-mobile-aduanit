@@ -14,12 +14,14 @@ class AdminTindakLanjutSheet extends StatefulWidget {
     required this.statusOptions,
     required this.daftarTeknisi,
     required this.prioritasOptions,
+    this.isAdminOnly = false,
   });
 
   final AdminTicket ticket;
   final List<String> statusOptions;
   final List<String> daftarTeknisi;
   final List<String> prioritasOptions;
+  final bool isAdminOnly;
 
   @override
   State<AdminTindakLanjutSheet> createState() => _AdminTindakLanjutSheetState();
@@ -47,8 +49,10 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
   void initState() {
     super.initState();
     _statusItems = _isKomplain
-        ? ['Ditugaskan', 'Proses', 'Pending', 'Selesai', 'Batal']
-        : ['Proses', 'Selesai', 'Batal'];
+        ? (widget.isAdminOnly
+            ? ['Ditugaskan', 'Batal']
+            : ['Ditugaskan', 'Proses', 'Pending', 'Selesai', 'Batal'])
+        : ['Proses', 'Selesai', 'Ditolak', 'Batal'];
     final currentLower = widget.ticket.status.trim().toLowerCase();
     // Selaras alur Web RSAB terbaru (`dde271b`):
     // Dari status Dibuat/Open -> default Penugasan (`Ditugaskan`, status_id = 8)
@@ -206,7 +210,11 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isKomplain ? 'Tindak Lanjut Tiket' : 'Ubah Status Permintaan',
+                      isKomplain
+                          ? (widget.isAdminOnly
+                              ? 'Penugasan Tiket'
+                              : 'Tindak Lanjut Tiket')
+                          : 'Ubah Status Permintaan',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -500,24 +508,24 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                   color: accent.withValues(alpha: isDark ? 0.35 : 0.22),
                 ),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.mark_email_read_outlined, size: 17, color: accent),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Sesuai alur Web RSAB: perubahan status Permintaan IT (Proses, Selesai, Batal) akan otomatis mengirimkan notifikasi email ke pemohon.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: DashboardV2Tokens.primaryText(context),
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              // child: Row(
+              //   crossAxisAlignment: CrossAxisAlignment.start,
+              //   children: [
+              //     Icon(Icons.mark_email_read_outlined, size: 17, color: accent),
+              //     const SizedBox(width: 8),
+              //     Expanded(
+              //       child: Text(
+              //         'Sesuai alur Web RSAB: perubahan status Permintaan IT (Proses, Selesai, Batal) akan otomatis mengirimkan notifikasi email ke pemohon.',
+              //         style: TextStyle(
+              //           fontSize: 12,
+              //           fontWeight: FontWeight.w600,
+              //           color: DashboardV2Tokens.primaryText(context),
+              //           height: 1.35,
+              //         ),
+              //       ),
+              //     ),
+              //   ],
+              // ),
             ),
           ],
           if (isKomplain) ...[

@@ -10,6 +10,7 @@ import 'package:req_rsab/core/config/feature_flags.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
+import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
 import 'package:req_rsab/core/utils/display_name_formatter.dart';
 import 'package:req_rsab/features/teknisi/presentation/widgets/teknisi_ticket_detail_sheet.dart';
 import 'package:req_rsab/services/api_service.dart';
@@ -68,7 +69,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(_load);
     _autoRefreshTimer = Timer.periodic(
-      const Duration(seconds: 20),
+      const Duration(seconds: 30),
       (_) => _load(silent: true),
     );
   }
@@ -184,6 +185,54 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
     });
   }
 
+  bool _matchesStatusFilter(Map<String, dynamic> t, String filterKey) {
+    final statusId = int.tryParse('${t['status_id'] ?? t['status_form']}') ?? 0;
+    final isPermintaan =
+        (t['jenis']?.toString().toLowerCase() ?? '') == 'permintaan';
+    final isRated = (num.tryParse('${t['rating']}') ?? 0) > 0 ||
+        (t['ulasan_at']?.toString().trim().isNotEmpty ?? false);
+    return switch (filterKey) {
+      'needs_rating' => t['can_review'] == true,
+      'rated' => isRated,
+      'in_progress' => isPermintaan
+          ? (statusId == 1 || statusId == 2)
+          : (statusId == 1 || statusId == 2 || statusId == 3 || statusId == 8),
+      'done' => isPermintaan
+          ? (statusId == 3 ||
+              statusId == 4 ||
+              statusId == 5 ||
+              statusId == 6 ||
+              statusId == 7 ||
+              _isCancelledTicket(t))
+          : ((statusId == 4 && isRated) ||
+              statusId == 5 ||
+              statusId == 6 ||
+              statusId == 7 ||
+              _isCancelledTicket(t)),
+      _ => true,
+    };
+  }
+
+  int _countForStatusFilter(String filterKey) {
+    final query = _searchQuery.trim().toLowerCase();
+    return _tickets.where((t) {
+      if (_kind != 'Semua tiket' &&
+          t['jenis']?.toString().trim().toLowerCase() != _kind.toLowerCase()) {
+        return false;
+      }
+      if (!_matchesStatusFilter(t, filterKey)) return false;
+      if (query.isEmpty) return true;
+      final haystack = [
+        t['ticket_no'],
+        t['kerusakan'],
+        t['permintaan'],
+        t['unit_kerja'],
+        t['status'],
+      ].map((v) => v?.toString().toLowerCase() ?? '').join(' ');
+      return haystack.contains(query);
+    }).length;
+  }
+
   List<Map<String, dynamic>> _filteredTickets() {
     final query = _searchQuery.trim().toLowerCase();
     return _tickets.where((t) {
@@ -191,27 +240,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
           t['jenis']?.toString().trim().toLowerCase() != _kind.toLowerCase()) {
         return false;
       }
-      final statusId = int.tryParse('${t['status_id'] ?? t['status_form']}') ?? 0;
-      final isPermintaan =
-          (t['jenis']?.toString().toLowerCase() ?? '') == 'permintaan';
-      final matchesFilter = switch (_activeFilter) {
-        'needs_rating' => t['can_review'] == true,
-        'rated' => (num.tryParse('${t['rating']}') ?? 0) > 0,
-        'in_progress' => isPermintaan
-            ? (statusId == 1 || statusId == 2)
-            : (statusId == 1 ||
-                statusId == 2 ||
-                statusId == 3 ||
-                statusId == 8),
-        'done' => isPermintaan
-            ? (statusId == 3 || statusId == 4 || statusId == 6 || statusId == 7)
-            : (statusId == 4 || statusId == 6 || statusId == 7),
-        'cancelled' => statusId == 5 ||
-            (t['status']?.toString().toLowerCase().contains('batal') ?? false) ||
-            (t['status']?.toString().toLowerCase().contains('tolak') ?? false),
-        _ => true,
-      };
-      if (!matchesFilter) return false;
+      if (!_matchesStatusFilter(t, _activeFilter)) return false;
       if (query.isEmpty) return true;
       final haystack = [
         t['ticket_no'],
@@ -336,6 +365,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
                             return;
                           }
                           setDialogState(() => submitting = true);
+                          FocusManager.instance.primaryFocus?.unfocus();
                           try {
                             await ref
                                 .read(apiServiceProvider)
@@ -349,7 +379,9 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
                               Navigator.pop(dialogCtx, true);
                             }
                           } catch (e) {
-                            setDialogState(() => submitting = false);
+                            if (dialogCtx.mounted) {
+                              setDialogState(() => submitting = false);
+                            }
                             if (mounted) {
                               showGlassSnackBar(
                                 context,
@@ -368,8 +400,10 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
       },
     );
 
-    phoneCtrl.dispose();
-    noteCtrl.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      phoneCtrl.dispose();
+      noteCtrl.dispose();
+    });
 
     if (saved == true && mounted) {
       showGlassSnackBar(
@@ -903,9 +937,8 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
       },
     );
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      commentController.dispose();
-    });
+    FocusManager.instance.primaryFocus?.unfocus();
+    Future.delayed(const Duration(milliseconds: 400), commentController.dispose);
 
     if (saved == true && mounted) {
       LiquidHaptics.confirm();
@@ -1065,19 +1098,27 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
 
   String _resolveCardStatusLabel(Map<String, dynamic> ticket) {
     if (_isCancelledTicket(ticket)) return 'Dibatalkan';
-    final display = ticket['display_status']?.toString().trim() ?? '';
+    final isPermintaan =
+        (ticket['jenis']?.toString().toLowerCase() ?? '') == 'permintaan';
+    final sid = int.tryParse('${ticket['status_id'] ?? ticket['status_form']}');
+    if (!isPermintaan && sid == 4) {
+      final isRated = (num.tryParse('${ticket['rating']}') ?? 0) > 0 ||
+          (ticket['ulasan_at']?.toString().trim().isNotEmpty ?? false);
+      return isRated ? 'Selesai' : 'Menunggu Rating';
+    }
+    if (!isPermintaan && sid == 7) return 'Selesai oleh User';
+    final display = extractStatusLabel(ticket['display_status']);
     if (display.isNotEmpty) return display;
-    final raw = ticket['status']?.toString().trim() ?? '';
+    final raw = extractStatusLabel(ticket['status']);
     if (raw.isNotEmpty) return raw;
-    return switch (
-        int.tryParse('${ticket['status_id'] ?? ticket['status_form']}')) {
+    return switch (sid) {
       1 => 'Dibuat',
       2 => 'Proses',
-      3 => ticket['jenis'] == 'Permintaan' ? 'Selesai' : 'Pending',
-      4 => 'Selesai',
+      3 => isPermintaan ? 'Selesai' : 'Pending',
+      4 => isPermintaan ? 'Ditolak' : 'Menunggu Rating',
       5 => 'Dibatalkan',
-      6 => 'Menunggu Ulasan',
-      7 => 'Sudah Dinilai',
+      6 => 'Hangus',
+      7 => 'Selesai oleh User',
       8 => 'Ditugaskan',
       _ => '-',
     };
@@ -1446,7 +1487,11 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
     final needsRating =
         allTickets.where((t) => t['can_review'] == true).length;
     final ratedCount = allTickets
-        .where((t) => (num.tryParse('${t['rating']}') ?? 0) > 0)
+        .where(
+          (t) =>
+              (num.tryParse('${t['rating']}') ?? 0) > 0 ||
+              (t['ulasan_at']?.toString().trim().isNotEmpty ?? false),
+        )
         .length;
     final inProgress = allTickets.where((t) {
       final sid = int.tryParse('${t['status_id'] ?? t['status_form']}') ?? 0;
@@ -1465,8 +1510,10 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
       ('in_progress', 'Diproses'),
       ('rated', 'Sudah Dinilai'),
       ('done', 'Selesai'),
-      ('cancelled', 'Dibatalkan'),
     ];
+    if (!filterItems.any((item) => item.$1 == _activeFilter)) {
+      _activeFilter = 'all';
+    }
 
     final content = <Widget>[
       if (widget.embedded)
@@ -1544,24 +1591,83 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
         ],
       ),
       const SizedBox(height: 12),
-      Wrap(spacing: 8, runSpacing: 6, children: [
-        for (final entry in <(String, String)>[
-          ('Semua tiket', 'Semua tiket (${allTickets.length})'),
-          ('Komplain', 'Komplain ($komplainCount)'),
-          ('Permintaan', 'Permintaan ($permintaanCount)'),
-        ])
-          GlassChip(
-            label: entry.$2,
-            selected: _kind == entry.$1,
-            onSelected: (_) => setState(() {
-              _kind = entry.$1;
-              if (entry.$1 == 'Permintaan' &&
-                  ['needs_rating', 'rated'].contains(_activeFilter)) {
-                _activeFilter = 'all';
-              }
-            }),
-          ),
-      ]),
+      Row(
+        children: [
+          for (final (index, entry) in <(String, String, int)>[
+            ('Semua tiket', 'Semua', allTickets.length),
+            ('Komplain', 'Komplain', komplainCount),
+            ('Permintaan', 'Permintaan', permintaanCount),
+          ].indexed) ...[
+            if (index > 0) const SizedBox(width: 8),
+            Expanded(
+              child: Builder(
+                builder: (context) {
+                  final selected = _kind == entry.$1;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      LiquidHaptics.selection();
+                      setState(() {
+                        _kind = entry.$1;
+                        if (entry.$1 == 'Permintaan' &&
+                            ['needs_rating', 'rated'].contains(_activeFilter)) {
+                          _activeFilter = 'all';
+                        }
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: LiquidMotion.duration(
+                        context,
+                        LiquidGlassTokens.durationFast,
+                      ),
+                      curve: LiquidGlassTokens.springCurve,
+                      constraints: const BoxConstraints(minHeight: 40),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? accent.withValues(alpha: isDark ? 0.24 : 0.14)
+                            : (isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.white.withValues(alpha: 0.84)),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: selected
+                              ? accent
+                              : (isDark
+                                  ? Colors.white.withValues(alpha: 0.16)
+                                  : DashboardV2Tokens.textPrimary
+                                      .withValues(alpha: 0.10)),
+                          width: selected ? 1.4 : 1.0,
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${entry.$2} (${entry.$3})',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w600,
+                            color: selected
+                                ? accent
+                                : DashboardV2Tokens.primaryText(context),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
       const SizedBox(height: 12),
       // Pencarian cepat tiket
       TextField(
@@ -1635,7 +1741,7 @@ class _MyTicketsViewState extends ConsumerState<_MyTicketsView>
           children: filterItems.where((item) => _kind != 'Permintaan' ||
               !['needs_rating', 'rated'].contains(item.$1)).map((entry) {
             final key = entry.$1;
-            final label = entry.$2;
+            final label = '${entry.$2} (${_countForStatusFilter(key)})';
             final selected = _activeFilter == key;
             return Padding(
               padding: const EdgeInsets.only(right: 8),

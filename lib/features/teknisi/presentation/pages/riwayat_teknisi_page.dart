@@ -33,7 +33,13 @@ class _RiwayatTeknisiView extends ConsumerStatefulWidget {
 }
 
 class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
-  static const List<String> _filters = ['Semua', 'Selesai', 'Dinilai', 'Hangus'];
+  static const List<String> _filters = [
+    'Semua',
+    'Menunggu Rating',
+    'Selesai',
+    'Dinilai',
+    'Hangus',
+  ];
 
   bool _isLoading = true;
   String? _error;
@@ -109,12 +115,24 @@ class _RiwayatTeknisiViewState extends ConsumerState<_RiwayatTeknisiView> {
 
   List<Map<String, dynamic>> get _filteredTickets {
     final all = _result?.tickets ?? const <Map<String, dynamic>>[];
+    bool isRated(Map<String, dynamic> t) =>
+        (num.tryParse('${t['my_rating'] ?? t['rating'] ?? ''}') ?? 0) > 0 ||
+        (t['ulasan_at']?.toString().trim().isNotEmpty ?? false);
     return switch (_selectedFilter) {
-      'Selesai' => all.where((t) {
-          final st = (t['status']?.toString() ?? '').toLowerCase();
-          return st.contains('selesai');
+      'Menunggu Rating' => all.where((t) {
+          final sid = int.tryParse('${t['status_id']}') ?? 0;
+          final st = (t['display_status'] ?? t['status'] ?? '')
+              .toString()
+              .toLowerCase();
+          return (sid == 4 && !isRated(t)) || st.contains('menunggu rating');
         }).toList(),
-      'Dinilai' => all.where((t) => t['my_rating'] != null).toList(),
+      'Selesai' => all.where((t) {
+          final sid = int.tryParse('${t['status_id']}') ?? 0;
+          final st = (t['status']?.toString() ?? '').toLowerCase();
+          if (sid == 4) return isRated(t);
+          return sid == 7 || st.contains('selesai');
+        }).toList(),
+      'Dinilai' => all.where(isRated).toList(),
       'Hangus' => all.where((t) {
           final st = (t['status']?.toString() ?? '').toLowerCase();
           return st.contains('hangus') || st.contains('expired');

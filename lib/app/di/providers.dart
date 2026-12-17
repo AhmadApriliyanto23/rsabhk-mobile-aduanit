@@ -57,6 +57,9 @@ class AuthSession {
 
   bool get isTechnician => isTeknisi == 1;
 
+  /// Role Admin murni (bukan teknisi lapangan): hanya mengatur penugasan awal.
+  bool get isAdminOnly => isAdmin && !isTechnician;
+
   bool get needsProfileSetup =>
       isAuthenticated &&
       !isAdmin &&
@@ -279,6 +282,7 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     FirebaseBootstrap.signOutSafely().catchError((_) {});
     ref.read(firestorePrefsRepositoryProvider).clearUserCache().catchError((_) => 0);
     ref.read(userPreferencesProvider.notifier).resetInMemory();
+    ref.read(ticketRepositoryProvider).clearLocalTicketCache().catchError((_) {});
     state = const AuthSession.unauthenticated();
     if (revokeRemote && token.isNotEmpty) {
       // Fire-and-forget lewat authRepositoryProvider agar satu sumber DI Riverpod.

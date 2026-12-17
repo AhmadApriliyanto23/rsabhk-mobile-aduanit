@@ -3,8 +3,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
@@ -14,9 +16,14 @@ import 'package:req_rsab/features/qr/presentation/widgets/qr_scanner_sheet.dart'
 import 'package:req_rsab/services/api_service.dart';
 
 class KomplainFormPage extends ConsumerStatefulWidget {
-  const KomplainFormPage({super.key, this.embedded = false});
+  const KomplainFormPage({
+    super.key,
+    this.embedded = false,
+    this.onSubmitted,
+  });
 
   final bool embedded;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   ConsumerState<KomplainFormPage> createState() => _KomplainFormPageState();
@@ -425,66 +432,29 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
       if (!mounted) return;
 
       LiquidHaptics.confirm();
-      showGlassDialog(
-        context: context,
-        title: const Text('Berhasil'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Komplain IT Anda telah berhasil dikirimkan.',
-              style: TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: LiquidGlassTokens.primaryBlue.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'No. Tiket: ${result.ticketNo}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      color: LiquidGlassTokens.primaryBlue,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Simpan nomor tiket untuk cek status komplain.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          GlassButton(
-            onPressed: () {
-              final navigator = Navigator.of(context);
-              navigator.pop(true);
-              // Kembali ke halaman sebelumnya hanya bila memang ada.
-              if (navigator.canPop()) navigator.pop();
-            },
-            label: 'OK',
-          ),
-        ],
-      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      final ticketNo = result.ticketNo;
+      if (widget.onSubmitted != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          widget.onSubmitted?.call(ticketNo);
+        });
+      } else {
+        showGlassSnackBar(
+          context,
+          message: 'Komplain berhasil dikirim (No. Tiket: $ticketNo).',
+          backgroundColor: LiquidGlassTokens.accentGreenAccessible,
+          icon: Icons.check_circle_rounded,
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final router = GoRouter.maybeOf(context);
+          if (router != null) {
+            router.go(AppRoutes.home);
+          } else if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop(true);
+          }
+        });
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       String pesanError = e.message;

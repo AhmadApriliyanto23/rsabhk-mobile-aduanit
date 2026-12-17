@@ -70,15 +70,23 @@ class UnitRequestDetail extends StatelessWidget {
     required this.code,
     required this.result,
     this.summary = const {},
+    this.onCancel,
   });
   final String code;
   final TicketDetail result;
   final Map<String, dynamic> summary;
+  final VoidCallback? onCancel;
 
   String read(Map data, List<String> keys) {
     for (final key in keys) {
-      final value = data[key]?.toString().trim();
-      if (value != null && value.isNotEmpty && value != '-') return value;
+      final raw = data[key];
+      if (raw == null) continue;
+      final value = raw is Map
+          ? extractStatusLabel(raw)
+          : raw.toString().trim();
+      if (value.isNotEmpty && value != '-' && value.toLowerCase() != 'null') {
+        return value;
+      }
     }
     return '';
   }
@@ -193,6 +201,36 @@ class UnitRequestDetail extends StatelessWidget {
               Text(field.key, style: label),
               Text(field.value),
             ],
+          if (onCancel != null) ...[
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onCancel,
+                icon: const Icon(Icons.cancel_outlined, size: 19),
+                label: const Text(
+                  'Batalkan Permintaan',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  foregroundColor: const Color(0xFFDC2626),
+                  backgroundColor: const Color(0xFFDC2626).withValues(
+                    alpha: Theme.of(context).brightness == Brightness.dark
+                        ? 0.16
+                        : 0.08,
+                  ),
+                  side: const BorderSide(
+                    color: Color(0xFFDC2626),
+                    width: 1.4,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          ],
           const Divider(height: 28),
           Text('Lampiran Saya', style: title),
           if (files.isEmpty)
@@ -204,9 +242,32 @@ class UnitRequestDetail extends StatelessWidget {
             ...outputs,
           ],
           const Divider(height: 28),
-          Text('Riwayat Permintaan', style: title),
+          Row(
+            children: [
+              Icon(
+                Icons.history_rounded,
+                size: 18,
+                color: DashboardV2Tokens.primaryIcon(context),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Histori Tiket',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryText(context),
+                    ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           if (result.history.isEmpty)
-            const Text('Belum ada riwayat yang tersedia.'),
+            Text(
+              'Belum ada riwayat yang tersedia.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: DashboardV2Tokens.subtitleText(context),
+              ),
+            ),
           for (final item in result.history) _history(item, context),
         ],
       ),
@@ -214,32 +275,108 @@ class UnitRequestDetail extends StatelessWidget {
   }
 
   Widget _history(Map item, BuildContext context) {
-    final files = attachments(item['file_urls']);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = DashboardV2Tokens.primaryIcon(context);
+    final files = attachments(item['file_urls'] ?? item['file']);
     final status = read(item, ['status_name', 'nama_status', 'status']);
-    final meta = [
-      read(item, ['created_at', 'tanggal']),
-      read(item, ['user_name']),
-    ].where((s) => s.isNotEmpty).join(' · ');
+    final date = read(item, ['created_at', 'tanggal']);
+    final author = read(item, ['user_name']);
     final note = read(item, ['keterangan', 'catatan']);
     final eta = read(item, ['eta_form', 'tanggal_estimasi', 'eta']);
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final displayStatus = status.isEmpty ? 'Pembaruan' : status;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.16)
+              : Colors.white.withValues(alpha: 0.90),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            status.isEmpty ? 'Pembaruan' : status,
-            style: const TextStyle(fontWeight: FontWeight.bold),
+          Container(
+            margin: const EdgeInsets.only(top: 5, right: 10),
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: accent,
+              shape: BoxShape.circle,
+            ),
           ),
-          if (meta.isNotEmpty)
-            Text(meta, style: Theme.of(context).textTheme.bodySmall),
-          if (note.isNotEmpty) Text(note),
-          if (eta.isNotEmpty) Text('Estimasi selesai: $eta'),
-          if (files.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            const Text('Lampiran Hasil IT'),
-            ...files,
-          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        author.isNotEmpty
+                            ? '$displayStatus • $author'
+                            : displayStatus,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: DashboardV2Tokens.primaryText(context),
+                        ),
+                      ),
+                    ),
+                    if (date.isNotEmpty)
+                      Text(
+                        date,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: DashboardV2Tokens.chevronColor(context),
+                        ),
+                      ),
+                  ],
+                ),
+                if (note.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    note,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: DashboardV2Tokens.subtitleText(context),
+                    ),
+                  ),
+                ],
+                if (eta.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Estimasi selesai: $eta',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: accent,
+                    ),
+                  ),
+                ],
+                if (files.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Lampiran Hasil IT',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryText(context),
+                    ),
+                  ),
+                  ...files,
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

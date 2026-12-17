@@ -40,7 +40,7 @@ class AdminTechnicianPerformanceCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      'Performa Teknisi - $bulanLabel',
+                      'Performa & Ranking Teknisi - $bulanLabel',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -51,7 +51,7 @@ class AdminTechnicianPerformanceCard extends StatelessWidget {
                 ],
               ),
               Text(
-                'Data berdasarkan komplain dengan status Selesai',
+                'Peringkat berdasarkan rating & komplain selesai',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
@@ -112,7 +112,7 @@ class AdminTechnicianPerformanceCard extends StatelessWidget {
                   color: DashboardV2Tokens.primaryText(context),
                 ),
                 columns: const [
-                  DataColumn(label: Text('No')),
+                  DataColumn(label: Text('Rank')),
                   DataColumn(label: Text('Nama Teknisi')),
                   DataColumn(label: Text('Total Selesai'), numeric: true),
                   DataColumn(label: Text('Rating Rata-rata'), numeric: true),
@@ -124,9 +124,10 @@ class AdminTechnicianPerformanceCard extends StatelessWidget {
                 ],
                 rows: List.generate(rows.length, (index) {
                   final row = rows[index];
+                  final rank = index + 1;
                   return DataRow(
                     cells: [
-                      DataCell(Text('${index + 1}')),
+                      DataCell(_buildRankCell(context, rank)),
                       DataCell(
                         Text(
                           row.namaTeknisi,
@@ -135,11 +136,25 @@ class AdminTechnicianPerformanceCard extends StatelessWidget {
                       ),
                       DataCell(Text('${row.totalSelesai}')),
                       DataCell(
-                        Text(
-                          row.ratingRataRata == null
-                              ? '-'
-                              : row.ratingRataRata!.toStringAsFixed(1),
-                        ),
+                        row.ratingRataRata == null
+                            ? const Text('-')
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    size: 15,
+                                    color: Color(0xFFF59E0B),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    row.ratingRataRata!.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
                       DataCell(Text('${row.jumlahUlasan}')),
                       DataCell(Text('${row.prosesUnder15}')),
@@ -151,6 +166,67 @@ class AdminTechnicianPerformanceCard extends StatelessWidget {
                 }),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRankCell(BuildContext context, int rank) {
+    if (rank > 3) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Text(
+          '$rank',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: DashboardV2Tokens.subtitleText(context),
+          ),
+        ),
+      );
+    }
+    final (Color starColor, Color bgColor, Color textColor) = switch (rank) {
+      1 => (
+          const Color(0xFFF59E0B), // Emas
+          isDark
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.22)
+              : const Color(0xFFFEF3C7),
+          isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309),
+        ),
+      2 => (
+          const Color(0xFF94A3B8), // Perak
+          isDark
+              ? const Color(0xFF94A3B8).withValues(alpha: 0.24)
+              : const Color(0xFFF1F5F9),
+          isDark ? const Color(0xFFE2E8F0) : const Color(0xFF475569),
+        ),
+      _ => (
+          const Color(0xFFCD7F32), // Perunggu
+          isDark
+              ? const Color(0xFFCD7F32).withValues(alpha: 0.24)
+              : const Color(0xFFFFEDD5),
+          isDark ? const Color(0xFFFDBA74) : const Color(0xFF9A3412),
+        ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: starColor.withValues(alpha: 0.55)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star_rounded, size: 15, color: starColor),
+          const SizedBox(width: 4),
+          Text(
+            '$rank',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: textColor,
+            ),
+          ),
         ],
       ),
     );

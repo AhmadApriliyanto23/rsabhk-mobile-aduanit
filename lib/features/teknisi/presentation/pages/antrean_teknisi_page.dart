@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/config/feature_flags.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
@@ -307,6 +308,28 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
       label: 'Alasan pembatalan',
     );
     if (reason == null || !mounted) return;
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      title: const Text('Konfirmasi Pembatalan'),
+      content: Text(
+        'Apakah Anda yakin ingin membatalkan tiket #$no? '
+        'Tindakan ini tidak dapat dibatalkan.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Kembali'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Ya, Batalkan'),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
     await _runAction(
       key: _ticketKey(ticket),
       successMessage: 'Tiket #$no dibatalkan.',
@@ -332,8 +355,9 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
     showTeknisiTicketDetailSheet(
       context,
       ticket: ticket,
-      onViewPendingTxt:
-          hasPendingNote ? () => _viewPendingNoteTxt(ticket) : null,
+      onViewPendingTxt: (FeatureFlags.enablePendingNoteTxt && hasPendingNote)
+          ? () => _viewPendingNoteTxt(ticket)
+          : null,
       actionBar: isExpired
           ? null
           : isAssigned
@@ -585,11 +609,12 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
                     ),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: () => _viewPendingNoteTxt(ticket),
-                  icon: const Icon(Icons.description_outlined, size: 15),
-                  label: const Text('.txt', style: TextStyle(fontSize: 11.5)),
-                ),
+                if (FeatureFlags.enablePendingNoteTxt)
+                  TextButton.icon(
+                    onPressed: () => _viewPendingNoteTxt(ticket),
+                    icon: const Icon(Icons.description_outlined, size: 15),
+                    label: const Text('.txt', style: TextStyle(fontSize: 11.5)),
+                  ),
               ],
             ),
           ],

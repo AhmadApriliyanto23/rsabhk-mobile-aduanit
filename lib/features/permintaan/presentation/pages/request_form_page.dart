@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../../../status/presentation/pages/unit_request_detail.dart';
+
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -47,74 +49,18 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
   double _captchaTurns = 0;
   List<String>? _apiUnits;
   List<String>? _apiPermintaan;
+  List<String> _pegawaiByUnitOptions = const [];
 
-  final List<String> daftarUnit = [
-    'Instalasi Farmasi',
-    'Instalasi Laboratorium Terpadu',
-    'Instalasi Gizi',
-    'Instalasi Pelatihan',
-    'Komite Medik',
-    'Penerimaan Hasil Pekerjaan',
-    'Pejabat Pengadaan',
-    'Instalasi Sistem Informasi Manajemen Rumah Sakit',
-    'Komite Mutu',
-    'Instalasi Verifikasi dan Penjaminan Pasien',
-    'Tim Kerja Pendidikan dan Pelatihan',
-    'Instalasi Bedah Sentral',
-    'Instalasi Perinatal Terpadu',
-    'Instalasi Rekam Medik',
-    'Unit Layanan Pengadaan Barang/Jasa',
-    'Instalasi Sterilisasi Sentral dan Binatu',
-    'Tim Kerja Akuntansi dan BMN',
-    'Tim Kerja Organisasi dan SDM',
-    'Tim Kerja Perencanaan dan Evaluasi Program',
-    'Tim Kerja Tata Usaha dan Rumah Tangga',
-    'Instalasi Rehabilitasi Medik',
-    'Departemen Pediatri',
-    'Kelompok Staf Medik Gigi dan Mulut',
-    'Departemen Obstetri dan Ginekologi',
-    'Departemen Bedah',
-    'Komite Keperawatan dan Tenaga Kesehatan Lain',
-    'Departemen Medik',
-    'Komite Etik dan Hukum',
-    'Instalasi Hubungan Masyarakat dan Bina Pelanggan',
-    'Tim Kerja Hukum dan Hubungan Masyarakat',
-    'Tim Kerja Pelayanan Penunjang',
-    'Tim Kerja Pelayanan Keperawatan',
-    'Tim Kerja Pelayanan Medik',
-    'Komite Pencegahan, Pengendalian Infeksi dan Pengendalian Resistensi Antimikroba',
-    'Tim Kerja Pelaksanaan Keuangan',
-    'Instalasi Penelitian Pusat Inisiatif Sekuensing Genom dan Biomedis',
-    'Instalasi Pengembangan Jejaring Nasional dan Internasional',
-    'Direksi',
-    'Pejabat Pembuat Komitmen',
-    'Farmasi Klinik Utama',
-    'Tim Kerja Perencanaan dan Evaluasi Anggaran',
-    'Instalasi Rawat Jalan Eksekutif Amarylis',
-    'Instalasi Pemeliharaan Sarana Prasarana Rumah Sakit',
-    'Komite Tenaga Kesehatan Lain',
-    'Instalasi Kesehatan Lingkungan dan Keselamatan dan Kesehatan Kerja Rumah Sakit',
-    'Instalasi Pemasaran dan Pengembangan Bisnis',
-    'Instalasi Pengadaan Barang/Jasa',
-    'Satuan Pemeriksaan Internal',
-    'Instalasi Teknologi Reproduksi Berbantu',
-    'Kelompok Staf Medik Umum',
-    'Kelompok Staf Medik Anestesiologi dan Terapi Intensif',
-    'Unit Pelayanan Kesehatan Klinik Utama',
-    'Instalasi Gawat Darurat',
-    'Instalasi Rawat Intensif',
-    'Instalasi Rawat Jalan Eksekutif',
-    'Instalasi Rawat Jalan Reguler',
-    'Instalasi Radiologi',
-    'Instalasi Klinik Utama',
-    'Instalasi Rawat Inap',
-    'Instalasi Rehabilitasi Medik Eksekutif',
-    'Komite Etik Penelitian Kesehatan',
-    'Clinical Research Unit (CRU)',
-    'Unit Fungsional Pendidikan',
-    'Komite Farmasi dan Terapi, PPI, dan PPRA',
-    'Lainnya',
-  ];
+  List<String> get _availableUnits {
+    final source = (_apiUnits ?? const <String>[])
+        .map((u) => u.trim())
+        .where((u) => u.isNotEmpty)
+        .toList();
+    if (!source.any((u) => u.toLowerCase() == 'lainnya')) {
+      source.add('Lainnya');
+    }
+    return source;
+  }
 
   final List<String> daftarPermintaan = [
     'Pembuatan Aplikasi Baru',
@@ -173,12 +119,16 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
   void _applyUnitFromProfile(String unitKerja) {
     final cleanUnit = unitKerja.trim();
     if (cleanUnit.isEmpty) return;
-    final units = _apiUnits ?? daftarUnit;
+    final units = _availableUnits;
     final exact = units.firstWhere(
       (u) => u.toLowerCase() == cleanUnit.toLowerCase(),
       orElse: () => '',
     );
-    if (exact.isNotEmpty) {
+    if (int.tryParse(cleanUnit) != null) {
+      selectedUnit = cleanUnit;
+      unitDisplayController.text = cleanUnit;
+      unitLainnyaController.clear();
+    } else if (exact.isNotEmpty) {
       selectedUnit = exact;
       unitDisplayController.text = exact;
       unitLainnyaController.clear();
@@ -250,8 +200,8 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
       final options = await ref.read(apiServiceProvider).getOptions();
       if (!mounted) return;
       setState(() {
-        _apiUnits = options.units;
-        _apiPermintaan = options.tipes;
+        _apiUnits = options.units.isNotEmpty ? options.units : null;
+        _apiPermintaan = options.tipes.isNotEmpty ? options.tipes : null;
         if (selectedUnit == 'Lainnya' &&
             unitLainnyaController.text.trim().isNotEmpty) {
           _applyUnitFromProfile(unitLainnyaController.text.trim());
@@ -371,12 +321,19 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
     try {
       final TicketResult result;
 
+      final api = ref.read(apiServiceProvider);
+      final profile = ref.read(authSessionProvider).profile;
+      final roomOnly = _profileAutofilled && !_showIdentityFields &&
+          profile != null && profile.unitKerja.isEmpty && profile.ruangan.isNotEmpty;
+      final unit = roomOnly ? 'Lainnya' : selectedUnit!;
+      final other = roomOnly
+          ? await api.tickets.roomName(profile.ruangan)
+          : unitLainnyaController.text.trim();
+      if (!mounted) return;
       if (selectedFiles.isNotEmpty) {
-        result = await ref.read(apiServiceProvider).submitPermintaanWithFiles(
-          unitKerja: selectedUnit!,
-          unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
-              ? unitLainnyaController.text.trim()
-              : null,
+        result = await api.submitPermintaanWithFiles(
+          unitKerja: unit,
+          unitKerjaLainnya: other.isEmpty ? null : other,
           permintaan: selectedPermintaan!,
           pic: namaController.text.trim(),
           email: emailController.text.trim(),
@@ -385,11 +342,9 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
           files: selectedFiles,
         );
       } else {
-        result = await ref.read(apiServiceProvider).submitPermintaan(
-          unitKerja: selectedUnit!,
-          unitKerjaLainnya: unitLainnyaController.text.trim().isNotEmpty
-              ? unitLainnyaController.text.trim()
-              : null,
+        result = await api.submitPermintaan(
+          unitKerja: unit,
+          unitKerjaLainnya: other.isEmpty ? null : other,
           permintaan: selectedPermintaan!,
           pic: namaController.text.trim(),
           email: emailController.text.trim(),
@@ -404,7 +359,7 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
       showGlassDialog(
         context: context,
         title: const Text('Berhasil'),
-        content: Column(
+        content: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -444,11 +399,26 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                           .withValues(alpha: 0.6),
                     ),
                   ),
+                  Wrap(children: [
+                    TextButton.icon(
+                      icon: const Icon(Icons.copy, size: 16),
+                      label: const Text('Salin nomor'),
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: result.ticketNo));
+                        if (mounted) showGlassSnackBar(context, message: 'Nomor tiket disalin.');
+                      },
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                      label: const Text('Lihat status'),
+                      onPressed: () => showUnitRequest(context, api, {'ticket_no': result.ticketNo}),
+                    ),
+                  ]),
                 ],
               ),
             ),
           ],
-        ),
+        )),
         actions: [
           GlassButton(
             onPressed: () {
@@ -687,6 +657,21 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                                     unitLainnyaController.clear();
                                   }
                                 });
+                                if (picked != 'Lainnya') {
+                                  ref
+                                      .read(apiServiceProvider)
+                                      .getPegawaiByUnit(picked)
+                                      .then((rows) {
+                                    if (!mounted) return;
+                                    setState(
+                                      () => _pegawaiByUnitOptions = rows,
+                                    );
+                                  }).catchError((_) {});
+                                } else {
+                                  setState(
+                                    () => _pegawaiByUnitOptions = const [],
+                                  );
+                                }
                               }
                             },
                             decoration: inputDecoration(
@@ -786,6 +771,32 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
                             decoration: inputDecoration(
                               'Masukkan nama lengkap',
                               Icons.person_rounded,
+                            ).copyWith(
+                              suffixIcon: _pegawaiByUnitOptions.isNotEmpty
+                                  ? PopupMenuButton<String>(
+                                      tooltip: 'Pilih Pegawai (SMART)',
+                                      icon: const Icon(
+                                        Icons.arrow_drop_down_rounded,
+                                      ),
+                                      onSelected: (name) {
+                                        setState(
+                                          () => namaController.text = name,
+                                        );
+                                      },
+                                      itemBuilder: (_) => _pegawaiByUnitOptions
+                                          .take(40)
+                                          .map(
+                                            (name) => PopupMenuItem<String>(
+                                              value: name,
+                                              child: Text(
+                                                name,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                    )
+                                  : null,
                             ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
@@ -1253,7 +1264,7 @@ class _RequestFormPageState extends ConsumerState<RequestFormPage> {
           builder: (context, setModalState) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
             final accent = DashboardV2Tokens.primaryIcon(context);
-            final filteredList = (_apiUnits ?? daftarUnit).where((unit) {
+            final filteredList = _availableUnits.where((unit) {
               return unit.toLowerCase().contains(query.toLowerCase());
             }).toList();
 

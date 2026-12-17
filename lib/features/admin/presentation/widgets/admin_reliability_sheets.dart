@@ -17,42 +17,43 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
     super.key,
     required this.isDark,
     required this.slaAlertCount,
-    required this.onOpenSlaAlerts,
-    required this.onOpenExportCsv,
+    this.onOpenSlaAlerts,
+    this.onOpenExportCsv,
     this.onOpenImportExcel,
     this.onOpenToolsBackdate,
-    required this.onOpenShiftTeknisi,
+    this.onOpenShiftTeknisi,
     this.onOpenQrPetugas,
     this.onOpenQrRuangan,
-    required this.onOpenBroadcast,
-    required this.onOpenAuditLogs,
+    this.onOpenBroadcast,
+    this.onOpenAuditLogs,
   });
 
   final bool isDark;
   final int slaAlertCount;
-  final VoidCallback onOpenSlaAlerts;
-  final VoidCallback onOpenExportCsv;
+  final VoidCallback? onOpenSlaAlerts;
+  final VoidCallback? onOpenExportCsv;
   final VoidCallback? onOpenImportExcel;
   final VoidCallback? onOpenToolsBackdate;
-  final VoidCallback onOpenShiftTeknisi;
+  final VoidCallback? onOpenShiftTeknisi;
   final VoidCallback? onOpenQrPetugas;
   final VoidCallback? onOpenQrRuangan;
-  final VoidCallback onOpenBroadcast;
-  final VoidCallback onOpenAuditLogs;
+  final VoidCallback? onOpenBroadcast;
+  final VoidCallback? onOpenAuditLogs;
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      (
-        label: 'SLA Alert',
-        sub: slaAlertCount > 0 ? '$slaAlertCount Mendesak' : 'Aman (<4j)',
-        icon: Icons.warning_amber_rounded,
-        color: slaAlertCount > 0
-            ? const Color(0xFFDC2626)
-            : const Color(0xFF00796B),
-        badge: slaAlertCount > 0 ? '$slaAlertCount' : null,
-        onTap: onOpenSlaAlerts,
-      ),
+      if (onOpenSlaAlerts != null)
+        (
+          label: 'SLA Alert',
+          sub: slaAlertCount > 0 ? '$slaAlertCount Mendesak' : 'Aman (<4j)',
+          icon: Icons.warning_amber_rounded,
+          color: slaAlertCount > 0
+              ? const Color(0xFFDC2626)
+              : const Color(0xFF00796B),
+          badge: slaAlertCount > 0 ? '$slaAlertCount' : null,
+          onTap: onOpenSlaAlerts!,
+        ),
       if (onOpenQrPetugas != null)
         (
           label: 'QR Saya',
@@ -71,14 +72,15 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
           badge: null,
           onTap: onOpenQrRuangan!,
         ),
-      (
-        label: 'Export CSV',
-        sub: 'Rekap Bulanan',
-        icon: Icons.file_download_outlined,
-        color: const Color(0xFF0284C7),
-        badge: null,
-        onTap: onOpenExportCsv,
-      ),
+      if (onOpenExportCsv != null)
+        (
+          label: 'Export Excel',
+          sub: 'Rekap Bulanan',
+          icon: Icons.file_download_outlined,
+          color: const Color(0xFF0284C7),
+          badge: null,
+          onTap: onOpenExportCsv!,
+        ),
       if (onOpenImportExcel != null)
         (
           label: 'Import Excel',
@@ -97,31 +99,38 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
           badge: null,
           onTap: onOpenToolsBackdate!,
         ),
-      (
-        label: 'Shift Teknisi',
-        sub: 'Atur On-Duty',
-        icon: Icons.manage_accounts_outlined,
-        color: const Color(0xFF0E7490),
-        badge: null,
-        onTap: onOpenShiftTeknisi,
-      ),
-      (
-        label: 'Broadcast',
-        sub: 'Info Gangguan',
-        icon: Icons.campaign_outlined,
-        color: const Color(0xFFD97706),
-        badge: null,
-        onTap: onOpenBroadcast,
-      ),
-      (
-        label: 'Audit Trail',
-        sub: 'Log Aktivitas',
-        icon: Icons.history_edu_rounded,
-        color: const Color(0xFF0F766E),
-        badge: null,
-        onTap: onOpenAuditLogs,
-      ),
+      if (onOpenShiftTeknisi != null)
+        (
+          label: 'Shift Teknisi',
+          sub: 'Atur On-Duty',
+          icon: Icons.manage_accounts_outlined,
+          color: const Color(0xFF0E7490),
+          badge: null,
+          onTap: onOpenShiftTeknisi!,
+        ),
+      if (onOpenBroadcast != null)
+        (
+          label: 'Broadcast',
+          sub: 'Info Gangguan',
+          icon: Icons.campaign_outlined,
+          color: const Color(0xFFD97706),
+          badge: null,
+          onTap: onOpenBroadcast!,
+        ),
+      if (onOpenAuditLogs != null)
+        (
+          label: 'Audit Trail',
+          sub: 'Log Aktivitas',
+          icon: Icons.history_edu_rounded,
+          color: const Color(0xFF0F766E),
+          badge: null,
+          onTap: onOpenAuditLogs!,
+        ),
     ];
+
+    if (items.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,6 +393,7 @@ Future<void> showExportMonthlyReportSheet(
   required String bulanLabel,
   String? kategori,
 }) async {
+  late final report = api.exportAdminMonthlyReport(bulan: bulan, kategori: kategori);
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -391,7 +401,7 @@ Future<void> showExportMonthlyReportSheet(
     backgroundColor: Colors.transparent,
     builder: (ctx) {
       return FutureBuilder<Map<String, dynamic>>(
-        future: api.exportAdminMonthlyReport(bulan: bulan, kategori: kategori),
+        future: report,
         builder: (sheetCtx, snap) {
           final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
           final textPrimary = isDark ? Colors.white : _kNavyText;
@@ -430,6 +440,40 @@ Future<void> showExportMonthlyReportSheet(
           }
 
           final data = snap.data ?? const {};
+          final excel = data['excel'];
+          if (excel is Uint8List) {
+            final name = data['filename'].toString();
+            return _buildSolidSheetShell(
+              context: sheetCtx,
+              icon: Icons.file_download_outlined,
+              iconColor: const Color(0xFF0284C7),
+              title: 'Export Excel Komplain',
+              subtitle: bulanLabel,
+              body: Padding(
+                padding: const EdgeInsets.all(20),
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.save_alt),
+                  label: Text('Simpan $name'),
+                  onPressed: () async {
+                    try {
+                      final saved = await FilePicker.platform.saveFile(
+                        dialogTitle: 'Simpan laporan komplain',
+                        fileName: name,
+                        bytes: excel,
+                      );
+                      if (saved != null && sheetCtx.mounted) {
+                        showGlassSnackBar(sheetCtx, message: 'Laporan berhasil disimpan.');
+                      }
+                    } catch (_) {
+                      if (sheetCtx.mounted) {
+                        showGlassSnackBar(sheetCtx, message: 'Gagal menyimpan laporan.');
+                      }
+                    }
+                  },
+                ),
+              ),
+            );
+          }
           final csv = data['csv_content']?.toString() ?? '';
           final filename = data['filename']?.toString() ?? 'laporan-$bulan.csv';
           final total = data['total_tickets'] ?? 0;

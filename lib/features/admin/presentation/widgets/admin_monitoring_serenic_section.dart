@@ -8,16 +8,21 @@ class AdminMonitoringSerenicSection extends StatefulWidget {
   const AdminMonitoringSerenicSection({
     super.key,
     required this.unsentEncounters,
+    this.serenicLogs = const [],
     required this.onSendAction,
     this.onPostEncounter,
     this.onUpdateEncounter,
+    this.onUpdateEncounterWithNote,
     this.onSearch,
   });
 
   final List<Map<String, dynamic>> unsentEncounters;
+  final List<Map<String, dynamic>> serenicLogs;
   final void Function(String action, String label) onSendAction;
   final void Function(String noregistrasi)? onPostEncounter;
   final void Function(String noregistrasi)? onUpdateEncounter;
+  final void Function(String encounter, String? noteRujukan)?
+      onUpdateEncounterWithNote;
   final void Function(String query)? onSearch;
 
   @override
@@ -37,6 +42,52 @@ class _AdminMonitoringSerenicSectionState
 
   void _triggerSearch() {
     widget.onSearch?.call(_searchCtrl.text.trim());
+  }
+
+  Future<void> _promptUpdateEncounter(String encounter) async {
+    final handler = widget.onUpdateEncounterWithNote;
+    if (handler == null) {
+      widget.onUpdateEncounter?.call(encounter);
+      return;
+    }
+    final noteCtrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Update Encounter Serenic'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Encounter / Reg: $encounter'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: noteCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Catatan Rujukan (Opsional)',
+                hintText: 'Masukkan note_rujukan jika ada...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+    final note = noteCtrl.text.trim();
+    noteCtrl.dispose();
+    if (confirmed == true) {
+      handler(encounter, note.isEmpty ? null : note);
+    }
   }
 
   @override
@@ -300,14 +351,20 @@ class _AdminMonitoringSerenicSectionState
                                 color: accent,
                               ),
                             ),
-                          if (onUpdateEncounter != null)
+                          if (onUpdateEncounter != null ||
+                              widget.onUpdateEncounterWithNote != null)
                             IconButton(
                               tooltip: 'Update Encounter',
                               onPressed: () {
-                                final reg =
-                                    enc['noregistrasi']?.toString().trim() ??
-                                        '';
-                                if (reg.isNotEmpty) onUpdateEncounter(reg);
+                                final encId = (enc['encounter'] ??
+                                            enc['encounter_id'] ??
+                                            enc['noregistrasi'])
+                                        ?.toString()
+                                        .trim() ??
+                                    '';
+                                if (encId.isNotEmpty) {
+                                  _promptUpdateEncounter(encId);
+                                }
                               },
                               icon: const Icon(
                                 Icons.sync_rounded,
@@ -323,6 +380,93 @@ class _AdminMonitoringSerenicSectionState
             ),
           ),
         ),
+        if (widget.serenicLogs.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          LiquidStaggeredEntrance(
+            index: 3,
+            child: GlassSurface(
+              variant: GlassSurfaceVariant.frosted,
+              tier: GlassSurfaceTier.standard,
+              borderRadius: BorderRadius.circular(24),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ringkasan Log Harian Serenic (${widget.serenicLogs.length})',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryText(context),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final log in widget.serenicLogs.take(10))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white.withValues(alpha: 0.05)
+                            : Colors.white.withValues(alpha: 0.84),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (log['service'] ??
+                                          log['tanggal'] ??
+                                          log['date'] ??
+                                          'Log Serenic')
+                                      .toString(),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: DashboardV2Tokens.primaryText(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Tanggal: ${log['date'] ?? log['tanggal'] ?? '-'} • Total: ${log['total'] ?? log['count'] ?? '-'}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: DashboardV2Tokens.subtitleText(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (log['status'] != null)
+                            Text(
+                              log['status'].toString(),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: accent,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

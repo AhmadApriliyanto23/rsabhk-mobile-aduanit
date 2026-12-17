@@ -206,7 +206,7 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tindak Lanjut Tiket',
+                      isKomplain ? 'Tindak Lanjut Tiket' : 'Ubah Status Permintaan',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -276,12 +276,11 @@ class _AdminTindakLanjutSheetState extends State<AdminTindakLanjutSheet> {
                       if (val == null) return;
                       setState(() {
                         _draftTeknisi = val;
-                        if (!_multiTechMode && _selectedTeknisi.length <= 1) {
-                          _selectedTeknisi
-                            ..clear()
-                            ..add(val);
-                        } else if (!_selectedTeknisi.contains(val)) {
+                        if (!_selectedTeknisi.contains(val)) {
                           _selectedTeknisi.add(val);
+                        }
+                        if (_selectedTeknisi.length > 1) {
+                          _multiTechMode = true;
                         }
                       });
                     },

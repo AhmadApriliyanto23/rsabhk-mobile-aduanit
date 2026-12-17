@@ -115,11 +115,24 @@ class FormOptions {
   const FormOptions({required this.raw});
   final Map<String, dynamic> raw;
 
+  static String _labelOf(dynamic item, List<String> keys) {
+    if (item is Map) {
+      for (final key in keys) {
+        final v = item[key]?.toString().trim() ?? '';
+        if (v.isNotEmpty) return v;
+      }
+      return '';
+    }
+    return item?.toString().trim() ?? '';
+  }
+
   List<String> get units => (raw['units'] as List? ?? [])
-      .map((unit) {
-        final name = unit is Map ? unit['name'] : unit;
-        return name?.toString().trim() ?? '';
-      })
+      .map(
+        (unit) => _labelOf(
+          unit,
+          const ['name', 'nama', 'nama_unit', 'unit_kerja', 'unit'],
+        ),
+      )
       .where((name) => name.isNotEmpty)
       .toList();
 
@@ -131,12 +144,23 @@ class FormOptions {
     final source = raw['ruangans'] ?? raw['rooms'] ?? const [];
     if (source is! List) return const [];
     return source
-        .map((e) => e is Map ? (e['name']?.toString() ?? '') : e.toString())
+        .map(
+          (e) => _labelOf(
+            e,
+            const ['name', 'nama', 'nama_ruangan', 'ruangan'],
+          ),
+        )
         .where((name) => name.isNotEmpty)
         .toList();
   }
 
   List<Map<String, dynamic>> get statuses => (raw['statuses'] as List? ?? [])
-      .map((e) => Map<String, dynamic>.from(e as Map))
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+
+  List<Map<String, dynamic>> get teknisi => (raw['teknisi'] as List? ?? [])
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
       .toList();
 }

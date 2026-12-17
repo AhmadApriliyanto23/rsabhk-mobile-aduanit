@@ -69,10 +69,129 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
     },
   ];
 
+  List<String> _smartUnitOptions = const [];
+  List<String> _ruanganByUnitOptions = const [];
+  List<String> _pegawaiByUnitOptions = const [];
+  bool _loadingUnitDependent = false;
+
   @override
   void initState() {
     super.initState();
     generateCaptcha();
+  }
+
+  Future<void> _loadSmartUnits() async {
+    try {
+      final hasScope =
+          context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+              context.findAncestorWidgetOfExactType<
+                      UncontrolledProviderScope>() !=
+                  null;
+      if (!hasScope) return;
+      final api = ref.read(apiServiceProvider);
+      final units = await api.getMasterUnitKerja();
+      if (!mounted) return;
+      final names = units
+          .map(
+            (e) => (e['name'] ?? e['nama'] ?? e['unit_kerja'] ?? '')
+                .toString()
+                .trim(),
+          )
+          .where((s) => s.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+      setState(() => _smartUnitOptions = names);
+      final currentUnit = unitKerjaController.text.trim();
+      if (currentUnit.isNotEmpty) {
+        _loadUnitDependentOptions(currentUnit);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadUnitDependentOptions(String unit) async {
+    final trimmed = unit.trim();
+    if (trimmed.isEmpty) return;
+    setState(() => _loadingUnitDependent = true);
+    try {
+      final api = ref.read(apiServiceProvider);
+      final results = await Future.wait<List<String>>([
+        api.getRuanganByUnit(trimmed).catchError((_) => <String>[]),
+        api.getPegawaiByUnit(trimmed).catchError((_) => <String>[]),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _ruanganByUnitOptions = results[0];
+        _pegawaiByUnitOptions = results[1];
+        _loadingUnitDependent = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingUnitDependent = false);
+    }
+  }
+
+  Future<String?> _pickOptionSheet(String title, List<String> options) async {
+    if (options.isEmpty) return null;
+    final searchCtrl = TextEditingController();
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final q = searchCtrl.text.trim().toLowerCase();
+          final filtered = q.isEmpty
+              ? options
+              : options.where((o) => o.toLowerCase().contains(q)).toList();
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: SizedBox(
+                height: 420,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: searchCtrl,
+                      decoration: const InputDecoration(
+                        hintText: 'Cari...',
+                        prefixIcon: Icon(Icons.search_rounded),
+                      ),
+                      onChanged: (_) => setModalState(() {}),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: filtered.length,
+                        itemBuilder: (_, idx) => ListTile(
+                          dense: true,
+                          title: Text(filtered[idx]),
+                          onTap: () => Navigator.pop(ctx, filtered[idx]),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    searchCtrl.dispose();
+    return picked;
   }
 
   @override
@@ -81,6 +200,7 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
     if (!_didInitProfile) {
       _didInitProfile = true;
       _bindSessionProfile();
+      _loadSmartUnits();
     }
   }
 
@@ -269,22 +389,28 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
 
     try {
       final TicketResult result;
+      final profile = _profileAutofilled && !_showIdentityFields
+          ? ref.read(authSessionProvider).profile
+          : null;
+      final room = _scannedRoom?.ruangan ??
+          profile?.ruangan ?? ruanganController.text.trim();
 
       if (selectedJenisPelapor == 'Internal') {
         result = await ref.read(apiServiceProvider).submitKomplainInternal(
-          unitKerjaInternal: unitKerjaController.text.trim(),
+          unitKerjaInternal: profile?.unitKerja ?? unitKerjaController.text.trim(),
           picInternal: namaPelaporController.text.trim(),
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
           extension: extensionController.text.trim(),
-          ruangan: _scannedRoom?.ruangan,
+          ruangan: room,
           qrPayload: _scannedRoom?.qrPayload,
           kerusakan: judulKerusakanController.text.trim(),
           keterangan: keteranganController.text.trim(),
         );
       } else {
         result = await ref.read(apiServiceProvider).submitKomplainEksternal(
-          lokasiExternal: ruanganController.text.trim(),
+          lokasiExternal: profile?.ruangan ?? ruanganController.text.trim(),
+          unitExternal: profile?.unitKerja,
           picEksternal: namaPelaporController.text.trim(),
           permintaan: selectedKategori!,
           noTelepon: noTeleponController.text.trim(),
@@ -659,8 +785,40 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                               LiquidFocusGlow(
                                 child: TextFormField(
                                   controller: unitKerjaController,
-                                  decoration:
-                                      inputDecoration('Masukkan unit kerja'),
+                                  decoration: inputDecoration(
+                                    'Masukkan unit kerja',
+                                  ).copyWith(
+                                    suffixIcon: _smartUnitOptions.isNotEmpty
+                                        ? IconButton(
+                                            tooltip: 'Pilih Unit Kerja (SMART)',
+                                            icon: const Icon(
+                                              Icons.arrow_drop_down_rounded,
+                                            ),
+                                            onPressed: () async {
+                                              final picked =
+                                                  await _pickOptionSheet(
+                                                'Pilih Unit Kerja',
+                                                _smartUnitOptions,
+                                              );
+                                              if (picked != null && mounted) {
+                                                setState(() {
+                                                  unitKerjaController.text =
+                                                      picked;
+                                                });
+                                                _loadUnitDependentOptions(
+                                                  picked,
+                                                );
+                                              }
+                                            },
+                                          )
+                                        : null,
+                                  ),
+                                  onEditingComplete: () {
+                                    _loadUnitDependentOptions(
+                                      unitKerjaController.text,
+                                    );
+                                    FocusScope.of(context).nextFocus();
+                                  },
                                   validator: (value) {
                                     if (selectedJenisPelapor == 'Internal' &&
                                         (value == null ||
@@ -680,7 +838,41 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: ruanganController,
-                            decoration: inputDecoration('Masukkan nama ruangan'),
+                            decoration: inputDecoration(
+                              'Masukkan nama ruangan',
+                            ).copyWith(
+                              suffixIcon: _loadingUnitDependent
+                                  ? const Padding(
+                                      padding: EdgeInsets.all(12),
+                                      child: SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                    )
+                                  : (_ruanganByUnitOptions.isNotEmpty
+                                      ? IconButton(
+                                          tooltip: 'Pilih Ruangan (SMART)',
+                                          icon: const Icon(
+                                            Icons.arrow_drop_down_rounded,
+                                          ),
+                                          onPressed: () async {
+                                            final picked =
+                                                await _pickOptionSheet(
+                                              'Pilih Ruangan',
+                                              _ruanganByUnitOptions,
+                                            );
+                                            if (picked != null && mounted) {
+                                              setState(() {
+                                                ruanganController.text = picked;
+                                              });
+                                            }
+                                          },
+                                        )
+                                      : null),
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Ruangan wajib diisi';
@@ -695,7 +887,29 @@ class _KomplainFormPageState extends ConsumerState<KomplainFormPage> {
                         LiquidFocusGlow(
                           child: TextFormField(
                             controller: namaPelaporController,
-                            decoration: inputDecoration('Masukkan nama pelapor'),
+                            decoration: inputDecoration(
+                              'Masukkan nama pelapor',
+                            ).copyWith(
+                              suffixIcon: _pegawaiByUnitOptions.isNotEmpty
+                                  ? IconButton(
+                                      tooltip: 'Pilih Pegawai (SMART)',
+                                      icon: const Icon(
+                                        Icons.arrow_drop_down_rounded,
+                                      ),
+                                      onPressed: () async {
+                                        final picked = await _pickOptionSheet(
+                                          'Pilih Pegawai',
+                                          _pegawaiByUnitOptions,
+                                        );
+                                        if (picked != null && mounted) {
+                                          setState(() {
+                                            namaPelaporController.text = picked;
+                                          });
+                                        }
+                                      },
+                                    )
+                                  : null,
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Nama pelapor wajib diisi';

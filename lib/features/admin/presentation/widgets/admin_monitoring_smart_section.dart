@@ -11,6 +11,7 @@ class AdminMonitoringSmartSection extends StatelessWidget {
     required this.nowLabel,
     required this.remoteData,
     required this.onCancelQuery,
+    this.onCancelPid,
   });
 
   final bool isDark;
@@ -18,15 +19,24 @@ class AdminMonitoringSmartSection extends StatelessWidget {
   final String nowLabel;
   final Map<String, dynamic>? remoteData;
   final void Function(String mode, String label) onCancelQuery;
+  final void Function(int pid)? onCancelPid;
 
   @override
   Widget build(BuildContext context) {
+    final healthMap = Map<String, dynamic>.from(
+      remoteData?['health'] as Map? ?? const {},
+    );
     final appsMap = Map<String, dynamic>.from(
-      remoteData?['apps'] as Map? ?? const {},
+      (remoteData?['apps'] ?? healthMap['apps'] ?? healthMap) as Map? ??
+          const {},
     );
     final dbMap = Map<String, dynamic>.from(
-      remoteData?['database'] as Map? ?? const {},
+      (remoteData?['database'] ?? healthMap['database']) as Map? ?? const {},
     );
+    final queriesList = (remoteData?['queries'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
 
     ({
       String title,
@@ -39,7 +49,6 @@ class AdminMonitoringSmartSection extends StatelessWidget {
       String key,
       String title, {
       String? tag,
-      required String fallbackLatency,
     }) {
       final raw = appsMap[key];
       if (raw is Map) {
@@ -68,15 +77,10 @@ class AdminMonitoringSmartSection extends StatelessWidget {
     }
 
     final services = [
-      parseApp(
-        'smartV1',
-        'Monitoring SmartV1',
-        tag: 'Apache',
-        fallbackLatency: '1310 ms',
-      ),
-      parseApp('daftarOnline', 'Monitoring DATOL', fallbackLatency: '874 ms'),
-      parseApp('monitoringJavaP', 'Monitoring Java(P)', fallbackLatency: '14 ms'),
-      parseApp('monitoringJavaS', 'Monitoring Java(S)', fallbackLatency: '10 ms'),
+      parseApp('smartV1', 'Monitoring SmartV1', tag: 'Apache'),
+      parseApp('daftarOnline', 'Monitoring DATOL'),
+      parseApp('monitoringJavaP', 'Monitoring Java(P)'),
+      parseApp('monitoringJavaS', 'Monitoring Java(S)'),
     ];
 
     final dbOk = dbMap.isEmpty ? true : (dbMap['ok'] == true);
@@ -96,7 +100,7 @@ class AdminMonitoringSmartSection extends StatelessWidget {
           index: 1,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final twoCols = constraints.maxWidth >= 300;
+              final twoCols = constraints.maxWidth >= 340;
               final cardWidth = twoCols
                   ? (constraints.maxWidth - 10) / 2
                   : constraints.maxWidth;
@@ -210,13 +214,20 @@ class AdminMonitoringSmartSection extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'Status Code',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: DashboardV2Tokens.subtitleText(context),
+                              Flexible(
+                                child: Text(
+                                  'Status Code',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: DashboardV2Tokens.subtitleText(
+                                      context,
+                                    ),
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 6),
                               Text(
                                 svc.statusCode,
                                 style: TextStyle(
@@ -231,13 +242,20 @@ class AdminMonitoringSmartSection extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'Latency',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: DashboardV2Tokens.subtitleText(context),
+                              Flexible(
+                                child: Text(
+                                  'Latency',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: DashboardV2Tokens.subtitleText(
+                                      context,
+                                    ),
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 6),
                               Text(
                                 svc.latency,
                                 style: TextStyle(
@@ -338,6 +356,97 @@ class AdminMonitoringSmartSection extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (queriesList.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Daftar Query Aktif (${queriesList.length})',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: DashboardV2Tokens.primaryText(context),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final q in queriesList.take(12)) ...[
+                    Builder(
+                      builder: (context) {
+                        final pid = int.tryParse('${q['pid']}');
+                        final dur =
+                            (q['duration'] ?? q['elapsed'] ?? q['state'] ?? '-')
+                                .toString();
+                        final sql =
+                            (q['query'] ?? q['sql'] ?? '-').toString().trim();
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : Colors.white.withValues(alpha: 0.8),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: (isDark
+                                      ? Colors.white
+                                      : DashboardV2Tokens.iconPrimary)
+                                  .withValues(alpha: 0.14),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'PID ${pid ?? '-'} • $dur',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                        color: DashboardV2Tokens.primaryText(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      sql,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: DashboardV2Tokens.subtitleText(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (pid != null &&
+                                  pid > 0 &&
+                                  onCancelPid != null)
+                                IconButton(
+                                  tooltip: 'Cancel PID $pid',
+                                  onPressed: () => onCancelPid!(pid),
+                                  icon: const Icon(
+                                    Icons.cancel_outlined,
+                                    size: 20,
+                                    color: Color(0xFFB91C1C),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
               ],
             ),
           ),

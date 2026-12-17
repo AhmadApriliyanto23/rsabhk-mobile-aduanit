@@ -100,7 +100,17 @@ class _HomePageState extends ConsumerState<_HomePageView> {
     }
 
     try {
-      final dash = await api.getDashboard();
+      final dash = await api.getDashboard(
+        userId: session.userId,
+        accountName: (session.profile?.name.isNotEmpty ?? false)
+            ? session.profile!.name
+            : session.displayName,
+        accountPhone: session.profile?.noTelepon,
+        accountEmail: (session.profile?.email.isNotEmpty ?? false)
+            ? session.profile!.email
+            : session.email,
+        accountUsername: session.username,
+      );
       final summary = dash.raw['summary'] as Map<String, dynamic>? ?? {};
       final previews = <_RecentTicketPreview>[];
 

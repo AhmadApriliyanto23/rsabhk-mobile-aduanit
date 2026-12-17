@@ -145,7 +145,34 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       expiresAt: stored.expiresAt,
       rememberMe: true,
     );
+    unawaited(refreshSessionFromServer());
     return true;
+  }
+
+  /// Sinkronkan role & profil aktif dari `GET /auth/me` di latar belakang.
+  /// Error jaringan diabaikan agar sesi lokal tetap berjalan; 401 ditangani oleh
+  /// interceptor `onUnauthorized`.
+  Future<void> refreshSessionFromServer() async {
+    if (!state.isAuthenticated || state.token.isEmpty) return;
+    try {
+      final me = await ref.read(authRepositoryProvider).getMe();
+      if (!state.isAuthenticated) return;
+      state = state.copyWith(
+        userId: me.id > 0 ? me.id : state.userId,
+        displayName:
+            me.name.isNotEmpty ? cleanDisplayName(me.name) : state.displayName,
+        username: me.username.isNotEmpty ? me.username : state.username,
+        email: me.email.isNotEmpty ? me.email : state.email,
+        roleId: me.roleId,
+        isTeknisi: me.isTeknisi,
+        isAdmin: me.isAdmin,
+        isOnDuty: me.isOnDuty,
+        profile: me.profile ?? state.profile,
+      );
+      _persistSession(state);
+    } catch (_) {
+      // Abaikan error sementara saat startup/offline
+    }
   }
 
   void signIn({

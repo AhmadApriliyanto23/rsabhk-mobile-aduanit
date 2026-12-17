@@ -29,6 +29,9 @@ class AdminLogEntry {
 class AdminTicket {
   AdminTicket({
     required this.ticketNo,
+    this.komplainId,
+    this.permintaanId,
+    this.assignTo,
     required this.jenis,
     required this.unitKerja,
     required this.pelapor,
@@ -67,6 +70,9 @@ class AdminTicket {
         logs = logs ?? [];
 
   final String ticketNo;
+  final int? komplainId;
+  final int? permintaanId;
+  final Object? assignTo;
   final String jenis; // 'Permintaan' atau 'Komplain'
   final String unitKerja;
   final String pelapor;
@@ -106,6 +112,9 @@ class AdminTicket {
       (displayStatus != null && displayStatus!.trim().isNotEmpty)
           ? displayStatus!.trim()
           : status;
+
+  bool get canFollowUp => !isExpired &&
+      (jenis != 'Permintaan' || ((statusId == 1 || statusId == 2) && !isClosedOrExpired));
 
   bool get isClosedOrExpired {
     if (canFinishMyAssignment) return false;

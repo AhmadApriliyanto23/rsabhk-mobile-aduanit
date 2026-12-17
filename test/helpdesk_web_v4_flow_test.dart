@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:req_rsab/features/admin/presentation/widgets/history_email_button.dart';
 
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +63,187 @@ MobileApiClient _client(_StubAdapter adapter) {
 }
 
 void main() {
+  test('Admin requests load list, details and history independently of complaints', () async {
+    const base = '/api/v1/admin/permintaan';
+    final adapter = _StubAdapter((r) async {
+      if (!r.uri.path.startsWith(base)) return _jsonResponse({}, statusCode: 404);
+      expect(r.method, 'GET');
+      expect(r.headers['Authorization'], 'Bearer rsab_v4_token');
+      if (r.uri.path == base) {
+        final page = r.queryParameters['page'] ?? 1;
+        return _jsonResponse({
+          'data': [
+            {'id': page + 40, 'ticket_no': 'R00$page', 'status_form': '2',
+             'assign_to': 7, 'pic': 'Rina', 'permintaan': 'Data'},
+          ],
+          'meta': {'current_page': page, 'last_page': 2},
+        });
+      }
+      if (r.uri.path == '$base/41') {
+        return _jsonResponse({'data': {'keterangan': 'Data bulanan'}});
+      }
+      if (r.uri.path == '$base/41/history') {
+        return _jsonResponse({'data': [{'history_id': 91, 'status': 'Proses'}]});
+      }
+      return _jsonResponse({}, statusCode: 404);
+    });
+    final container = ProviderContainer(overrides: [
+      apiClientProvider.overrideWithValue(_client(adapter)),
+    ]);
+    addTearDown(container.dispose);
+    final sub = container.listen(adminDashboardControllerProvider, (_, __) {});
+    addTearDown(sub.close);
+    final ctrl = container.read(adminDashboardControllerProvider.notifier);
+    expect(await ctrl.loadAdminData(showFeedback: false, force: true), isTrue);
+    final items = container.read(adminDashboardControllerProvider).tickets;
+    expect(items.map((t) => t.permintaanId), [41, 42]);
+    expect(items.first.assignTo, 7);
+    expect(items.first.status, 'Proses');
+    final ticket = await ctrl.fetchTicketDetail(items.first);
+    expect(ticket?.detail['keterangan'], 'Data bulanan');
+    expect(ticket?.history.single['history_id'], 91);
+    expect(adapter.captured.any((r) => r.uri.path == '/api/v1/dashboard'), isFalse);
+  });
+
+  test('Status multipart and email use different Admin request IDs', () async {
+    const base = '/api/v1/admin/permintaan';
+    final adapter = _StubAdapter((r) async {
+      expect(r.method, 'POST');
+      expect(r.headers['Authorization'], 'Bearer rsab_v4_token');
+      if (r.uri.path == '$base/history/91/send-email') {
+        return _jsonResponse({'data': null, 'msg': 'Email berhasil terkirim'});
+      }
+      expect(r.uri.path, '$base/41/status');
+      final form = r.data as FormData;
+      final fields = Map.fromEntries(form.fields);
+      if (fields['status_form'] == '2') {
+        expect(fields, {
+          'status_form': '2', 'eta_form': '14-12-2026',
+          'assign_to': '7', 'keterangan': 'Diproses',
+        });
+        expect(form.files, isEmpty);
+        return _jsonResponse({'data': {'history_id': 91}});
+      }
+      if (fields['status_form'] == '3') {
+        expect(form.files.single.key, 'file_upload_form');
+        expect(form.files.single.value.filename, 'hasil.pdf');
+      } else {
+        expect(fields['status_form'], '5');
+      }
+      return _jsonResponse({'data': {'history_id': 92, 'email_sent': true}});
+    });
+    final api = ApiService(apiClient: _client(adapter));
+    final result = await api.updateAdminPermintaanStatus(
+      ticketNo: 'R001', permintaanId: 41, status: 'Proses',
+      assignTo: 7, tanggalEstimasi: '2026-12-14', keterangan: 'Diproses',
+    );
+    expect(result['message'], contains('Email berhasil terkirim'));
+    await api.updateAdminPermintaanStatus(
+      ticketNo: 'R001', permintaanId: 41, status: 'Selesai',
+      files: [PlatformFile(name: 'hasil.pdf', size: 1, bytes: Uint8List(1))],
+    );
+    await api.updateAdminPermintaanStatus(
+      ticketNo: 'R001', permintaanId: 41, status: 'Batal', keterangan: 'Duplikat',
+    );
+    await expectLater(api.updateAdminPermintaanStatus(
+      ticketNo: 'R001', status: 'Batal',
+    ), throwsA(isA<ApiException>()));
+    expect(adapter.captured, hasLength(4));
+  });
+
+  test('Failed email does not repeat a successful status update', () async {
+    final adapter = _StubAdapter((r) async {
+      if (r.uri.path.endsWith('/send-email')) return _jsonResponse({}, statusCode: 422);
+      return _jsonResponse({'data': {'history_id': 43}});
+    });
+    final api = ApiService(apiClient: _client(adapter));
+    final result = await api.updateAdminPermintaanStatus(
+      ticketNo: 'D03', permintaanId: 3, status: 'Proses',
+    );
+    expect(result['message'], contains('Status tersimpan'));
+    expect(adapter.captured, hasLength(2));
+  });
+
+  test('Admin complaint dashboard works without the Unit dashboard', () async {
+    const root = '/api/v1/admin/komplain';
+    final adapter = _StubAdapter((request) async {
+      final path = request.uri.path;
+      if (!path.startsWith(root)) return _jsonResponse({}, statusCode: 404);
+      final data = switch (path.substring(root.length)) {
+        '' => {'data': [{'id': 11, 'ticket_no': 'K11', 'status_id': '8'}]},
+        '/dashboard' => {'summary': {'total': '45', 'dibuat': 12}},
+        '/total' => {'total': 12},
+        '/total-tugas' => 6,
+        '/tugas/baru' => [{'id': 98, 'komplain_id': 11, 'ticket_no': 'K11'}],
+        '/tugas/proses' => [{'id': 99, 'komplain': {'id': 12, 'ticket_no': 'K12'}}],
+        '/11' => {'ticket_no': 'K11'},
+        '/11/assign' => [{'name': 'Rina', 'user_id': 2}],
+        '/11/keterangan' => {'keterangan': 'Layar mati'},
+        _ => throw StateError(path),
+      };
+      return _jsonResponse({'status': true, 'data': data});
+    });
+    final container = ProviderContainer(overrides: [
+      apiClientProvider.overrideWithValue(_client(adapter)),
+    ]);
+    addTearDown(container.dispose);
+    final sub = container.listen(adminDashboardControllerProvider, (_, __) {});
+    addTearDown(sub.close);
+    final ctrl = container.read(adminDashboardControllerProvider.notifier);
+    expect(await ctrl.loadAdminData(showFeedback: false, force: true), isTrue);
+    final state = container.read(adminDashboardControllerProvider);
+    expect(state.remoteDashboard?.total, 45);
+    expect(state.openTabCount, 12);
+    expect(state.ditugaskanTabCount, 6);
+    expect(state.tickets.map((t) => t.komplainId), [11, 12]);
+    expect(state.tickets.map((t) => t.myAssignId), [98, 99]);
+    final details = await ctrl.fetchTicketDetail(state.tickets.first);
+    expect(details?.detail['keterangan'], 'Layar mati');
+    expect(details?.detail['assign_records'].single['name'], 'Rina');
+    for (final req in adapter.captured.where((r) => r.uri.path.startsWith(root))) {
+      expect(req.headers['Authorization'], 'Bearer rsab_v4_token');
+      expect(req.headers['Accept'], 'application/json');
+      expect(req.method, 'GET');
+    }
+  });
+
+  test('Admin PUT uses complaint ID, assignment and status-specific notes', () async {
+    final adapter = _StubAdapter((_) async => _jsonResponse({'data': null}));
+    final api = ApiService(apiClient: _client(adapter));
+    const fields = {2: 'proses', 3: 'pending', 4: 'selesai', 5: 'batal'};
+    for (final entry in fields.entries) {
+      await api.submitAdminTindakLanjut(
+        ticketNo: 'K11', komplainId: 11, assignId: 98,
+        statusId: entry.key, catatan: 'Uji',
+      );
+      final req = adapter.captured.last;
+      expect(req.method, 'PUT');
+      expect(req.uri.path, '/api/v1/admin/komplain/11/status');
+      expect(req.data, {
+        'status_id': entry.key.toString(), 'assign_id': 98,
+        'keterangan_${entry.value}': 'Uji',
+      });
+    }
+    await api.submitAdminTindakLanjut(
+      ticketNo: 'K11', komplainId: 11, statusId: 8, teknisiIds: [4, 6],
+    );
+    expect(adapter.captured.last.data, {'status_id': '8', 'assign_to': [4, 6]});
+    await expectLater(api.submitAdminTindakLanjut(ticketNo: 'K11', statusId: 2),
+        throwsA(isA<ApiException>()));
+    expect(adapter.captured, hasLength(5));
+  });
+
+  test('Admin export receives Excel bytes using the session token', () async {
+    final bytes = [0x50, 0x4b, 3, 4, 0xff];
+    final adapter = _StubAdapter((_) async => ResponseBody.fromBytes(bytes, 200));
+    final api = ApiService(apiClient: _client(adapter));
+    final data = await api.exportAdminMonthlyReport(bulan: '2026-12');
+    expect(adapter.captured.single.uri.path, '/api/v1/admin/komplain/export');
+    expect(adapter.captured.single.headers['Authorization'], 'Bearer rsab_v4_token');
+    expect(data['excel'], bytes);
+    expect(data['filename'], endsWith('.xlsx'));
+  });
+
   testWidgets('Registration displays active names and sends location IDs', (tester) async {
     final adapter = _StubAdapter((request) async {
       if (request.method == 'POST') {
@@ -101,9 +283,13 @@ void main() {
     await tester.tap(submit);
     await tester.pumpAndSettle();
     final post = adapter.captured.singleWhere((r) => r.method == 'POST');
-    expect(post.uri.path, endsWith('/register'));
+    expect(post.uri.path, '/api/v1/auth/register');
     expect(post.data['unit_kerja'], '25');
-    expect(post.data['ruangan'], '346');
+    expect(post.data['ruangan'], 346);
+    expect(post.data['telephone'], '081234567890');
+    expect(post.data.containsKey('no_telepon'), isFalse);
+    expect(post.data.containsKey('jenis_pelapor'), isFalse);
+    expect(post.data.containsKey('extension'), isFalse);
   });
 
   testWidgets('Only admin can confirm a history email', (tester) async {
@@ -217,17 +403,17 @@ void main() {
         if (path == 'komplain/KMP-01/mulai-proses') {
           return _jsonResponse({'data': {'ticket_no': 'KMP-01', 'status_id': 2}});
         }
-        if (path == 'admin/reports/export') {
+        if (path == 'admin/komplain/export') {
           return _jsonResponse({'data': {'csv_content': 'a,b', 'total_tickets': 1}});
         }
-        if (path == 'admin/tools/unclosed-assignments') {
+        if (path == 'admin/komplain/tugas/belum-selesai') {
           return _jsonResponse({
             'data': [
               {'komplain_id': 10, 'assign_id': 22, 'ticket_no': 'KMP-10'},
             ],
           });
         }
-        if (path == 'admin/tools/finish-backdate') {
+        if (path == 'admin/komplain/selesai-backdate') {
           return _jsonResponse({'message': 'Penugasan ditutup'});
         }
         if (path == 'admin/serenic/unsent-encounters') {
@@ -258,7 +444,7 @@ void main() {
       expect(unclosed, hasLength(1));
 
       await api.finishAdminBackdateAssignment(komplainId: 10, assignId: 22);
-      expect(adapter.captured.last.uri.path, '/api/v1/admin/tools/finish-backdate');
+      expect(adapter.captured.last.uri.path, '/api/v1/admin/komplain/selesai-backdate');
       expect(adapter.captured.last.data, {'komplain_id': 10, 'assign_id': 22});
 
       final serenic = await api.getAdminSerenicUnsentEncounters(search: 'REG01');
@@ -274,10 +460,11 @@ void main() {
 
       final adapter = _StubAdapter((options) async {
         final path = options.uri.path.replaceFirst('/api/v1/', '');
-        if (path == 'komplain') {
+        if (path == 'admin/komplain') {
           return _jsonResponse({
             'data': [
               {
+                'id': 101,
                 'no_tiket': 'KMP-V4-001',
                 'pic_internal': 'Ns. Dini',
                 'unit_kerja_internal': 'IGD',
@@ -324,7 +511,7 @@ void main() {
             },
           });
         }
-        if (path == 'admin/dashboard-komplain') {
+        if (path == 'admin/komplain/dashboard') {
           return _jsonResponse({
             'data': {
               'bulan': '${now.year}-$mm',
@@ -349,10 +536,13 @@ void main() {
             },
           });
         }
-        if (path == 'dashboard') {
-          return _jsonResponse({'data': {'latest_permintaans': []}});
+        if (path == 'admin/permintaan') {
+          return _jsonResponse({'data': {'data': []}});
         }
-        if (path == 'komplain/KMP-V4-001/mulai-proses') {
+        if (path == 'admin/komplain/101/status') {
+          expect(options.method, 'PUT');
+          expect(options.data['assign_id'], 55);
+          expect(options.data['status_id'], '2');
           started = true;
           return _jsonResponse({'data': {'ticket_no': 'KMP-V4-001', 'status_id': 2}});
         }
@@ -501,7 +691,7 @@ void main() {
 
         final adapter = _StubAdapter((options) async {
           final path = options.path.replaceFirst(RegExp(r'^/'), '');
-          if (path == 'komplain' && options.queryParameters['tab'] == 'histori') {
+          if (path == 'admin/komplain' && options.queryParameters['tab'] == 'histori') {
             return _jsonResponse({
               'data': [
                 {
@@ -536,7 +726,7 @@ void main() {
               'meta': {'current_page': 1, 'last_page': 1, 'total': 1},
             });
           }
-          if (path == 'komplain') {
+          if (path == 'admin/komplain') {
             return _jsonResponse({
               'data': [
                 {
@@ -630,7 +820,7 @@ void main() {
               'data': {'units': ['IGD', 'Farmasi'], 'rooms': [], 'teknisi': []},
             });
           }
-          if (path == 'admin/dashboard-komplain') {
+          if (path == 'admin/komplain/dashboard') {
             return _jsonResponse({
               'data': {
                 'bulan': '${now.year}-$mm',
@@ -652,8 +842,8 @@ void main() {
               },
             });
           }
-          if (path == 'dashboard') {
-            return _jsonResponse({'data': {'latest_permintaans': []}});
+          if (path == 'admin/permintaan') {
+            return _jsonResponse({'data': {'data': []}});
           }
           return _jsonResponse({'data': {}});
         });
@@ -739,7 +929,7 @@ void main() {
         final mm = now.month.toString().padLeft(2, '0');
         final adapter = _StubAdapter((options) async {
           final path = options.path.replaceFirst(RegExp(r'^/'), '');
-          if (path == 'komplain') {
+          if (path == 'admin/komplain') {
             return _jsonResponse({
               'data': [],
               'meta': {'current_page': 1, 'last_page': 1, 'total': 0},
@@ -750,7 +940,7 @@ void main() {
               'data': {'units': ['Farmasi'], 'rooms': [], 'teknisi': []},
             });
           }
-          if (path == 'admin/dashboard-komplain') {
+          if (path == 'admin/komplain/dashboard') {
             return _jsonResponse({
               'data': {
                 'bulan': '${now.year}-$mm',
@@ -771,10 +961,10 @@ void main() {
               },
             });
           }
-          if (path == 'dashboard') {
+          if (path == 'admin/permintaan') {
             return _jsonResponse({
               'data': {
-                'latest_permintaans': [
+                'data': [
                   {
                     'id': 25,
                     'ticket_no': 'R00000008',

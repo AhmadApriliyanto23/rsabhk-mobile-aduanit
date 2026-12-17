@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:req_rsab/app/di/providers.dart';
+import 'package:req_rsab/core/config/feature_flags.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/features/notifications/presentation/widgets/notification_ticket_detail_sheet.dart';
 
@@ -61,6 +62,7 @@ class _NotificationBellButtonState
   @override
   void initState() {
     super.initState();
+    if (!FeatureFlags.enableNotifications) return;
     Future.microtask(_pollUnread);
     _pollTimer = Timer.periodic(
       const Duration(seconds: 30),
@@ -75,7 +77,7 @@ class _NotificationBellButtonState
   }
 
   Future<void> _pollUnread({bool showToastForNew = false}) async {
-    if (!mounted) return;
+    if (!FeatureFlags.enableNotifications || !mounted) return;
     final session = ref.read(authSessionProvider);
     if (!session.isAuthenticated) return;
     try {
@@ -164,6 +166,10 @@ class _NotificationBellButtonState
         }
       }
     });
+
+    if (!FeatureFlags.enableNotifications) {
+      return const SizedBox.shrink();
+    }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final badgeLabel = _unreadCount > 99 ? '99+' : '$_unreadCount';
@@ -416,6 +422,10 @@ class _NotificationsInboxSheetState
 
   @override
   Widget build(BuildContext context) {
+    if (!FeatureFlags.enableNotifications) {
+      return const SizedBox.shrink();
+    }
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? const Color(0xFF101E24) : const Color(0xFFF8FAFC);
     final cardBg = isDark ? const Color(0xFF162830) : Colors.white;

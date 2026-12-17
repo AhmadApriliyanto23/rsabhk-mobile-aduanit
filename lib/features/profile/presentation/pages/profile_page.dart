@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
+import 'package:req_rsab/core/network/api_error_formatter.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/components/profile_dropdown.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
@@ -45,6 +46,7 @@ class _ProfileView extends ConsumerStatefulWidget {
 class _ProfileViewState extends ConsumerState<_ProfileView> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
   final _unitCtrl = TextEditingController();
   final _ruanganCtrl = TextEditingController();
   final _teleponCtrl = TextEditingController();
@@ -53,12 +55,17 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
   String _jenisPelapor = 'Internal';
   bool _isSaving = false;
   bool _isLoadingProfile = false;
+  bool _hasUserEdited = false;
 
   @override
   void initState() {
     super.initState();
     final session = ref.read(authSessionProvider);
-    _applyProfileToControllers(session.profile, fallbackName: session.displayName);
+    _applyProfileToControllers(
+      session.profile,
+      fallbackName: session.displayName,
+      fallbackEmail: session.email,
+    );
     if (session.token.isNotEmpty) {
       _isLoadingProfile = true;
       Future.microtask(_hydrateProfileFromServer);
@@ -68,11 +75,15 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
   void _applyProfileToControllers(
     UserProfile? profile, {
     String fallbackName = '',
+    String fallbackEmail = '',
   }) {
     final resolvedName = cleanDisplayName(
       (profile?.name.isNotEmpty ?? false) ? profile!.name : fallbackName,
     );
+    final resolvedEmail =
+        (profile?.email.isNotEmpty ?? false) ? profile!.email : fallbackEmail;
     _nameCtrl.text = resolvedName;
+    _emailCtrl.text = resolvedEmail;
     _jenisPelapor = (profile?.jenisPelapor == 'External') ? 'External' : 'Internal';
     _unitCtrl.text = profile?.unitKerja ?? '';
     _ruanganCtrl.text = profile?.ruangan ?? '';
@@ -86,11 +97,32 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
     try {
       final remote = await ref.read(apiServiceProvider).getProfile();
       if (!mounted) return;
-      ref.read(authSessionProvider.notifier).updateProfile(remote);
+      final existingJenis =
+          ref.read(authSessionProvider).profile?.jenisPelapor ?? _jenisPelapor;
+      final merged = UserProfile(
+        id: remote.id,
+        name: remote.name,
+        username: remote.username,
+        email: remote.email,
+        jenisPelapor: existingJenis == 'External' ? 'External' : 'Internal',
+        unitKerja: remote.unitKerja,
+        ruangan: remote.ruangan,
+        noTelepon: remote.noTelepon,
+        extension: remote.extension,
+        isOnDuty: remote.isOnDuty,
+        profileCompleted: remote.profileCompleted || remote.hasCompleteIdentity,
+      );
+      ref.read(authSessionProvider.notifier).updateProfile(merged);
+      if (_hasUserEdited || _isSaving) {
+        setState(() => _isLoadingProfile = false);
+        return;
+      }
       setState(() {
+        final session = ref.read(authSessionProvider);
         _applyProfileToControllers(
-          remote,
-          fallbackName: ref.read(authSessionProvider).displayName,
+          merged,
+          fallbackName: session.displayName,
+          fallbackEmail: session.email,
         );
         _isLoadingProfile = false;
       });
@@ -102,6 +134,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _emailCtrl.dispose();
     _unitCtrl.dispose();
     _ruanganCtrl.dispose();
     _teleponCtrl.dispose();
@@ -147,7 +180,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
       if (!mounted) return;
       showGlassSnackBar(
         context,
-        message: 'Gagal menyimpan profil: $e',
+        message: 'Gagal menyimpan profil: ${formatUserFriendlyError(e)}',
         backgroundColor: LiquidGlassTokens.accentRed,
         icon: Icons.error_outline_rounded,
       );
@@ -223,6 +256,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   _label('Nama Lengkap Pelapor'),
                   GlassTextFormField(
                     controller: _nameCtrl,
+                    onChanged: (_) => _hasUserEdited = true,
                     decoration: const InputDecoration(
                       hintText: 'Contoh: Ns. Rina Kusuma',
                       prefixIcon: Icon(Icons.person_outline_rounded),
@@ -232,62 +266,49 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                         : null,
                   ),
                   const SizedBox(height: 14),
+                  _label('Email Akun'),
+                  GlassTextFormField(
+                    controller: _emailCtrl,
+                    readOnly: true,
+                    enabled: false,
+                    decoration: const InputDecoration(
+                      hintText: '-',
+                      prefixIcon: Icon(Icons.email_outlined),
+                      suffixIcon: Icon(Icons.lock_outline_rounded, size: 18),
+                      helperText: 'Email terdaftar tidak dapat diubah.',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   _label(
                     _jenisPelapor == 'External'
                         ? 'Instansi / Unit Asal (Opsional)'
                         : 'Unit Kerja',
                   ),
-                  if (widget.isInitialSetup)
-                    ProfileDropdown(
-                      endpoint: 'unit-kerja',
-                      label: 'unit kerja',
-                      icon: Icons.apartment_rounded,
-                      controller: _unitCtrl,
-                      optional: _jenisPelapor == 'External',
-                      enabled: !_isLoadingProfile && !_isSaving,
-                    )
-                  else
-                    GlassTextFormField(
-                      controller: _unitCtrl,
-                      decoration: InputDecoration(
-                        hintText: _jenisPelapor == 'External'
-                            ? 'Contoh: Vendor / Instansi Luar'
-                            : 'Contoh: Instalasi Farmasi / IGD',
-                        prefixIcon: const Icon(Icons.apartment_rounded),
-                      ),
-                      validator: (v) {
-                        if (_jenisPelapor == 'External') return null;
-                        return (v == null || v.trim().isEmpty)
-                            ? 'Unit kerja wajib diisi'
-                            : null;
-                      },
-                    ),
+                  ProfileDropdown(
+                    endpoint: 'unit-kerja',
+                    label: 'unit kerja',
+                    icon: Icons.apartment_rounded,
+                    controller: _unitCtrl,
+                    optional: _jenisPelapor == 'External',
+                    enabled: !_isLoadingProfile && !_isSaving,
+                    onChanged: (_) => _hasUserEdited = true,
+                  ),
                   const SizedBox(height: 14),
                   _label('Ruangan / Lokasi'),
-                  if (widget.isInitialSetup)
-                    ProfileDropdown(
-                      endpoint: 'ruangan',
-                      label: 'ruangan',
-                      icon: Icons.meeting_room_outlined,
-                      controller: _ruanganCtrl,
-                      optional: false,
-                      enabled: !_isLoadingProfile && !_isSaving,
-                    )
-                  else
-                    GlassTextFormField(
-                      controller: _ruanganCtrl,
-                      decoration: const InputDecoration(
-                        hintText: 'Contoh: Ruang Teratai Lt. 3',
-                        prefixIcon: Icon(Icons.meeting_room_outlined),
-                      ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Ruangan / lokasi wajib diisi'
-                          : null,
-                    ),
+                  ProfileDropdown(
+                    endpoint: 'ruangan',
+                    label: 'ruangan',
+                    icon: Icons.meeting_room_outlined,
+                    controller: _ruanganCtrl,
+                    optional: false,
+                    enabled: !_isLoadingProfile && !_isSaving,
+                    onChanged: (_) => _hasUserEdited = true,
+                  ),
                   const SizedBox(height: 14),
                   _label('No. Telepon / WhatsApp'),
                   GlassTextFormField(
                     controller: _teleponCtrl,
+                    onChanged: (_) => _hasUserEdited = true,
                     keyboardType: TextInputType.phone,
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly,
@@ -308,6 +329,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   _label('No. Extension (Opsional)'),
                   GlassTextFormField(
                     controller: _extCtrl,
+                    onChanged: (_) => _hasUserEdited = true,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                       hintText: 'Contoh: 1204',

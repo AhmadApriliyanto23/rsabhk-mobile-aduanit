@@ -76,7 +76,7 @@ class ApiService {
   // HEALTH
   // ----------------------------------------------------------------
   Future<bool> ping() async {
-    await _api.get('ping');
+    await _api.get('master/status-komplain');
     return true;
   }
 
@@ -86,13 +86,47 @@ class ApiService {
   Future<FormOptions> getOptions({bool forceRefresh = false}) =>
       tickets.getOptions(forceRefresh: forceRefresh);
 
+  Future<List<Map<String, dynamic>>> getMasterUnitKerja() =>
+      tickets.getMasterUnitKerja();
+
+  Future<List<Map<String, dynamic>>> getMasterUnitKerjaPermintaan() =>
+      tickets.getMasterUnitKerjaPermintaan();
+
+  Future<List<Map<String, dynamic>>> getMasterRuangan() =>
+      tickets.getMasterRuangan();
+
+  Future<List<String>> getRuanganByUnit(String unit) =>
+      tickets.getRuanganByUnit(unit);
+
+  Future<List<String>> getPegawaiByUnit(String unit) =>
+      tickets.getPegawaiByUnit(unit);
+
+  Future<List<Map<String, dynamic>>> getMasterTeknisi() =>
+      tickets.getMasterTeknisi();
+
+  Future<List<Map<String, dynamic>>> getStatusKomplain() =>
+      tickets.getStatusKomplain();
+
+  Future<List<Map<String, dynamic>>> getStatusPermintaan() =>
+      tickets.getStatusPermintaan();
+
   Future<DashboardData> getDashboard({
     String? tanggalAwal,
     String? tanggalAkhir,
+    int? userId,
+    String? accountName,
+    String? accountPhone,
+    String? accountEmail,
+    String? accountUsername,
   }) =>
       tickets.getDashboard(
         tanggalAwal: tanggalAwal,
         tanggalAkhir: tanggalAkhir,
+        userId: userId,
+        accountName: accountName,
+        accountPhone: accountPhone,
+        accountEmail: accountEmail,
+        accountUsername: accountUsername,
       );
 
   Future<List<Map<String, dynamic>>> getActiveAnnouncements() =>
@@ -173,6 +207,7 @@ class ApiService {
 
   Future<TicketResult> submitKomplainEksternal({
     required String lokasiExternal,
+    String? unitExternal,
     required String picEksternal,
     required String permintaan,
     required String noTelepon,
@@ -184,6 +219,7 @@ class ApiService {
   }) =>
       tickets.submitKomplainEksternal(
         lokasiExternal: lokasiExternal,
+        unitExternal: unitExternal,
         picEksternal: picEksternal,
         permintaan: permintaan,
         noTelepon: noTelepon,
@@ -220,8 +256,12 @@ class ApiService {
   Future<TicketDetail> getKomplainStatus(String ticketNo) =>
       tickets.getKomplainStatus(ticketNo);
 
+  Future<String> getKeteranganKomplain(String ticketNo, {Object? id}) =>
+      tickets.getKeteranganKomplain(ticketNo, id: id);
+
   Future<bool> submitUlasan({
     required String ticketNo,
+    Object? komplainId,
     required int rating,
     required String ulasanKategori,
     List<String>? ulasanKategoris,
@@ -229,6 +269,7 @@ class ApiService {
   }) =>
       tickets.submitUlasan(
         ticketNo: ticketNo,
+        komplainId: komplainId,
         rating: rating,
         ulasanKategori: ulasanKategori,
         ulasanKategoris: ulasanKategoris,
@@ -237,17 +278,61 @@ class ApiService {
 
   Future<Map<String, dynamic>> userCompleteKomplain({
     required String ticketNo,
+    Object? komplainId,
     required String validasiNohp,
     required String keteranganSelesai,
   }) =>
       tickets.userCompleteKomplain(
         ticketNo: ticketNo,
+        komplainId: komplainId,
         validasiNohp: validasiNohp,
         keteranganSelesai: keteranganSelesai,
       );
 
-  Future<MyTicketsResult> getMyTickets({String? statusId, int page = 1}) =>
-      tickets.getMyTickets(statusId: statusId, page: page);
+  Future<Map<String, dynamic>> userCancelKomplain({
+    required String ticketNo,
+    Object? komplainId,
+    required String validasiNohp,
+    required String keteranganBatal,
+  }) =>
+      tickets.userCancelKomplain(
+        ticketNo: ticketNo,
+        komplainId: komplainId,
+        validasiNohp: validasiNohp,
+        keteranganBatal: keteranganBatal,
+      );
+
+  Future<Map<String, dynamic>> userCancelPermintaan({
+    required String ticketNo,
+    Object? permintaanId,
+    required String validasiNohp,
+    required String keterangan,
+  }) =>
+      tickets.userCancelPermintaan(
+        ticketNo: ticketNo,
+        permintaanId: permintaanId,
+        validasiNohp: validasiNohp,
+        keterangan: keterangan,
+      );
+
+  Future<MyTicketsResult> getMyTickets({
+    String? statusId,
+    int page = 1,
+    int? userId,
+    String? accountName,
+    String? accountPhone,
+    String? accountEmail,
+    String? accountUsername,
+  }) =>
+      tickets.getMyTickets(
+        statusId: statusId,
+        page: page,
+        userId: userId,
+        accountName: accountName,
+        accountPhone: accountPhone,
+        accountEmail: accountEmail,
+        accountUsername: accountUsername,
+      );
 
   Future<Map<String, dynamic>> reopenKomplain({
     required String ticketNo,
@@ -353,6 +438,8 @@ class ApiService {
     setAuthToken(null);
   }
 
+  Future<LoginUserResult> getMe() => auth.getMe();
+
   Future<UserProfile> getProfile() => auth.getProfile();
 
   Future<UserProfile> updateProfile({
@@ -381,12 +468,16 @@ class ApiService {
       admin.getDashboardKomplain(bulan: bulan);
 
   Future<KomplainItem> submitAdminTindakLanjut({
+    int? komplainId,
+    int? assignId,
     required String ticketNo,
     required int statusId,
     List<int>? teknisiIds,
     String? catatan,
   }) async {
     final data = await admin.submitTindakLanjut(
+      komplainId: komplainId,
+      assignId: assignId,
       ticketNo: ticketNo,
       statusId: statusId,
       teknisiIds: teknisiIds,
@@ -395,7 +486,15 @@ class ApiService {
     return KomplainItem(raw: data);
   }
 
+  Future<List<Map<String, dynamic>>> getAdminPermintaanList() =>
+      admin.getPermintaanList();
+
+  Future<TicketDetail> getAdminPermintaanDetail(int? id) =>
+      admin.getPermintaanDetail(id);
+
   Future<Map<String, dynamic>> updateAdminPermintaanStatus({
+    int? permintaanId,
+    Object? assignTo,
     required String ticketNo,
     required String status,
     String? tanggalEstimasi,
@@ -404,6 +503,8 @@ class ApiService {
     List<PlatformFile> files = const [],
   }) =>
       admin.updatePermintaanStatus(
+        permintaanId: permintaanId,
+        assignTo: assignTo,
         ticketNo: ticketNo,
         status: status,
         tanggalEstimasi: tanggalEstimasi,
@@ -420,8 +521,37 @@ class ApiService {
   Future<Map<String, dynamic>> importAdminKomplainExcel(PlatformFile file) =>
       admin.importKomplainExcel(file);
 
-  Future<Map<String, dynamic>> getRatingReport({String? bulan}) =>
-      admin.getRatingReport(bulan: bulan);
+  Future<Map<String, dynamic>> getRatingReport({
+    String? bulan,
+    int? teknisi,
+  }) =>
+      admin.getRatingReport(bulan: bulan, teknisi: teknisi);
+
+  Future<List<Map<String, dynamic>>> getAdminAssignKomplainList({
+    int? teknisi,
+    int? rating,
+    bool? sudahRating,
+    bool? isEnd,
+    String? tanggalAwal,
+    String? tanggalAkhir,
+    String? search,
+    int page = 1,
+    int? perPage,
+  }) =>
+      admin.getAssignKomplainList(
+        teknisi: teknisi,
+        rating: rating,
+        sudahRating: sudahRating,
+        isEnd: isEnd,
+        tanggalAwal: tanggalAwal,
+        tanggalAkhir: tanggalAkhir,
+        search: search,
+        page: page,
+        perPage: perPage,
+      );
+
+  Future<Map<String, dynamic>> getAdminAssignKomplainDetail(int id) =>
+      admin.getAssignKomplainDetail(id);
 
   Future<Map<String, dynamic>> updateAdminKomplain({
     required String ticketNo,
@@ -511,13 +641,26 @@ class ApiService {
   }) =>
       admin.resetUserPassword(userId: userId, newPassword: newPassword);
 
+  Future<Map<String, dynamic>> getAdminMonitoringHealth() =>
+      monitoring.getMonitoringHealth();
+
+  Future<Map<String, dynamic>> getAdminMonitoringQueries() =>
+      monitoring.getMonitoringQueries();
+
   Future<Map<String, dynamic>> getAdminMonitoringSmart() =>
       monitoring.getMonitoringSmart();
 
   Future<Map<String, dynamic>> cancelAdminMonitoringSmartQuery({
     required String mode,
+    int? pid,
   }) =>
-      monitoring.cancelMonitoringSmartQuery(mode: mode);
+      monitoring.cancelMonitoringSmartQuery(mode: mode, pid: pid);
+
+  Future<List<Map<String, dynamic>>> getAdminSerenicLogs({
+    String? startDate,
+    String? endDate,
+  }) =>
+      monitoring.getSerenicLogs(startDate: startDate, endDate: endDate);
 
   Future<List<Map<String, dynamic>>> getAdminSerenicUnsentEncounters({
     String? startDate,
@@ -550,6 +693,15 @@ class ApiService {
     List<String> noregistrasi,
   ) =>
       monitoring.postSerenicEncounter(noregistrasi);
+
+  Future<Map<String, dynamic>> updateAdminSerenicEncounterById({
+    required String encounter,
+    String? noteRujukan,
+  }) =>
+      monitoring.updateSerenicEncounterById(
+        encounter: encounter,
+        noteRujukan: noteRujukan,
+      );
 
   Future<Map<String, dynamic>> updateAdminSerenicEncounter(
     List<String> noregistrasi,

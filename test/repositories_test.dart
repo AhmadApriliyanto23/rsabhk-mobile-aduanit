@@ -108,7 +108,7 @@ void main() {
       'AdminRepository.getDashboardKomplain parses 6 stats & teknisi_performa',
       () async {
         final adapter = _MockDioAdapter((options) async {
-          expect(options.uri.path, '/api/v1/admin/dashboard-komplain');
+          expect(options.uri.path, '/api/v1/admin/komplain/dashboard');
           expect(options.uri.queryParameters['bulan'], '2026-11');
           return _jsonResponse({
             'success': true,

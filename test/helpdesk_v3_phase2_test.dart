@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,14 +35,19 @@ class _StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-ResponseBody _jsonResponse(Map<String, dynamic> payload, {int statusCode = 200}) {
+ResponseBody _jsonResponse(
+  Map<String, dynamic> payload, {
+  int statusCode = 200,
+}) {
   final body = statusCode >= 200 && statusCode < 300
       ? {'success': true, ...payload}
       : {'success': false, ...payload};
   return ResponseBody.fromString(
     jsonEncode(body),
     statusCode,
-    headers: {Headers.contentTypeHeader: ['application/json']},
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+    },
   );
 }
 
@@ -56,6 +62,140 @@ MobileApiClient _testClient(_StubAdapter adapter, {String? token}) {
 }
 
 void main() {
+  test(
+    'SIMRS uses profile names, category and ID-based complaint actions',
+    () async {
+      final adapter = _StubAdapter((o) async {
+        final path = o.uri.path;
+        if (path.endsWith('/unit-kerja')) {
+          return _jsonResponse({
+            'data': [
+              {'id': 25, 'name': 'Bedah'},
+            ],
+          });
+        }
+        if (path.endsWith('/ruangan')) {
+          return _jsonResponse({
+            'data': [
+              {'id': 346, 'name': 'Alergi'},
+            ],
+          });
+        }
+        if (path.endsWith('/komplain/42/keterangan')) {
+          return _jsonResponse({
+            'data': {'keterangan': 'Macet'},
+          });
+        }
+        if (path.endsWith('/selesai')) return _jsonResponse({'data': null});
+        return _jsonResponse({
+          'data': {'ticket_no': 'D012'},
+        });
+      });
+      final api = ApiService(apiClient: _testClient(adapter));
+      await api.submitKomplainInternal(
+        unitKerjaInternal: '25',
+        picInternal: 'Rina',
+        permintaan: 'Hardware',
+        noTelepon: '081234567890',
+        extension: '1204',
+        ruangan: '346',
+        kerusakan: 'Printer',
+        keterangan: 'Macet',
+      );
+      final post = adapter.captured.last;
+      expect(post.method, 'POST');
+      expect(post.uri.path, '/api/v1/komplain');
+      expect(post.data, {
+        'unit_kerja': 'Bedah',
+        'pic': 'Rina',
+        'permintaan': 'Hardware',
+        'permintaan_komplain': 'Hardware',
+        'no_telepon': '081234567890',
+        'extension': '1204',
+        'ruangan': 'Alergi',
+        'kerusakan': 'Printer',
+        'keterangan': 'Macet',
+      });
+      await api.submitKomplainEksternal(
+        lokasiExternal: 'Vendor',
+        picEksternal: 'Ali',
+        permintaan: 'Jaringan',
+        noTelepon: '081234567890',
+        kerusakan: 'Wifi',
+        keterangan: 'Offline',
+        qrPayload: 'qr1',
+        ruangan: 'IGD',
+      );
+      expect(adapter.captured.last.data['unit_kerja'], 'Lainnya');
+      expect(adapter.captured.last.data['unit_kerja_lainnya'], 'Vendor');
+      expect(adapter.captured.last.data['qr_payload'], 'qr1');
+      expect(await api.getKeteranganKomplain('D012', id: '42'), 'Macet');
+      await api.userCompleteKomplain(
+        ticketNo: 'D012',
+        komplainId: 42,
+        validasiNohp: '7890',
+        keteranganSelesai: 'Sudah bisa',
+      );
+      expect(adapter.captured.last.uri.path, '/api/v1/komplain/42/selesai');
+      expect(adapter.captured.last.data, {
+        'validasi_nohp': '7890',
+        'keterangan_selesai': 'Sudah bisa',
+      });
+      await expectLater(
+        api.submitUlasan(ticketNo: 'D012', rating: 5, ulasanKategori: 'Baik'),
+        throwsA(isA<ApiException>()),
+      );
+      expect(adapter.captured.last.method, 'GET');
+    },
+  );
+
+  test(
+    'SIMRS requests use multipart with zero, one or multiple files',
+    () async {
+      final adapter = _StubAdapter(
+        (o) async => _jsonResponse({
+          'data': {'ticket_no': 'A01'},
+        }),
+      );
+      final api = ApiService(apiClient: _testClient(adapter));
+      await api.submitPermintaan(
+        unitKerja: 'IGD',
+        permintaan: 'Pembuatan Aplikasi Baru',
+        pic: 'Ali',
+        email: 'ali@example.com',
+        noTelpon: '081234567890',
+        keterangan: 'Uji',
+      );
+      expect(adapter.captured.last.uri.path, '/api/v1/permintaan');
+      final empty = adapter.captured.last.data as FormData;
+      expect(empty.files, isEmpty);
+      expect(Map.fromEntries(empty.fields)['no_telpon'], '081234567890');
+      for (final count in [1, 2]) {
+        await api.submitPermintaanWithFiles(
+          unitKerja: 'Lainnya',
+          unitKerjaLainnya: 'Vendor',
+          permintaan: 'Data',
+          pic: 'Ali',
+          email: 'ali@example.com',
+          noTelpon: '081234567890',
+          keterangan: 'Uji',
+          files: List.generate(
+            count,
+            (i) =>
+                PlatformFile(name: 'uji$i.txt', size: 1, bytes: Uint8List(1)),
+          ),
+        );
+        final form = adapter.captured.last.data as FormData;
+        expect(Map.fromEntries(form.fields)['unit_kerja_lainnya'], 'Vendor');
+        expect(form.files, hasLength(count));
+        expect(
+          form.files.map((f) => f.key),
+          everyElement(count == 1 ? 'file_upload' : 'file_upload[]'),
+        );
+      }
+    },
+  );
+
   test('ApiService v3 methods use token, payload and query correctly', () async {
     Map<String, dynamic>? postedRating;
     Map<String, dynamic>? postedReopen;
@@ -83,7 +223,10 @@ void main() {
           'meta': {'total': 1},
         });
       }
-      if (path == 'komplain/K001/ulasan') {
+      if (path == 'komplain/status/K001') {
+        return _jsonResponse({'data': {'detail': {'id': 42}}});
+      }
+      if (path == 'komplain/42/ulasan') {
         postedRating = Map<String, dynamic>.from(options.data as Map);
         return _jsonResponse({'data': {'ticket_no': 'K001', 'status_id': 4}});
       }

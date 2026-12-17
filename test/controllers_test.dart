@@ -72,10 +72,11 @@ void main() {
 
       final adapter = _StubAdapter((options) async {
         final path = options.uri.path.replaceFirst('/api/v1/', '');
-        if (path == 'komplain') {
+        if (path == 'admin/komplain') {
           return _jsonResponse({
             'data': [
               {
+                'id': 91,
                 'no_tiket': 'KMP-2026-001',
                 'pic_internal': 'Ns. Raka',
                 'unit_kerja_internal': 'IGD',
@@ -105,7 +106,7 @@ void main() {
             },
           });
         }
-        if (path == 'admin/dashboard-komplain') {
+        if (path == 'admin/komplain/dashboard') {
           return _jsonResponse({
             'data': {
               'bulan': '${now.year}-$mm',
@@ -140,12 +141,12 @@ void main() {
             },
           });
         }
-        if (path == 'dashboard') {
+        if (path == 'admin/permintaan') {
           return _jsonResponse({
             'data': {
-              'summary': {'total': 7},
-              'latest_permintaans': [
+              'data': [
                 {
+                  'id': 9,
                   'ticket_no': 'REQ-2026-009',
                   'pic': 'Apt. Nadia',
                   'unit_kerja': 'Farmasi',
@@ -159,10 +160,10 @@ void main() {
             },
           });
         }
-        if (path == 'admin/komplain/KMP-2026-001/tindak-lanjut' &&
-            options.method == 'POST') {
+        if (path == 'admin/komplain/91/status' &&
+            options.method == 'PUT') {
           postedTindakLanjut = Map<String, dynamic>.from(options.data as Map);
-          komplainStatusId = postedTindakLanjut!['status_id'] as int;
+          komplainStatusId = int.parse(postedTindakLanjut!['status_id']);
           komplainStatusName = komplainStatusId == 4 ? 'Selesai' : 'Proses';
           return _jsonResponse({'success': true, 'message': 'Tersimpan'});
         }
@@ -217,8 +218,9 @@ void main() {
       );
       expect(err, isNull);
       expect(postedTindakLanjut, isNotNull);
-      expect(postedTindakLanjut!['status_id'], 4);
-      expect(postedTindakLanjut!['teknisi_ids'], [7]);
+      expect(postedTindakLanjut!['status_id'], '4');
+      expect(postedTindakLanjut!['keterangan_selesai'], 'Sudah diganti roller');
+      expect(postedTindakLanjut!['assign_to'], [7]);
 
       // Pastikan status, prioritas, log, dan badge openFollowUpCount langsung terupdate
       final afterState = container.read(adminDashboardControllerProvider);
@@ -303,7 +305,7 @@ void main() {
       // 2. Non-assigned teknisi -> 403 error message propagated
       final adapter = _StubAdapter((options) async {
         final path = options.uri.path.replaceFirst('/api/v1/', '');
-        if (path == 'admin/komplain/KMP-403/complete') {
+        if (path == 'admin/komplain/403/status') {
           return _jsonResponse(
             {'message': 'Akses ditolak. Hanya teknisi yang ter-assign.'},
             statusCode: 403,
@@ -319,6 +321,7 @@ void main() {
       final ctrl = container.read(adminDashboardControllerProvider.notifier);
       final activeTicket = AdminTicket(
         ticketNo: 'KMP-403',
+        komplainId: 403,
         jenis: 'Komplain',
         unitKerja: 'IGD',
         pelapor: 'Ns. Uji',

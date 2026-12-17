@@ -14,10 +14,98 @@ class TicketRepository {
   final MobileApiClient _api;
   FormOptions? _cachedOptions;
   DateTime? _optionsCachedAt;
+  final List<Map<String, dynamic>> _submittedPermintaans = [];
+  final Set<String> _submittedKomplainNos = {};
+
+  static String _digitsOnly(String raw) => raw.replaceAll(RegExp(r'\D'), '');
+
+  static String _normalizePerson(String raw) => raw
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'\s+'), ' ');
+
+  bool _belongsToAccount(
+    Map<String, dynamic> row, {
+    int? userId,
+    String? accountName,
+    String? accountPhone,
+    String? accountEmail,
+    String? accountUsername,
+  }) {
+    final hasIdentity = (userId != null && userId > 0) ||
+        (accountName?.trim().isNotEmpty ?? false) ||
+        (accountPhone?.trim().isNotEmpty ?? false) ||
+        (accountEmail?.trim().isNotEmpty ?? false) ||
+        (accountUsername?.trim().isNotEmpty ?? false);
+    if (!hasIdentity) return false;
+
+    final ticketNo = row['ticket_no']?.toString().trim() ?? '';
+    if (ticketNo.isNotEmpty && _submittedKomplainNos.contains(ticketNo)) {
+      return true;
+    }
+
+    final rowUid = int.tryParse('${row['user_id'] ?? row['created_by']}') ?? 0;
+    if (userId != null && userId > 0 && rowUid > 0 && rowUid == userId) {
+      return true;
+    }
+
+    final myPhone = _digitsOnly(accountPhone ?? '');
+    if (myPhone.length >= 8) {
+      final rowPhone = _digitsOnly(
+        (row['no_telepon'] ?? row['no_telpon'] ?? row['telephone'] ?? '')
+            .toString(),
+      );
+      if (rowPhone.length >= 8 &&
+          (rowPhone == myPhone ||
+              rowPhone.substring(rowPhone.length - 8) ==
+                  myPhone.substring(myPhone.length - 8))) {
+        return true;
+      }
+    }
+
+    final myEmail = (accountEmail ?? '').trim().toLowerCase();
+    if (myEmail.isNotEmpty) {
+      final rowEmail = (row['email'] ?? '').toString().trim().toLowerCase();
+      if (rowEmail.isNotEmpty && rowEmail == myEmail) return true;
+    }
+
+    final myName = _normalizePerson(accountName ?? '');
+    final myUser = _normalizePerson(accountUsername ?? '');
+    final rowPic = _normalizePerson(
+      (row['pic'] ?? row['pelapor'] ?? '').toString(),
+    );
+    if (rowPic.isNotEmpty) {
+      if (myName.isNotEmpty && rowPic == myName) return true;
+      if (myUser.isNotEmpty && rowPic == myUser) return true;
+    }
+
+    return false;
+  }
 
   static const Duration _optionsCacheTtl = Duration(minutes: 15);
 
-  /// Ambil pilihan form: unit kerja, tipe permintaan, ruangan, status (cache 15 menit).
+  List<dynamic> _extractList(dynamic data) {
+    if (data is List) return data;
+    if (data is Map) {
+      final nested = data['data'] ?? data['items'] ?? data['list'];
+      if (nested is List) return nested;
+    }
+    return const [];
+  }
+
+  Future<List<dynamic>> _fetchMasterList(
+    String path, {
+    Map<String, dynamic>? query,
+  }) async {
+    try {
+      final res = await _api.get(path, query: query);
+      return _extractList(res['data']);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Ambil pilihan form dari endpoint `/master/*` resmi server (cache 15 menit).
   Future<FormOptions> getOptions({bool forceRefresh = false}) async {
     final now = DateTime.now();
     if (!forceRefresh &&
@@ -26,36 +114,236 @@ class TicketRepository {
         now.difference(_optionsCachedAt!) < _optionsCacheTtl) {
       return _cachedOptions!;
     }
-    final res = await _api.get('options');
+    final results = await Future.wait<List<dynamic>>([
+      _fetchMasterList('master/unit-kerja-permintaan'),
+      _fetchMasterList('master/unit-kerja'),
+      _fetchMasterList('master/ruangan'),
+      _fetchMasterList('master/status-komplain'),
+      _fetchMasterList('master/status-permintaan'),
+      _fetchMasterList('master/teknisi'),
+    ]);
+    final units = results[0].isNotEmpty ? results[0] : results[1];
     final parsed = FormOptions(
-      raw: res['data'] as Map<String, dynamic>? ?? {},
+      raw: {
+        'units': units,
+        'units_smart': results[1],
+        'ruangans': results[2],
+        'statuses': results[3],
+        'permintaan_statuses': results[4],
+        'teknisi': results[5],
+        'tipes': const <String>[],
+      },
     );
     _cachedOptions = parsed;
     _optionsCachedAt = now;
     return parsed;
   }
 
+  Future<List<Map<String, dynamic>>> getMasterUnitKerja() async {
+    final rows = await _fetchMasterList('master/unit-kerja');
+    return rows
+        .map((e) => e is Map ? Map<String, dynamic>.from(e) : {'name': '$e'})
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getMasterUnitKerjaPermintaan() async {
+    final rows = await _fetchMasterList('master/unit-kerja-permintaan');
+    return rows
+        .map((e) => e is Map ? Map<String, dynamic>.from(e) : {'name': '$e'})
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getMasterRuangan() async {
+    final rows = await _fetchMasterList('master/ruangan');
+    return rows
+        .map((e) => e is Map ? Map<String, dynamic>.from(e) : {'name': '$e'})
+        .toList();
+  }
+
+  /// Ruangan dinamis berdasarkan unit kerja (SMART v1: `GET /master/ruangan-by-unit?unit=...`).
+  Future<List<String>> getRuanganByUnit(String unit) async {
+    final trimmed = unit.trim();
+    if (trimmed.isEmpty) return const [];
+    final rows = await _fetchMasterList(
+      'master/ruangan-by-unit',
+      query: {'unit': trimmed},
+    );
+    return rows
+        .map((e) {
+          if (e is Map) {
+            return (e['name'] ?? e['nama'] ?? e['nama_ruangan'] ?? e['ruangan'] ?? '')
+                .toString()
+                .trim();
+          }
+          return e.toString().trim();
+        })
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  /// Pegawai dinamis berdasarkan unit kerja (SMART v1: `GET /master/pegawai-by-unit?unit=...`).
+  Future<List<String>> getPegawaiByUnit(String unit) async {
+    final trimmed = unit.trim();
+    if (trimmed.isEmpty) return const [];
+    final rows = await _fetchMasterList(
+      'master/pegawai-by-unit',
+      query: {'unit': trimmed},
+    );
+    return rows
+        .map((e) {
+          if (e is Map) {
+            return (e['name'] ?? e['nama'] ?? e['nama_pegawai'] ?? '')
+                .toString()
+                .trim();
+          }
+          return e.toString().trim();
+        })
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getMasterTeknisi() async {
+    final rows = await _fetchMasterList('master/teknisi');
+    return rows
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getStatusKomplain() async {
+    final rows = await _fetchMasterList('master/status-komplain');
+    return rows
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getStatusPermintaan() async {
+    final rows = await _fetchMasterList('master/status-permintaan');
+    return rows
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   Future<DashboardData> getDashboard({
     String? tanggalAwal,
     String? tanggalAkhir,
+    int? userId,
+    String? accountName,
+    String? accountPhone,
+    String? accountEmail,
+    String? accountUsername,
   }) async {
     final query = <String, String>{};
     if (tanggalAwal != null) query['tanggal_awal'] = tanggalAwal;
     if (tanggalAkhir != null) query['tanggal_akhir'] = tanggalAkhir;
 
-    final res = await _api.get(
-      'dashboard',
+    final komplainRes = await _api.get(
+      'komplain',
       query: query.isEmpty ? null : query,
     );
-    return DashboardData(raw: res['data'] as Map<String, dynamic>? ?? {});
-  }
-
-  Future<List<Map<String, dynamic>>> getActiveAnnouncements() async {
-    final res = await _api.get('announcements/active');
-    return (res['data'] as List? ?? [])
+    final allKomplains = _extractList(komplainRes['data'])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+    final scopedToUser = (userId != null && userId > 0) ||
+        (accountName?.trim().isNotEmpty ?? false) ||
+        (accountPhone?.trim().isNotEmpty ?? false) ||
+        (accountEmail?.trim().isNotEmpty ?? false);
+    final komplains = scopedToUser
+        ? allKomplains
+            .where(
+              (r) => _belongsToAccount(
+                r,
+                userId: userId,
+                accountName: accountName,
+                accountPhone: accountPhone,
+                accountEmail: accountEmail,
+                accountUsername: accountUsername,
+              ),
+            )
+            .toList()
+        : allKomplains;
+    final komplainMeta = komplainRes['meta'] is Map
+        ? Map<String, dynamic>.from(komplainRes['meta'] as Map)
+        : const <String, dynamic>{};
+    final komplainTotal = scopedToUser
+        ? komplains.length
+        : (int.tryParse('${komplainMeta['total']}') ?? komplains.length);
+
+    var permintaans = <Map<String, dynamic>>[];
+    var permintaanTotal = 0;
+    try {
+      final permRes = await _api.get('admin/permintaan');
+      final allPerms = _extractList(permRes['data'])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      permintaans = scopedToUser
+          ? allPerms
+              .where(
+                (r) => _belongsToAccount(
+                  r,
+                  userId: userId,
+                  accountName: accountName,
+                  accountPhone: accountPhone,
+                  accountEmail: accountEmail,
+                  accountUsername: accountUsername,
+                ),
+              )
+              .toList()
+          : allPerms;
+      final permMeta = permRes['meta'] is Map
+          ? Map<String, dynamic>.from(permRes['meta'] as Map)
+          : const <String, dynamic>{};
+      permintaanTotal = scopedToUser
+          ? permintaans.length
+          : (int.tryParse('${permMeta['total']}') ?? permintaans.length);
+    } catch (_) {
+      // Server 8002 tidak menyediakan GET /permintaan publik; pakai tracking sesi
+      // untuk permintaan yang baru diajukan oleh unit.
+      permintaans = List<Map<String, dynamic>>.from(_submittedPermintaans);
+      permintaanTotal = permintaans.length;
+    }
+
+    int countBy(Set<int> ids) => komplains
+        .where((r) => ids.contains(int.tryParse('${r['status_id']}') ?? 0))
+        .length;
+
+    return DashboardData(
+      raw: {
+        'summary': {
+          'komplain_total': komplainTotal,
+          'permintaan_total': permintaanTotal,
+          'total': komplainTotal + permintaanTotal,
+          'dibuat': countBy({1}),
+          'ditugaskan': countBy({8}),
+          'proses': countBy({2}),
+          'pending': countBy({3}),
+          'menunggu_ulasan': countBy({4, 6}),
+          'selesai': countBy({4, 6, 7}),
+          'batal': countBy({5}),
+        },
+        'total': komplainTotal,
+        'dibuat': countBy({1}),
+        'ditugaskan': countBy({8}),
+        'proses': countBy({2}),
+        'pending': countBy({3}),
+        'menunggu_ulasan': countBy({4, 6}),
+        'selesai': countBy({4, 6, 7}),
+        'batal': countBy({5}),
+        'latest_komplains': komplains.take(10).toList(),
+        'latest_permintaans': permintaans.take(10).toList(),
+        'komplains': komplains,
+        'tickets': komplains,
+      },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getActiveAnnouncements() async {
+    // Endpoint `/announcements/active` belum tersedia di server 8002.
+    return const [];
   }
 
   Future<List<Map<String, dynamic>>> getPublicAplikasi({String? search}) async {
@@ -63,14 +351,29 @@ class TicketRepository {
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();
     }
-    final res = await _api.get(
-      'aplikasi',
-      query: query.isEmpty ? null : query,
-    );
+    final res = await _api.get('aplikasi', query: query.isEmpty ? null : query);
     return (res['data'] as List? ?? [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+  }
+
+  // Profil menyimpan ID, tetapi tiket SIMRS menyimpan nama.
+  Future<String> roomName(String value) => _locationName('ruangan', value);
+
+  Future<String> _locationName(String endpoint, String value) async {
+    final id = value.trim();
+    if (int.tryParse(id) == null) return id;
+    final response = await _api.get(endpoint);
+    for (final row
+        in (response['data'] as List? ?? const []).whereType<Map>()) {
+      final name = row['name']?.toString().trim() ?? '';
+      if (row['id']?.toString() == id && name.isNotEmpty) return name;
+    }
+    throw ApiException(
+      0,
+      'Data $endpoint tidak ditemukan. Periksa profil Anda.',
+    );
   }
 
   Future<TicketResult> submitPermintaan({
@@ -81,26 +384,16 @@ class TicketRepository {
     required String email,
     required String noTelpon,
     required String keterangan,
-  }) async {
-    final payload = <String, dynamic>{
-      'unit_kerja': unitKerja,
-      'permintaan': permintaan,
-      'pic': pic,
-      'email': email,
-      'no_telpon': noTelpon,
-      'keterangan': keterangan,
-    };
-    if (unitKerja == 'Lainnya' && unitKerjaLainnya != null) {
-      payload['unit_kerja_lainnya'] = unitKerjaLainnya;
-    }
-
-    final res = await _api.postJson('permintaan', payload);
-    final data = res['data'] as Map<String, dynamic>;
-    return TicketResult(
-      ticketNo: data['ticket_no']?.toString() ?? '',
-      message: res['message']?.toString() ?? 'Permintaan berhasil dikirim.',
-    );
-  }
+  }) => submitPermintaanWithFiles(
+    unitKerja: unitKerja,
+    unitKerjaLainnya: unitKerjaLainnya,
+    permintaan: permintaan,
+    pic: pic,
+    email: email,
+    noTelpon: noTelpon,
+    keterangan: keterangan,
+    files: const [],
+  );
 
   Future<TicketResult> submitPermintaanWithFiles({
     required String unitKerja,
@@ -126,7 +419,7 @@ class TicketRepository {
     }
 
     final fields = <String, dynamic>{
-      'unit_kerja': unitKerja,
+      'unit_kerja': await _locationName('unit-kerja', unitKerja),
       'permintaan': permintaan,
       'pic': pic,
       'email': email,
@@ -138,20 +431,21 @@ class TicketRepository {
     }
 
     final multipartFiles = <MapEntry<String, MultipartFile>>[];
+    const uploadKey = 'file_upload[]';
     for (final file in files) {
       final path = file.path;
       final bytes = file.bytes;
       if (path != null) {
         multipartFiles.add(
           MapEntry(
-            'file_upload[]',
+            uploadKey,
             await MultipartFile.fromFile(path, filename: file.name),
           ),
         );
       } else if (bytes != null) {
         multipartFiles.add(
           MapEntry(
-            'file_upload[]',
+            uploadKey,
             MultipartFile.fromBytes(bytes, filename: file.name),
           ),
         );
@@ -168,9 +462,22 @@ class TicketRepository {
       cancelToken: cancelToken,
     );
     final data = decoded['data'] as Map<String, dynamic>;
+    final ticketNo = data['ticket_no']?.toString() ?? '';
+    if (ticketNo.isNotEmpty) {
+      _submittedPermintaans.insert(0, {
+        'ticket_no': ticketNo,
+        'permintaan': permintaan,
+        'unit_kerja': fields['unit_kerja'] ?? unitKerja,
+        'pic': pic,
+        'status_id': 1,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    }
     return TicketResult(
-      ticketNo: data['ticket_no']?.toString() ?? '',
-      message: decoded['message']?.toString() ?? 'Permintaan berhasil dikirim.',
+      ticketNo: ticketNo,
+      message:
+          (decoded['msg'] ?? decoded['message'])?.toString() ??
+          'Permintaan berhasil dikirim.',
     );
   }
 
@@ -180,7 +487,7 @@ class TicketRepository {
     );
     final data = res['data'] as Map<String, dynamic>;
     return TicketDetail(
-      detail: Map<String, dynamic>.from(data['detail'] as Map? ?? {}),
+      detail: Map<String, dynamic>.from(data['detail'] as Map? ?? data),
       history: (data['history'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),
@@ -198,29 +505,23 @@ class TicketRepository {
     required String kerusakan,
     required String keterangan,
   }) async {
-    final res = await _api.postJson('komplain', {
-      'jenis_pelapor': 'internal',
-      'unit_kerja_internal': unitKerjaInternal,
-      'pic_internal': picInternal,
-      'permintaan': permintaan,
-      'no_telepon': noTelepon,
-      if (extension != null && extension.isNotEmpty) 'extension': extension,
-      if (ruangan != null && ruangan.trim().isNotEmpty)
-        'ruangan': ruangan.trim(),
-      if (qrPayload != null && qrPayload.trim().isNotEmpty)
-        'qr_payload': qrPayload.trim(),
-      'kerusakan': kerusakan,
-      'keterangan': keterangan,
-    });
-    final data = res['data'] as Map<String, dynamic>;
-    return TicketResult(
-      ticketNo: data['ticket_no']?.toString() ?? '',
-      message: res['message']?.toString() ?? 'Komplain berhasil dikirim.',
+    return _submitKomplain(
+      unit: unitKerjaInternal.isEmpty ? 'Lainnya' : unitKerjaInternal,
+      lainnya: unitKerjaInternal.isEmpty ? await roomName(ruangan ?? '') : null,
+      pic: picInternal,
+      permintaan: permintaan,
+      noTelepon: noTelepon,
+      extension: extension,
+      ruangan: ruangan,
+      qrPayload: qrPayload,
+      kerusakan: kerusakan,
+      keterangan: keterangan,
     );
   }
 
   Future<TicketResult> submitKomplainEksternal({
     required String lokasiExternal,
+    String? unitExternal,
     required String picEksternal,
     required String permintaan,
     required String noTelepon,
@@ -230,24 +531,58 @@ class TicketRepository {
     required String kerusakan,
     required String keterangan,
   }) async {
+    final hasUnit = unitExternal?.trim().isNotEmpty == true;
+    return _submitKomplain(
+      unit: hasUnit ? unitExternal! : 'Lainnya',
+      lainnya: hasUnit ? null : await roomName(lokasiExternal),
+      pic: picEksternal,
+      permintaan: permintaan,
+      noTelepon: noTelepon,
+      extension: extension,
+      ruangan: ruangan ?? (hasUnit ? lokasiExternal : null),
+      qrPayload: qrPayload,
+      kerusakan: kerusakan,
+      keterangan: keterangan,
+    );
+  }
+
+  Future<TicketResult> _submitKomplain({
+    required String unit,
+    String? lainnya,
+    required String pic,
+    required String permintaan,
+    required String noTelepon,
+    String? extension,
+    String? ruangan,
+    String? qrPayload,
+    required String kerusakan,
+    required String keterangan,
+  }) async {
     final res = await _api.postJson('komplain', {
-      'jenis_pelapor': 'external',
-      'lokasi_external': lokasiExternal,
-      'pic_eksternal': picEksternal,
+      'unit_kerja': await _locationName('unit-kerja', unit),
+      if (lainnya != null) 'unit_kerja_lainnya': lainnya,
+      'pic': pic,
+      'permintaan_komplain': permintaan,
       'permintaan': permintaan,
       'no_telepon': noTelepon,
       if (extension != null && extension.isNotEmpty) 'extension': extension,
       if (ruangan != null && ruangan.trim().isNotEmpty)
-        'ruangan': ruangan.trim(),
+        'ruangan': await _locationName('ruangan', ruangan),
       if (qrPayload != null && qrPayload.trim().isNotEmpty)
         'qr_payload': qrPayload.trim(),
       'kerusakan': kerusakan,
       'keterangan': keterangan,
     });
     final data = res['data'] as Map<String, dynamic>;
+    final ticketNo = data['ticket_no']?.toString() ?? '';
+    if (ticketNo.isNotEmpty) {
+      _submittedKomplainNos.add(ticketNo);
+    }
     return TicketResult(
-      ticketNo: data['ticket_no']?.toString() ?? '',
-      message: res['message']?.toString() ?? 'Komplain berhasil dikirim.',
+      ticketNo: ticketNo,
+      message:
+          (res['msg'] ?? res['message'])?.toString() ??
+          'Komplain berhasil dikirim.',
     );
   }
 
@@ -295,31 +630,90 @@ class TicketRepository {
       'komplain/status/${Uri.encodeComponent(ticketNo)}',
     );
     final data = res['data'] as Map<String, dynamic>;
+    final detail = Map<String, dynamic>.from(data['detail'] as Map? ?? data);
+    if (data['teknisi'] != null && detail['teknisi'] == null) {
+      detail['teknisi'] = data['teknisi'];
+    }
     return TicketDetail(
-      detail: Map<String, dynamic>.from(data['detail'] as Map? ?? {}),
+      detail: detail,
       history: (data['history'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),
     );
   }
 
+  Future<int> _complaintId(String ticketNo, Object? id) async {
+    final known = int.tryParse('$id');
+    if (known != null && known > 0) return known;
+    final detail = (await getKomplainStatus(ticketNo)).detail;
+    final resolved = int.tryParse('${detail['komplain_id'] ?? detail['id']}');
+    if (resolved == null || resolved <= 0) {
+      throw const ApiException(0, 'ID komplain tidak tersedia dari server.');
+    }
+    return resolved;
+  }
+
+  Future<String> getKeteranganKomplain(String ticketNo, {Object? id}) async {
+    final key = await _complaintId(ticketNo, id);
+    final res = await _api.get('komplain/$key/keterangan');
+    final data = res['data'];
+    return (data is Map ? data['keterangan'] : data)?.toString() ?? '';
+  }
+
+  static const Map<int, String> _ratingKategoriByStar = {
+    1: 'Sangat Buruk',
+    2: 'Buruk',
+    3: 'Cukup',
+    4: 'Baik',
+    5: 'Baik Sekali',
+  };
+
+  static const Set<String> _validUlasanKategoris = {
+    'Sangat Buruk',
+    'Buruk',
+    'Cukup',
+    'Baik',
+    'Baik Sekali',
+  };
+
   Future<bool> submitUlasan({
     required String ticketNo,
+    Object? komplainId,
     required int rating,
     required String ulasanKategori,
     List<String>? ulasanKategoris,
     String? ulasan,
   }) async {
+    final clampedStar = rating.clamp(1, 5);
+    final rawCat = ulasanKategori.trim();
+    final serverKategori = _validUlasanKategoris.contains(rawCat)
+        ? rawCat
+        : (_ratingKategoriByStar[clampedStar] ?? 'Baik');
+
+    final extraTags = (ulasanKategoris != null && ulasanKategoris.isNotEmpty)
+        ? ulasanKategoris
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty && !_validUlasanKategoris.contains(e))
+            .toList()
+        : (rawCat.isNotEmpty && !_validUlasanKategoris.contains(rawCat)
+            ? [rawCat]
+            : const <String>[]);
+
+    final trimmedNote = ulasan?.trim() ?? '';
+    final combinedNote = extraTags.isEmpty
+        ? trimmedNote
+        : trimmedNote.isEmpty
+            ? '[${extraTags.join(', ')}]'
+            : '[${extraTags.join(', ')}] $trimmedNote';
+
     final payload = <String, dynamic>{
-      'rating': rating,
-      'ulasan_kategori': ulasanKategori,
-      if (ulasanKategoris != null && ulasanKategoris.isNotEmpty)
-        'ulasan_kategoris': ulasanKategoris,
+      'rating': clampedStar,
+      'ulasan_kategori': serverKategori,
+      if (combinedNote.isNotEmpty) 'ulasan': combinedNote,
     };
-    if (ulasan != null && ulasan.isNotEmpty) payload['ulasan'] = ulasan;
 
     await _api.postJson(
-      'komplain/${Uri.encodeComponent(ticketNo)}/ulasan',
+      'komplain/${await _complaintId(ticketNo, komplainId)}/ulasan',
       payload,
     );
     return true;
@@ -329,11 +723,12 @@ class TicketRepository {
   /// komplain berstatus Dibuat (1) dengan verifikasi 4 digit terakhir No. HP.
   Future<Map<String, dynamic>> userCompleteKomplain({
     required String ticketNo,
+    Object? komplainId,
     required String validasiNohp,
     required String keteranganSelesai,
   }) async {
     final res = await _api.postJson(
-      'komplain/${Uri.encodeComponent(ticketNo)}/selesai-user',
+      'komplain/${await _complaintId(ticketNo, komplainId)}/selesai',
       {
         'validasi_nohp': validasiNohp.trim(),
         'keterangan_selesai': keteranganSelesai.trim(),
@@ -342,24 +737,181 @@ class TicketRepository {
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
+  /// User membatalkan sendiri komplainnya (`POST /komplain/{id}/batal`,
+  /// status 1/3/8, verifikasi 4 digit terakhir No. HP & alasan).
+  Future<Map<String, dynamic>> userCancelKomplain({
+    required String ticketNo,
+    Object? komplainId,
+    required String validasiNohp,
+    required String keteranganBatal,
+  }) async {
+    final res = await _api.postJson(
+      'komplain/${await _complaintId(ticketNo, komplainId)}/batal',
+      {
+        'validasi_nohp': validasiNohp.trim(),
+        'keterangan_batal': keteranganBatal.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  Future<int> _permintaanId(String ticketNo, Object? id) async {
+    final known = int.tryParse('$id');
+    if (known != null && known > 0) return known;
+    final detail = (await getPermintaanStatus(ticketNo)).detail;
+    final resolved = int.tryParse('${detail['permintaan_id'] ?? detail['id']}');
+    if (resolved == null || resolved <= 0) {
+      throw const ApiException(0, 'ID permintaan tidak tersedia dari server.');
+    }
+    return resolved;
+  }
+
+  /// User membatalkan sendiri permintaannya (`POST /permintaan/{id}/batal`,
+  /// status 1/2, verifikasi 4 digit terakhir No. HP & alasan).
+  Future<Map<String, dynamic>> userCancelPermintaan({
+    required String ticketNo,
+    Object? permintaanId,
+    required String validasiNohp,
+    required String keterangan,
+  }) async {
+    final res = await _api.postJson(
+      'permintaan/${await _permintaanId(ticketNo, permintaanId)}/batal',
+      {
+        'validasi_nohp': validasiNohp.trim(),
+        'keterangan': keterangan.trim(),
+      },
+    );
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  static int _inferStatusId(Map<String, dynamic> row, {required bool isPermintaan}) {
+    final direct = int.tryParse('${row['status_id'] ?? row['status_form']}');
+    if (direct != null && direct > 0) return direct;
+    final rawStatus = row['status'] is Map
+        ? (row['status']['name'] ?? row['status']['nama'] ?? '').toString()
+        : (row['display_status'] ?? row['status'] ?? row['status_name'] ?? '')
+            .toString();
+    final st = rawStatus.trim().toLowerCase();
+    if (st.isEmpty) return 1;
+    if (st.contains('batal') || st.contains('tolak')) return 5;
+    if (st.contains('sudah dinilai') || st.contains('dinilai')) return 7;
+    if (st.contains('menunggu ulasan') || st.contains('ulasan')) return 6;
+    if (st.contains('selesai')) return isPermintaan ? 3 : 4;
+    if (st.contains('pending')) return 3;
+    if (st.contains('tugas') || st.contains('assign')) return 8;
+    if (st.contains('proses')) return 2;
+    if (st.contains('buat') || st.contains('baru') || st.contains('open')) {
+      return 1;
+    }
+    return 0;
+  }
+
   Future<MyTicketsResult> getMyTickets({
     String? statusId,
     int page = 1,
+    int? userId,
+    String? accountName,
+    String? accountPhone,
+    String? accountEmail,
+    String? accountUsername,
   }) async {
-    final query = <String, dynamic>{
-      if (page > 1) 'page': page,
-    };
-    if (statusId != null) query['status_id'] = statusId;
+    final query = <String, dynamic>{if (page > 1) 'page': page};
+    if (statusId != null && statusId.isNotEmpty) query['status_id'] = statusId;
 
-    final res = await _api.get('my/tickets', query: query);
-    final data = res['data'] as Map<String, dynamic>? ?? {};
+    final res = await _api.get('komplain', query: query);
+    final komplains = _extractList(res['data'])
+        .whereType<Map>()
+        .map((raw) {
+          final t = Map<String, dynamic>.from(raw);
+          final sid = _inferStatusId(t, isPermintaan: false);
+          final rated = (num.tryParse('${t['rating']}') ?? 0) > 0;
+          t['jenis'] = 'Komplain';
+          if (sid > 0) t['status_id'] = sid;
+          t['can_review'] = (sid == 4 || sid == 6) && !rated;
+          t['can_user_complete'] = sid == 1;
+          return t;
+        })
+        .where(
+          (t) => _belongsToAccount(
+            t,
+            userId: userId,
+            accountName: accountName,
+            accountPhone: accountPhone,
+            accountEmail: accountEmail,
+            accountUsername: accountUsername,
+          ),
+        )
+        .toList();
+
+    final permintaanByNo = <String, Map<String, dynamic>>{};
+    if (page == 1) {
+      try {
+        final permRes = await _api.get('admin/permintaan');
+        for (final raw in _extractList(permRes['data']).whereType<Map>()) {
+          final p = Map<String, dynamic>.from(raw);
+          final no = p['ticket_no']?.toString().trim() ?? '';
+          if (no.isEmpty) continue;
+          if (!_belongsToAccount(
+            p,
+            userId: userId,
+            accountName: accountName,
+            accountPhone: accountPhone,
+            accountEmail: accountEmail,
+            accountUsername: accountUsername,
+          )) {
+            continue;
+          }
+          final sid = _inferStatusId(p, isPermintaan: true);
+          p['jenis'] = 'Permintaan';
+          if (sid > 0) p['status_id'] = sid;
+          permintaanByNo[no] = p;
+        }
+      } catch (_) {
+        // Fallback ke permintaan yang diajukan pada sesi ini jika GET /admin/permintaan 403.
+      }
+      for (final local in _submittedPermintaans) {
+        final no = local['ticket_no']?.toString().trim() ?? '';
+        if (no.isNotEmpty && !permintaanByNo.containsKey(no)) {
+          permintaanByNo[no] = {
+            ...local,
+            'jenis': 'Permintaan',
+            'status_id': _inferStatusId(local, isPermintaan: true),
+          };
+        }
+      }
+    }
+
+    final permintaans = permintaanByNo.values.toList();
+    final tickets = <Map<String, dynamic>>[...komplains, ...permintaans];
+    tickets.sort((a, b) {
+      final da = DateTime.tryParse('${a['created_at'] ?? ''}');
+      final db = DateTime.tryParse('${b['created_at'] ?? ''}');
+      if (da != null && db != null) return db.compareTo(da);
+      return 0;
+    });
+
+    final needsRating = komplains.where((t) => t['can_review'] == true).length;
+    final ratedCount = komplains
+        .where((t) => (num.tryParse('${t['rating']}') ?? 0) > 0)
+        .length;
+    final inProgress = tickets.where((t) {
+      final isPerm = t['jenis'] == 'Permintaan';
+      final sid = _inferStatusId(t, isPermintaan: isPerm);
+      return isPerm
+          ? (sid == 1 || sid == 2)
+          : (sid == 1 || sid == 2 || sid == 3 || sid == 8);
+    }).length;
 
     return MyTicketsResult(
-      tickets: (data['tickets'] as List? ?? [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList(),
-      summary: Map<String, dynamic>.from(data['summary'] as Map? ?? {}),
+      tickets: tickets,
+      summary: {
+        'total': tickets.length,
+        'komplain': komplains.length,
+        'permintaan': permintaans.length,
+        'needs_rating': needsRating,
+        'rated': ratedCount,
+        'in_progress': inProgress,
+      },
       meta: Map<String, dynamic>.from(res['meta'] as Map? ?? {}),
     );
   }

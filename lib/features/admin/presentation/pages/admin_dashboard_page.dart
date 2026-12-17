@@ -1,5 +1,10 @@
 import 'dart:async';
 
+import '../widgets/admin_request_list.dart';
+import '../widgets/complaint_report.dart';
+import '../widgets/technician_ranking_card.dart';
+import '../widgets/request_detail.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../widgets/history_email_button.dart';
@@ -12,6 +17,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/app/router/app_router.dart';
+import 'package:req_rsab/core/config/feature_flags.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/motion/glass_tab_transition.dart';
 import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
@@ -118,6 +124,9 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     logs: const [],
   );
 
+  String _ticketSection = 'Komplain';
+  bool get _showRequests => _ticketSection == 'Permintaan';
+  String _requestQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
   int _currentTabIndex = 0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
@@ -130,6 +139,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   int _slaAlertCount = 0;
 
   Future<void> _loadSlaAlertBadge() async {
+    if (!FeatureFlags.enableSlaAlerts) return;
     try {
       final data =
           await ref.read(apiServiceProvider).getAdminSlaAlerts(thresholdMinutes: 240);
@@ -429,13 +439,15 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   }
 
   Future<void> _showTindakLanjutSheet(AdminTicket ticket) async {
-    final adminState = ref.read(adminDashboardControllerProvider);
+    if (!ticket.canFollowUp) return;
+    final daftarTeknisi = await _controller.ensureTeknisiLoaded();
+    if (!mounted) return;
     final result = await showGlassBottomSheet<TindakLanjutResult>(
       context: context,
       builder: (_) => AdminTindakLanjutSheet(
         ticket: ticket,
         statusOptions: _statusOptions,
-        daftarTeknisi: adminState.daftarTeknisi,
+        daftarTeknisi: daftarTeknisi,
         prioritasOptions: _prioritasOptions,
       ),
     );
@@ -799,9 +811,18 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         ],
       ),
       content: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 420),
+        constraints: BoxConstraints(
+          maxHeight: isKomplain
+              ? 420
+              : (MediaQuery.sizeOf(context).height -
+                      MediaQuery.paddingOf(context).vertical - 240)
+                  .clamp(80.0, 520.0)
+                  .toDouble(),
+        ),
         child: SingleChildScrollView(
-          child: Column(
+          child: !isKomplain
+              ? RequestDetail(ticket: ticket, future: remoteDetailFuture, row: _buildDialogInfoRow)
+              : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -817,7 +838,14 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
               _buildDialogInfoRow('Tanggal Dibuat', ticket.tanggal),
               _buildDialogInfoRow('Prioritas', ticket.prioritas),
               _buildDialogInfoRow('Judul / Layanan', ticket.judul),
-              _buildDialogInfoRow('Keterangan', ticket.keterangan),
+              if (!isKomplain)
+                FutureBuilder<TicketDetail?>(
+                  future: remoteDetailFuture,
+                  builder: (_, snapshot) => _buildDialogInfoRow(
+                    'Keterangan',
+                    snapshot.data?.detail['keterangan']?.toString() ?? ticket.keterangan,
+                  ),
+                ),
               if (ticket.pendingNote != null &&
                   ticket.pendingNote!.trim().isNotEmpty)
                 _buildDialogInfoRow(
@@ -846,6 +874,10 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (isKomplain) ...[
+                        _buildDialogInfoRow(
+                          'Keterangan',
+                          remoteDetail?['keterangan']?.toString() ?? ticket.keterangan,
+                        ),
                         _buildAssignedTechniciansSection(
                           context,
                           ticket: ticket,
@@ -1123,13 +1155,13 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
           Expanded(
             child: GlassButton(
               variant: GlassButtonVariant.primary,
-              onPressed: ticket.isExpired
+              onPressed: !ticket.canFollowUp
                   ? null
                   : () {
                       Navigator.pop(context);
                       _showTindakLanjutSheet(ticket);
                     },
-              label: 'Tindak Lanjut',
+              label: isKomplain ? 'Tindak Lanjut' : 'Ubah Status',
             ),
           ),
         ],
@@ -1696,6 +1728,8 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       }
     }
 
+    _ticketSection = session.isAdmin && target?.jenis == 'Permintaan' ? 'Permintaan' : 'Komplain';
+    _requestQuery = _showRequests ? ticketNo : '';
     String tab;
     if (target == null) {
       tab = session.isAdmin ? 'semua' : 'proses';
@@ -1711,14 +1745,17 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
     _controller.resetFilters();
     _controller.setKomplainTab(tab);
-    _searchController.text = ticketNo;
-    _controller.setSearchQuery(ticketNo);
+    _searchController.text = _showRequests ? '' : ticketNo;
+    _controller.setSearchQuery(_searchController.text);
     _selectSection(AdminSection.listPermintaan);
   }
 
   void _openFilteredTicketsFromStat(String statusFilter) {
     LiquidHaptics.selection();
     final session = ref.read(authSessionProvider);
+    _ticketSection = 'Komplain';
+    _searchController.clear();
+    _controller.resetFilters();
     final normalized = statusFilter.trim().toLowerCase();
     switch (normalized) {
       case 'dibuat':
@@ -1729,7 +1766,9 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         break;
       case 'proses':
       case 'pending':
-        _controller.setKomplainTab('proses');
+        _controller.setKomplainTab(session.isAdmin
+            ? (normalized == 'pending' ? 'histori' : 'semua')
+            : 'proses');
         _controller.setStatusFilter(statusFilter);
         break;
       case 'menunggu rating':
@@ -1765,10 +1804,14 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     _syncPollingTimer();
   }
 
-  Future<void> _handleCancelSmartQuery(String mode, String label) async {
+  Future<void> _handleCancelSmartQuery(
+    String mode,
+    String label, {
+    int? pid,
+  }) async {
     LiquidHaptics.tap();
     try {
-      final res = await _controller.cancelSmartQuery(mode);
+      final res = await _controller.cancelSmartQuery(mode, pid: pid);
       if (!mounted) return;
       final count = res['canceled_count'] ?? 0;
       showGlassSnackBar(
@@ -1827,13 +1870,17 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   Future<void> _handleSerenicEncounterAction(
     String noRegistrasi, {
     required bool isUpdate,
+    String? noteRujukan,
   }) async {
     LiquidHaptics.tap();
     final api = ref.read(apiServiceProvider);
     final label = isUpdate ? 'Update Encounter' : 'Post Encounter';
     try {
       final res = isUpdate
-          ? await api.updateAdminSerenicEncounter([noRegistrasi])
+          ? await api.updateAdminSerenicEncounterById(
+              encounter: noRegistrasi,
+              noteRujukan: noteRujukan,
+            )
           : await api.postAdminSerenicEncounter([noRegistrasi]);
       if (!mounted) return;
       showGlassSnackBar(
@@ -2176,7 +2223,13 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     final adminState = ref.watch(adminDashboardControllerProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
-    final filtered = adminState.filteredTickets;
+    final isAdmin = ref.watch(authSessionProvider).isAdmin;
+    final complaints = isAdmin
+        ? adminState.copyWith(
+            adminQueue: true,
+            tickets: adminState.tickets.where((t) => t.jenis == 'Komplain').toList(),
+          )
+        : adminState;
     final openFollowUpCount = adminState.openFollowUpCount;
 
     final navItems = [
@@ -2188,7 +2241,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       AppGlassNavItem(
         icon: Icons.assignment_outlined,
         selectedIcon: Icons.assignment_rounded,
-        label: 'Permintaan',
+        label: isAdmin ? 'Daftar Tiket' : 'Permintaan',
         badge: openFollowUpCount > 0 ? '$openFollowUpCount' : null,
       ),
       const AppGlassNavItem(
@@ -2211,7 +2264,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     final pageTitle = switch (_activeSection) {
       AdminSection.dashboardKomplain || AdminSection.laporanKomplain =>
         'Dashboard Komplain',
-      AdminSection.listPermintaan => 'Daftar Permintaan',
+      AdminSection.listPermintaan => isAdmin ? 'Daftar Tiket' : 'Daftar Permintaan',
       AdminSection.laporanRating => 'Laporan Rating',
       AdminSection.monitoringSmart => 'Monitoring Smart',
       AdminSection.monitoringSerenic => 'Monitoring Serenic',
@@ -2555,6 +2608,20 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     ),
                   ),
 
+                  if (isAdmin && _activeSection == AdminSection.listPermintaan) ...[
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, children: [
+                      for (final section in const ['Komplain', 'Permintaan', 'Laporan'])
+                        GlassChip(
+                          label: section,
+                          selected: _ticketSection == section,
+                          onSelected: (_) => setState(() {
+                            _ticketSection = section;
+                            _requestQuery = '';
+                          }),
+                        ),
+                    ]),
+                  ],
                   if (activeSubTabs != null) ...[
                     const SizedBox(height: 12),
                     Wrap(
@@ -2582,14 +2649,24 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                           ..._buildDashboardKomplainTab(
                             context,
                             isDark,
-                            adminState,
+                            complaints,
+                          )
+                        else if (_activeSection == AdminSection.listPermintaan &&
+                            isAdmin && _ticketSection == 'Laporan')
+                          const ComplaintReport()
+                        else if (_activeSection == AdminSection.listPermintaan && isAdmin && _showRequests)
+                          AdminRequestList(
+                            key: ValueKey(_requestQuery),
+                            initialQuery: _requestQuery,
+                            requests: adminState.tickets.where((t) => t.jenis == 'Permintaan').toList(),
+                            card: _buildTicketCard,
                           )
                         else if (_activeSection == AdminSection.listPermintaan)
                           ..._buildTicketsTab(
                             context,
                             isDark,
-                            adminState,
-                            filtered,
+                            complaints,
+                            complaints.filteredTickets,
                           )
                         else if (_activeSection == AdminSection.laporanRating)
                           const RatingReportPage(embedded: true)
@@ -2600,12 +2677,18 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             nowLabel: _formatNowTime(),
                             remoteData: adminState.remoteMonitoringSmart,
                             onCancelQuery: _handleCancelSmartQuery,
+                            onCancelPid: (pid) => _handleCancelSmartQuery(
+                              'pid',
+                              'Cancel PID $pid',
+                              pid: pid,
+                            ),
                           )
                         else if (_activeSection ==
                             AdminSection.monitoringSerenic)
                           AdminMonitoringSerenicSection(
                             unsentEncounters:
                                 adminState.remoteSerenicEncounters,
+                            serenicLogs: adminState.remoteSerenicLogs,
                             onSendAction: _handleSerenicSend,
                             onSearch: _controller.searchSerenicEncounters,
                             onPostEncounter: (noreg) =>
@@ -2613,10 +2696,11 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                               noreg,
                               isUpdate: false,
                             ),
-                            onUpdateEncounter: (noreg) =>
+                            onUpdateEncounterWithNote: (enc, note) =>
                                 _handleSerenicEncounterAction(
-                              noreg,
+                              enc,
                               isUpdate: true,
+                              noteRujukan: note,
                             ),
                           )
                         else if (_activeSection == AdminSection.masterUser)
@@ -2626,16 +2710,20 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                                 .where((u) => u != 'Semua Unit')
                                 .toList(),
                             remoteUsers: adminState.remoteUsers,
-                            onToggleActive: _confirmToggleUserActive,
-                            onResetPassword: (id, name, email) {
-                              showResetPasswordSheet(
-                                context,
-                                api: ref.read(apiServiceProvider),
-                                userId: id,
-                                userName: name,
-                                userEmail: email,
-                              );
-                            },
+                            onToggleActive: FeatureFlags.enableUserMutations
+                                ? _confirmToggleUserActive
+                                : null,
+                            onResetPassword: FeatureFlags.enableUserMutations
+                                ? (id, name, email) {
+                                    showResetPasswordSheet(
+                                      context,
+                                      api: ref.read(apiServiceProvider),
+                                      userId: id,
+                                      userName: name,
+                                      userEmail: email,
+                                    );
+                                  }
+                                : null,
                           )
                         else
                           AdminMasterAplikasiSection(
@@ -2948,46 +3036,36 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         child: AdminReliabilityToolsStrip(
           isDark: isDark,
           slaAlertCount: _slaAlertCount,
-          onOpenSlaAlerts: () {
-            LiquidHaptics.tap();
-            showSlaAlertsSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-              onEscalateTicket: (ticketNo) {
-                _searchController.text = ticketNo;
-                _controller.setSearchQuery(ticketNo);
-                _controller.setStatusFilter('Semua Status');
-                _selectSection(AdminSection.listPermintaan);
-              },
-            );
-          },
-          onOpenExportCsv: () {
-            LiquidHaptics.tap();
-            final m = adminState.appliedMonth;
-            final ym =
-                '${m.year}-${m.month.toString().padLeft(2, '0')}';
-            final activeKategori =
-                adminState.selectedKategoriFilter == 'Semua Kategori'
-                    ? null
-                    : adminState.selectedKategoriFilter;
-            showExportMonthlyReportSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-              bulan: ym,
-              bulanLabel: bulanLabel,
-              kategori: activeKategori,
-            );
-          },
-          onOpenImportExcel: () {
-            LiquidHaptics.tap();
-            showImportKomplainExcelSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-              onImported: () =>
-                  _controller.loadAdminData(showFeedback: false),
-            );
-          },
-          onOpenToolsBackdate: ref.watch(authSessionProvider).isAdmin
+          onOpenSlaAlerts: FeatureFlags.enableSlaAlerts
+              ? () {
+                  LiquidHaptics.tap();
+                  showSlaAlertsSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                    onEscalateTicket: (ticketNo) {
+                      _ticketSection = 'Komplain';
+                      _searchController.text = ticketNo;
+                      _controller.setSearchQuery(ticketNo);
+                      _controller.setStatusFilter('Semua Status');
+                      _selectSection(AdminSection.listPermintaan);
+                    },
+                  );
+                }
+              : null,
+          onOpenExportCsv: null,
+          onOpenImportExcel: FeatureFlags.enableImportKomplainExcel
+              ? () {
+                  LiquidHaptics.tap();
+                  showImportKomplainExcelSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                    onImported: () =>
+                        _controller.loadAdminData(showFeedback: false),
+                  );
+                }
+              : null,
+          onOpenToolsBackdate: (ref.watch(authSessionProvider).isAdmin &&
+                  !ref.watch(authSessionProvider).isTechnician)
               ? () {
                   LiquidHaptics.tap();
                   showToolsFinishBackdateSheet(
@@ -2998,40 +3076,57 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   );
                 }
               : null,
-          onOpenShiftTeknisi: () {
-            LiquidHaptics.tap();
-            showTeknisiShiftSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-            );
-          },
-          onOpenQrPetugas: ref.watch(authSessionProvider).isTechnician
+          onOpenShiftTeknisi: FeatureFlags.enableTeknisiShift
+              ? () {
+                  LiquidHaptics.tap();
+                  showTeknisiShiftSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                  );
+                }
+              : null,
+          onOpenQrPetugas: (FeatureFlags.enableQrFeatures &&
+                  ref.watch(authSessionProvider).isTechnician)
               ? () {
                   LiquidHaptics.tap();
                   context.push(AppRoutes.qrPetugas);
                 }
               : null,
-          onOpenQrRuangan: () {
-            LiquidHaptics.tap();
-            context.push(AppRoutes.qrRuangan);
-          },
-          onOpenBroadcast: () {
-            LiquidHaptics.tap();
-            showBroadcastManagerSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-            );
-          },
-          onOpenAuditLogs: () {
-            LiquidHaptics.tap();
-            showAuditLogsSheet(
-              context,
-              api: ref.read(apiServiceProvider),
-            );
-          },
+          onOpenQrRuangan: FeatureFlags.enableQrFeatures
+              ? () {
+                  LiquidHaptics.tap();
+                  context.push(AppRoutes.qrRuangan);
+                }
+              : null,
+          onOpenBroadcast: FeatureFlags.enableAnnouncements
+              ? () {
+                  LiquidHaptics.tap();
+                  showBroadcastManagerSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                  );
+                }
+              : null,
+          onOpenAuditLogs: FeatureFlags.enableAuditLogs
+              ? () {
+                  LiquidHaptics.tap();
+                  showAuditLogsSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                  );
+                }
+              : null,
         ),
       ),
 
+      const SizedBox(height: 18),
+
+      TechnicianRankingCard(
+        key: ValueKey(adminState.appliedMonth),
+        month: adminState.appliedMonth,
+        monthLabel: bulanLabel,
+        dashboard: adminState.remoteDashboard,
+      ),
       const SizedBox(height: 18),
 
       // Performa Teknisi - [Bulan Tahun]
@@ -3127,13 +3222,42 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                 },
               );
 
-              if (compact) {
+              final exportBtn = GlassButton(
+                variant: GlassButtonVariant.glass,
+                icon: Icons.file_download_outlined,
+                label: 'Export Excel',
+                onPressed: () {
+                  LiquidHaptics.tap();
+                  final m = adminState.appliedMonth;
+                  final ym =
+                      '${m.year}-${m.month.toString().padLeft(2, '0')}';
+                  final activeKategori =
+                      adminState.selectedKategoriFilter == 'Semua Kategori'
+                          ? null
+                          : adminState.selectedKategoriFilter;
+                  showExportMonthlyReportSheet(
+                    context,
+                    api: ref.read(apiServiceProvider),
+                    bulan: ym,
+                    bulanLabel: _formatMonthYear(m),
+                    kategori: activeKategori,
+                  );
+                },
+              );
+
+              if (compact || constraints.maxWidth < 460) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     picker,
                     const SizedBox(height: 10),
-                    applyBtn,
+                    Row(
+                      children: [
+                        Expanded(child: applyBtn),
+                        const SizedBox(width: 8),
+                        Expanded(child: exportBtn),
+                      ],
+                    ),
                   ],
                 );
               }
@@ -3143,6 +3267,8 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   Expanded(child: picker),
                   const SizedBox(width: 10),
                   applyBtn,
+                  const SizedBox(width: 8),
+                  exportBtn,
                 ],
               );
             },
@@ -3238,15 +3364,15 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         ),
       'ditugaskan' => (
           'Tiket Ditugaskan (${filtered.length})',
-          'Semua teknisi dapat lihat & gabung',
+          session.isAdmin ? 'Tugas saya hari ini' : 'Semua teknisi dapat lihat & gabung',
         ),
       'proses' => (
           'Tiket Berjalan (${filtered.length})',
-          'Semua teknisi dapat lihat & gabung',
+          session.isAdmin ? 'Tugas saya hari ini' : 'Semua teknisi dapat lihat & gabung',
         ),
       'histori' => (
-          'Riwayat Tugas Saya (${filtered.length})',
-          'Khusus tiket yang pernah Anda kerjakan',
+          session.isAdmin ? 'Histori komplain (${filtered.length})' : 'Riwayat Tugas Saya (${filtered.length})',
+          session.isAdmin ? 'Termasuk tiket pending' : 'Khusus tiket yang pernah Anda kerjakan',
         ),
       _ => (
           'Semua Tiket (${filtered.length})',
@@ -3258,7 +3384,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       'open' => 'Belum ada tiket baru yang menunggu penugasan',
       'ditugaskan' => 'Tidak ada tiket berstatus Ditugaskan',
       'proses' => 'Tidak ada tiket yang sedang berjalan',
-      'histori' => 'Belum ada riwayat tiket yang pernah Anda kerjakan',
+      'histori' => 'Belum ada riwayat tiket',
       _ => 'Tidak ada tiket sesuai filter',
     };
 

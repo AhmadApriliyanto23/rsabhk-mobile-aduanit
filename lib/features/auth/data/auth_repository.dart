@@ -114,6 +114,45 @@ class AuthRepository {
 
   final MobileApiClient _api;
 
+  LoginUserResult _parseLoginUser(
+    Map<String, dynamic> data, {
+    String fallbackName = '',
+    String fallbackUsername = '',
+    String fallbackEmail = '',
+  }) {
+    final user = data['user'] is Map
+        ? Map<String, dynamic>.from(data['user'] as Map)
+        : data;
+    final expiresRaw =
+        (data['expires_at'] ?? user['expires_at'])?.toString();
+    final rawProfile = data['profile'] ??
+        user['profile'] ??
+        (user.containsKey('telephone') || user.containsKey('ruangan')
+            ? user
+            : null);
+    final roleId = (user['role_id'] as num?)?.toInt() ?? 0;
+    final isTeknisi = (user['is_teknisi'] as num?)?.toInt() ?? 0;
+    final isAdmin = user['is_admin'] == true || roleId > 0;
+    return LoginUserResult(
+      id: (user['id'] as num?)?.toInt() ?? 0,
+      name: user['name']?.toString() ?? fallbackName,
+      username: user['username']?.toString() ?? fallbackUsername,
+      email: user['email']?.toString() ?? fallbackEmail,
+      roleId: roleId,
+      isTeknisi: isTeknisi,
+      isAdmin: isAdmin,
+      isOnDuty: user['is_on_duty'] == true,
+      profile: rawProfile is Map
+          ? UserProfile.fromJson(Map<String, dynamic>.from(rawProfile))
+          : null,
+      token: (data['token'] ?? user['token'])?.toString() ?? '',
+      expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
+      firebaseCustomToken:
+          (data['firebase_custom_token'] ?? user['firebase_custom_token'])
+              ?.toString(),
+    );
+  }
+
   Future<LoginUserResult> login({
     required String username,
     required String password,
@@ -123,25 +162,17 @@ class AuthRepository {
       'password': password,
     });
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
-    final expiresRaw = data['expires_at']?.toString();
-    final rawProfile = data['profile'] ??
-        (data.containsKey('telephone') ? data : null);
-    return LoginUserResult(
-      id: (data['id'] as num?)?.toInt() ?? 0,
-      name: data['name']?.toString() ?? username,
-      username: data['username']?.toString() ?? username,
-      email: data['email']?.toString() ?? '',
-      roleId: (data['role_id'] as num?)?.toInt() ?? 0,
-      isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
-      isAdmin: data['is_admin'] == true,
-      isOnDuty: data['is_on_duty'] == true,
-      profile: rawProfile is Map
-          ? UserProfile.fromJson(Map<String, dynamic>.from(rawProfile))
-          : null,
-      token: data['token']?.toString() ?? '',
-      expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
-      firebaseCustomToken: data['firebase_custom_token']?.toString(),
+    return _parseLoginUser(
+      data,
+      fallbackName: username,
+      fallbackUsername: username,
     );
+  }
+
+  Future<LoginUserResult> getMe() async {
+    final res = await _api.get('auth/me');
+    final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
+    return _parseLoginUser(data);
   }
 
   Future<LoginUserResult> register({
@@ -155,35 +186,32 @@ class AuthRepository {
     required String noTelepon,
     String? extension,
   }) async {
-    final res = await _api.postJson('register', {
+    final roomId = int.tryParse(ruangan.trim(), radix: 10);
+    if (roomId == null) {
+      throw const ApiException(422, 'Pilih ruangan yang valid.');
+    }
+    final ext = extension?.trim() ?? '';
+    final extensionNumber = int.tryParse(ext, radix: 10);
+    if (ext.isNotEmpty && extensionNumber == null) {
+      throw const ApiException(422, 'Nomor extension harus berupa angka.');
+    }
+
+    final res = await _api.postJson('auth/register', {
       'name': name,
       'username': username,
       'email': email,
       'password': password,
-      'jenis_pelapor': jenisPelapor,
       'unit_kerja': unitKerja,
-      'ruangan': ruangan,
-      'no_telepon': noTelepon,
-      if (extension != null && extension.isNotEmpty) 'extension': extension,
+      'ruangan': roomId,
+      'telephone': noTelepon,
+      if (extensionNumber != null) 'extension': extensionNumber,
     });
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
-    final expiresRaw = data['expires_at']?.toString();
-    final rawProfile = data['profile'];
-    return LoginUserResult(
-      id: (data['id'] as num?)?.toInt() ?? 0,
-      name: data['name']?.toString() ?? name,
-      username: data['username']?.toString() ?? username,
-      email: data['email']?.toString() ?? email,
-      roleId: (data['role_id'] as num?)?.toInt() ?? 0,
-      isTeknisi: (data['is_teknisi'] as num?)?.toInt() ?? 0,
-      isAdmin: data['is_admin'] == true,
-      isOnDuty: data['is_on_duty'] == true,
-      profile: rawProfile is Map
-          ? UserProfile.fromJson(Map<String, dynamic>.from(rawProfile))
-          : null,
-      token: data['token']?.toString() ?? '',
-      expiresAt: expiresRaw != null ? DateTime.tryParse(expiresRaw) : null,
-      firebaseCustomToken: data['firebase_custom_token']?.toString(),
+    return _parseLoginUser(
+      data,
+      fallbackName: name,
+      fallbackUsername: username,
+      fallbackEmail: email,
     );
   }
 
@@ -217,17 +245,32 @@ class AuthRepository {
     required String noTelepon,
     String? extension,
   }) async {
-    final fields = {
-      'name': name,
-      'jenis_pelapor': jenisPelapor,
-      'unit_kerja': unitKerja,
-      'ruangan': ruangan,
-      'telephone': noTelepon,
-      if (extension != null) 'extension': extension,
+    final trimmedRoom = ruangan.trim();
+    final roomId = trimmedRoom.isEmpty ? null : int.tryParse(trimmedRoom);
+    if (trimmedRoom.isNotEmpty && roomId == null) {
+      throw const ApiException(422, 'Pilih ruangan yang valid.');
+    }
+    final trimmedExt = extension?.trim() ?? '';
+    final extensionNumber =
+        trimmedExt.isEmpty ? null : int.tryParse(trimmedExt);
+    if (trimmedExt.isNotEmpty && extensionNumber == null) {
+      throw const ApiException(422, 'Nomor extension harus berupa angka.');
+    }
+
+    final payload = <String, dynamic>{
+      'name': name.trim(),
+      'unit_kerja': unitKerja.trim().isEmpty ? null : unitKerja.trim(),
+      'ruangan': roomId,
+      'telephone': noTelepon.trim().isEmpty ? null : noTelepon.trim(),
+      'extension': extensionNumber,
     };
-    final res = await _api.putJson('profile', fields);
+    final res = await _api.putJson('profile', payload);
     final data = Map<String, dynamic>.from(res['data'] as Map? ?? {});
-    return UserProfile.fromJson({...fields, ...data});
+    return UserProfile.fromJson({
+      ...payload,
+      'jenis_pelapor': jenisPelapor,
+      ...data,
+    });
   }
 
   /// Revoke token di server. [token] dapat dikirim eksplisit karena sesi lokal
@@ -235,7 +278,7 @@ class AuthRepository {
   Future<void> logout({String? token}) async {
     try {
       await _api.postJson(
-        'logout',
+        'auth/logout',
         const {},
         headers: (token == null || token.isEmpty)
             ? null

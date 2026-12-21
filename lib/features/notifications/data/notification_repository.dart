@@ -38,4 +38,20 @@ class NotificationRepository {
   Future<void> markAllRead() async {
     await _api.postJson('notifications/read-all', const {});
   }
+
+  /// Daftarkan token perangkat FCM ke backend Laravel (`POST /api/v1/fcm-token`).
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+  }) async {
+    await _api.postJson('fcm-token', {
+      'token': token,
+      'platform': platform,
+    });
+  }
+
+  /// Hapus token perangkat FCM saat logout (`DELETE /api/v1/fcm-token`).
+  Future<void> unregisterDeviceToken(String token) async {
+    await _api.deleteJson('fcm-token', data: {'token': token});
+  }
 }

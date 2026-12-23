@@ -50,124 +50,21 @@ class ProfileDropdown extends ConsumerWidget {
     required Map<String, String> options,
     required String? selectedKey,
   }) async {
-    final searchCtrl = TextEditingController();
+    FocusScope.of(context).unfocus();
     final entries = options.entries.toList()
       ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
 
-    final picked = await showModalBottomSheet<String>(
+    return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) {
-        final theme = Theme.of(ctx);
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final q = searchCtrl.text.trim().toLowerCase();
-            final filtered = q.isEmpty
-                ? entries
-                : entries
-                    .where((e) => e.value.toLowerCase().contains(q))
-                    .toList();
-
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  0,
-                  16,
-                  MediaQuery.of(ctx).viewInsets.bottom + 16,
-                ),
-                child: SizedBox(
-                  height: MediaQuery.of(ctx).size.height * 0.62,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Pilih ${label[0].toUpperCase()}${label.substring(1)}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: searchCtrl,
-                        autofocus: false,
-                        decoration: InputDecoration(
-                          hintText: 'Cari $label...',
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          suffixIcon: searchCtrl.text.isNotEmpty
-                              ? IconButton(
-                                  tooltip: 'Hapus pencarian',
-                                  icon: const Icon(Icons.close_rounded, size: 18),
-                                  onPressed: () {
-                                    searchCtrl.clear();
-                                    setModalState(() {});
-                                  },
-                                )
-                              : null,
-                        ),
-                        onChanged: (_) => setModalState(() {}),
-                      ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: filtered.isEmpty && !optional
-                            ? Center(
-                                child: Text(
-                                  'Tidak ada $label yang cocok.',
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                              )
-                            : ListView.builder(
-                                itemCount:
-                                    filtered.length + (optional && q.isEmpty ? 1 : 0),
-                                itemBuilder: (_, index) {
-                                  if (optional && q.isEmpty && index == 0) {
-                                    final isSelected =
-                                        selectedKey == null || selectedKey.isEmpty;
-                                    return ListTile(
-                                      dense: true,
-                                      title: Text('Tanpa $label'),
-                                      trailing: isSelected
-                                          ? Icon(
-                                              Icons.check_rounded,
-                                              color: theme.colorScheme.primary,
-                                            )
-                                          : null,
-                                      onTap: () => Navigator.pop(ctx, ''),
-                                    );
-                                  }
-                                  final entry = filtered[
-                                      index - (optional && q.isEmpty ? 1 : 0)];
-                                  final isSelected = selectedKey == entry.key;
-                                  return ListTile(
-                                    dense: true,
-                                    title: Text(
-                                      entry.value,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    trailing: isSelected
-                                        ? Icon(
-                                            Icons.check_rounded,
-                                            color: theme.colorScheme.primary,
-                                          )
-                                        : null,
-                                    onTap: () => Navigator.pop(ctx, entry.key),
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _SearchableOptionSheet(
+        label: label,
+        entries: entries,
+        selectedKey: selectedKey,
+        optional: optional,
+      ),
     );
-    searchCtrl.dispose();
-    return picked;
   }
 
   @override
@@ -260,6 +157,151 @@ class ProfileDropdown extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// StatefulWidget terpisah agar [TextEditingController] baru di-dispose
+/// setelah animasi penutupan bottom sheet benar-benar selesai (mencegah error
+/// `_dependents.isEmpty` saat keyboard masih aktif).
+class _SearchableOptionSheet extends StatefulWidget {
+  const _SearchableOptionSheet({
+    required this.label,
+    required this.entries,
+    required this.selectedKey,
+    required this.optional,
+  });
+
+  final String label;
+  final List<MapEntry<String, String>> entries;
+  final String? selectedKey;
+  final bool optional;
+
+  @override
+  State<_SearchableOptionSheet> createState() => _SearchableOptionSheetState();
+}
+
+class _SearchableOptionSheetState extends State<_SearchableOptionSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _selectAndClose(String value) {
+    FocusScope.of(context).unfocus();
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final q = _query.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? widget.entries
+        : widget.entries
+            .where((e) => e.value.toLowerCase().contains(q))
+            .toList();
+
+    final titleLabel = widget.label.isEmpty
+        ? 'Pilihan'
+        : '${widget.label[0].toUpperCase()}${widget.label.substring(1)}';
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.62,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Pilih $titleLabel',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _searchCtrl,
+                autofocus: false,
+                decoration: InputDecoration(
+                  hintText: 'Cari ${widget.label}...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                ),
+                onChanged: (val) => setState(() => _query = val),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: filtered.isEmpty && !widget.optional
+                    ? Center(
+                        child: Text(
+                          'Tidak ada ${widget.label} yang cocok.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: filtered.length +
+                            (widget.optional && q.isEmpty ? 1 : 0),
+                        itemBuilder: (_, index) {
+                          if (widget.optional && q.isEmpty && index == 0) {
+                            final isSelected = widget.selectedKey == null ||
+                                widget.selectedKey!.isEmpty;
+                            return ListTile(
+                              dense: true,
+                              title: Text('Tanpa ${widget.label}'),
+                              trailing: isSelected
+                                  ? Icon(
+                                      Icons.check_rounded,
+                                      color: theme.colorScheme.primary,
+                                    )
+                                  : null,
+                              onTap: () => _selectAndClose(''),
+                            );
+                          }
+                          final entry = filtered[
+                              index - (widget.optional && q.isEmpty ? 1 : 0)];
+                          final isSelected = widget.selectedKey == entry.key;
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              entry.value,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: isSelected
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    color: theme.colorScheme.primary,
+                                  )
+                                : null,
+                            onTap: () => _selectAndClose(entry.key),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

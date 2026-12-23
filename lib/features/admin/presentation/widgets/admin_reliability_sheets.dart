@@ -1282,8 +1282,11 @@ Future<void> showBroadcastManagerSheet(
     },
   );
 
-  titleCtrl.dispose();
-  msgCtrl.dispose();
+  FocusManager.instance.primaryFocus?.unfocus();
+  Future<void>.delayed(const Duration(milliseconds: 400), () {
+    titleCtrl.dispose();
+    msgCtrl.dispose();
+  });
 }
 
 // =========================================================================
@@ -1562,7 +1565,10 @@ Future<void> showResetPasswordSheet(
     },
   );
 
-  passCtrl.dispose();
+  FocusManager.instance.primaryFocus?.unfocus();
+  Future<void>.delayed(const Duration(milliseconds: 400), () {
+    passCtrl.dispose();
+  });
   if (ok == true && context.mounted) {
     showGlassSnackBar(
       context,

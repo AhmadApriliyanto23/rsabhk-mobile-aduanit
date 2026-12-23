@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -201,6 +202,9 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                   _label('Username Login'),
                   GlassTextFormField(
                     controller: _usernameCtrl,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(50),
+                    ],
                     decoration: const InputDecoration(
                       hintText: 'Contoh: farmasi_01 (tanpa spasi)',
                       prefixIcon: Icon(Icons.alternate_email_rounded),
@@ -208,8 +212,9 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                     validator: (v) {
                       final val = v?.trim() ?? '';
                       if (val.length < 3) return 'Username minimal 3 karakter';
-                      if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(val)) {
-                        return 'Hanya huruf, angka, _ atau -';
+                      if (val.length > 50) return 'Username maksimal 50 karakter';
+                      if (!RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(val)) {
+                        return 'Hanya huruf, angka, titik, _ atau -';
                       }
                       return null;
                     },
@@ -219,13 +224,17 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                   GlassTextFormField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(255),
+                    ],
                     decoration: const InputDecoration(
                       hintText: 'Contoh: farmasi@rsabhk.co.id',
                       prefixIcon: Icon(Icons.email_outlined),
                     ),
                     validator: (v) {
                       final val = v?.trim() ?? '';
-                      if (val.isEmpty || !val.contains('@')) {
+                      if (val.isEmpty ||
+                          !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(val)) {
                         return 'Masukkan email yang valid';
                       }
                       return null;
@@ -256,13 +265,19 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                   GlassTextFormField(
                     controller: _teleponCtrl,
                     keyboardType: TextInputType.phone,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(13),
+                    ],
                     decoration: const InputDecoration(
-                      hintText: 'Contoh: 081234567890',
+                      hintText: 'Contoh: 081234567890 (maks. 13 angka)',
                       prefixIcon: Icon(Icons.phone_outlined),
                     ),
                     validator: (v) {
                       final val = v?.trim() ?? '';
-                      if (val.length < 8) return 'No. telepon minimal 8 digit';
+                      if (val.isEmpty) return 'No. telepon wajib diisi';
+                      if (val.length < 8) return 'No. telepon minimal 8 angka';
+                      if (val.length > 13) return 'No. telepon maksimal 13 angka';
                       return null;
                     },
                   ),
@@ -271,6 +286,10 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                   GlassTextFormField(
                     controller: _extCtrl,
                     keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(9),
+                    ],
                     decoration: const InputDecoration(
                       hintText: 'Contoh: 1204 (isi 0 jika tidak ada)',
                       prefixIcon: Icon(Icons.dialpad_rounded),
@@ -293,7 +312,7 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                     controller: _passwordCtrl,
                     obscureText: _obscurePassword,
                     decoration: InputDecoration(
-                      hintText: 'Minimal 6 karakter',
+                      hintText: 'Minimal 8 karakter',
                       prefixIcon: const Icon(Icons.lock_outline_rounded),
                       suffixIcon: IconButton(
                         tooltip: _obscurePassword
@@ -309,8 +328,8 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                         ),
                       ),
                     ),
-                    validator: (v) => (v == null || v.length < 6)
-                        ? 'Password minimal 6 karakter'
+                    validator: (v) => (v == null || v.length < 8)
+                        ? 'Password minimal 8 karakter'
                         : null,
                   ),
                   const SizedBox(height: 12),

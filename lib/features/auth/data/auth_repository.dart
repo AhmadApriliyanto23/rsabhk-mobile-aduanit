@@ -192,8 +192,8 @@ class AuthRepository {
     }
     final ext = extension?.trim() ?? '';
     final extensionNumber = int.tryParse(ext, radix: 10);
-    if (ext.isNotEmpty && extensionNumber == null) {
-      throw const ApiException(422, 'Nomor extension harus berupa angka.');
+    if (ext.isNotEmpty && (extensionNumber == null || extensionNumber < 0)) {
+      throw const ApiException(422, 'Nomor extension harus berupa angka >= 0.');
     }
 
     final res = await _api.postJson('auth/register', {

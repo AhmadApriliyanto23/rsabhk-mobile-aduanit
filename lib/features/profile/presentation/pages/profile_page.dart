@@ -322,6 +322,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                       final trimmed = v?.trim() ?? '';
                       if (trimmed.isEmpty) return 'No. telepon wajib diisi';
                       if (trimmed.length < 10) return 'Minimal 10 angka';
+                      if (trimmed.length > 13) return 'Maksimal 13 angka';
                       return null;
                     },
                   ),
@@ -331,10 +332,23 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                     controller: _extCtrl,
                     onChanged: (_) => _hasUserEdited = true,
                     keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(9),
+                    ],
                     decoration: const InputDecoration(
                       hintText: 'Contoh: 1204',
                       prefixIcon: Icon(Icons.dialpad_rounded),
                     ),
+                    validator: (v) {
+                      final text = v?.trim() ?? '';
+                      if (text.isEmpty) return null;
+                      final parsed = int.tryParse(text);
+                      if (parsed == null || parsed < 0) {
+                        return 'No. extension harus berupa angka >= 0';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 22),
                   GlassButton(

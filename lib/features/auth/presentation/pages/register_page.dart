@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
@@ -80,6 +81,17 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
         noTelepon: _teleponCtrl.text.trim(),
         extension: _extCtrl.text.trim(),
       );
+      if (!mounted) return;
+
+      // Persist pilihan jenis pelapor secara lokal karena server 8002 belum
+      // menyimpan kolom `jenis_pelapor`.
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final idPart = user.id > 0
+            ? '${user.id}'
+            : user.username.trim().toLowerCase();
+        await prefs.setString('profile_jenis_pelapor_$idPart', _jenisPelapor);
+      } catch (_) {}
       if (!mounted) return;
 
       LiquidHaptics.confirm();

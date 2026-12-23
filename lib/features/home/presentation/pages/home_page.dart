@@ -11,6 +11,7 @@ import 'package:req_rsab/app/router/app_router.dart';
 import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/app_glass_nav_bar.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
 import 'package:req_rsab/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:req_rsab/features/auth/presentation/pages/login_page.dart';
 import 'package:req_rsab/features/dashboard_req/presentation/pages/dashboard_req_page.dart';
@@ -315,6 +316,11 @@ class _HomePageState extends ConsumerState<_HomePageView>
               selectedIcon: Icons.history_rounded,
               label: 'Riwayat',
             ),
+            AppGlassNavItem(
+              icon: Icons.assignment_outlined,
+              selectedIcon: Icons.assignment_rounded,
+              label: 'Daftar Tiket',
+            ),
           ]
         : isAdminHome
             ? const [
@@ -370,6 +376,19 @@ class _HomePageState extends ConsumerState<_HomePageView>
         currentIndex: _currentNavIndex,
         visible: _isNavVisible,
         onChanged: (index) {
+          if (isTeknisiHome && index == 4) {
+            _navigateTo(
+              AdminDashboardPage(
+                adminName: session.displayName.isEmpty
+                    ? 'Teknisi IT'
+                    : session.displayName,
+                initialSection: AdminSection.listPermintaan,
+                initialTicketTab: 'semua',
+              ),
+              index,
+            );
+            return;
+          }
           if (isTeknisiHome || !isAdminHome) {
             LiquidHaptics.selection();
             setState(() {

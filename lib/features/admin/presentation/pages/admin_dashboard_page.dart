@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../widgets/admin_request_list.dart';
 import '../widgets/complaint_report.dart';
 import '../widgets/technician_ranking_card.dart';
 import '../widgets/request_detail.dart';
@@ -44,22 +43,36 @@ class AdminDashboardPage extends StatelessWidget {
   const AdminDashboardPage({
     super.key,
     this.adminName = 'Admin IT',
+    this.initialSection = AdminSection.dashboardKomplain,
+    this.initialTicketTab,
   });
 
   final String adminName;
+  final AdminSection initialSection;
+  final String? initialTicketTab;
 
   @override
   Widget build(BuildContext context) {
     return EnsureProviderScope(
-      child: _AdminDashboardView(adminName: adminName),
+      child: _AdminDashboardView(
+        adminName: adminName,
+        initialSection: initialSection,
+        initialTicketTab: initialTicketTab,
+      ),
     );
   }
 }
 
 class _AdminDashboardView extends ConsumerStatefulWidget {
-  const _AdminDashboardView({required this.adminName});
+  const _AdminDashboardView({
+    required this.adminName,
+    required this.initialSection,
+    this.initialTicketTab,
+  });
 
   final String adminName;
+  final AdminSection initialSection;
+  final String? initialTicketTab;
 
   @override
   ConsumerState<_AdminDashboardView> createState() =>
@@ -125,9 +138,6 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     logs: const [],
   );
 
-  String _ticketSection = 'Komplain';
-  bool get _showRequests => _ticketSection == 'Permintaan';
-  String _requestQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
   int _currentTabIndex = 0; // 0: Dashboard, 1: Permintaan, 2: Monitoring, 3: Master
@@ -205,9 +215,20 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   @override
   void initState() {
     super.initState();
+    _activeSection = widget.initialSection;
+    _currentTabIndex = switch (widget.initialSection) {
+      AdminSection.dashboardKomplain || AdminSection.laporanKomplain => 0,
+      AdminSection.listPermintaan => 1,
+      AdminSection.laporanRating => 2,
+      AdminSection.monitoringSmart || AdminSection.monitoringSerenic => 3,
+      AdminSection.masterUser || AdminSection.masterAplikasi => 4,
+    };
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(() async {
       if (!mounted) return;
+      if (widget.initialTicketTab != null) {
+        _controller.setKomplainTab(widget.initialTicketTab!);
+      }
       await _controller.loadAdminData(showFeedback: false);
       if (mounted) {
         _syncPollingTimer();
@@ -361,82 +382,10 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   Future<void> _showUnitFilterSheet(AdminDashboardState adminState) async {
     final picked = await showGlassBottomSheet<String>(
       context: context,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final accent = DashboardV2Tokens.primaryIcon(ctx);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 16, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Filter Unit Kerja',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: DashboardV2Tokens.primaryText(ctx),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Tutup',
-                    icon: Icon(
-                      Icons.close_rounded,
-                      color: DashboardV2Tokens.primaryText(ctx),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                itemCount: adminState.unitFilterOptions.length,
-                separatorBuilder: (context, index) => Divider(
-                  height: 1,
-                  color: (isDark ? Colors.white : DashboardV2Tokens.textPrimary)
-                      .withValues(alpha: 0.08),
-                ),
-                itemBuilder: (context, index) {
-                  final unit = adminState.unitFilterOptions[index];
-                  final isSelected = adminState.selectedUnitFilter == unit;
-                  return ListTile(
-                    minTileHeight: 52,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    tileColor:
-                        isSelected ? accent.withValues(alpha: 0.12) : null,
-                    title: Text(
-                      unit,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected
-                            ? accent
-                            : DashboardV2Tokens.primaryText(ctx),
-                      ),
-                    ),
-                    trailing: isSelected
-                        ? Icon(
-                            Icons.check_circle_rounded,
-                            color: accent,
-                            size: 20,
-                          )
-                        : null,
-                    onTap: () => Navigator.pop(ctx, unit),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
+      builder: (ctx) => _UnitFilterSheet(
+        units: adminState.unitFilterOptions,
+        selectedUnit: adminState.selectedUnitFilter,
+      ),
     );
 
     if (picked != null && mounted) {
@@ -1755,7 +1704,6 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       return;
     }
 
-    final session = ref.read(authSessionProvider);
     final state = ref.read(adminDashboardControllerProvider);
     AdminTicket? target;
     for (final t in state.tickets) {
@@ -1765,13 +1713,11 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       }
     }
 
-    _ticketSection = session.isAdmin && target?.jenis == 'Permintaan' ? 'Permintaan' : 'Komplain';
-    _requestQuery = _showRequests ? ticketNo : '';
     String tab;
     if (target == null) {
-      tab = session.isAdmin ? 'semua' : 'proses';
+      tab = 'semua';
     } else if (target.isHistoryStatus) {
-      tab = session.isAdmin ? 'semua' : 'histori';
+      tab = 'semua';
     } else if (target.statusId == 1) {
       tab = 'open';
     } else if (target.statusId == 8 || target.canStartProcess) {
@@ -1782,7 +1728,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
     _controller.resetFilters();
     _controller.setKomplainTab(tab);
-    _searchController.text = _showRequests ? '' : ticketNo;
+    _searchController.text = ticketNo;
     _controller.setSearchQuery(_searchController.text);
     _selectSection(AdminSection.listPermintaan);
   }
@@ -1790,7 +1736,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
   void _openFilteredTicketsFromStat(String statusFilter) {
     LiquidHaptics.selection();
     final session = ref.read(authSessionProvider);
-    _ticketSection = 'Komplain';
+    final isStaff = session.isAdmin || session.isTechnician;
     _searchController.clear();
     _controller.resetFilters();
     final normalized = statusFilter.trim().toLowerCase();
@@ -1803,18 +1749,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         break;
       case 'proses':
       case 'pending':
-        _controller.setKomplainTab(session.isAdmin
-            ? (normalized == 'pending' ? 'histori' : 'semua')
-            : 'proses');
+        _controller.setKomplainTab('proses');
         _controller.setStatusFilter(statusFilter);
         break;
       case 'menunggu rating':
       case 'selesai':
-        _controller.setKomplainTab(session.isAdmin ? 'semua' : 'histori');
+        _controller.setKomplainTab('semua');
         _controller.setStatusFilter(statusFilter);
         break;
       default:
-        _controller.setKomplainTab(session.isAdmin ? 'semua' : 'open');
+        _controller.setKomplainTab(isStaff ? 'semua' : 'open');
         _controller.setStatusFilter('Semua Status');
     }
     setState(() {
@@ -2263,13 +2207,8 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     final adminState = ref.watch(adminDashboardControllerProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
-    final isAdmin = ref.watch(authSessionProvider).isAdmin;
-    final complaints = isAdmin
-        ? adminState.copyWith(
-            adminQueue: true,
-            tickets: adminState.tickets.where((t) => t.jenis == 'Komplain').toList(),
-          )
-        : adminState;
+    final session = ref.watch(authSessionProvider);
+    final complaints = adminState;
     final openFollowUpCount = adminState.openFollowUpCount;
 
     final navItems = [
@@ -2281,7 +2220,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       AppGlassNavItem(
         icon: Icons.assignment_outlined,
         selectedIcon: Icons.assignment_rounded,
-        label: isAdmin ? 'Daftar Tiket' : 'Permintaan',
+        label: 'Daftar Tiket',
         badge: openFollowUpCount > 0 ? '$openFollowUpCount' : null,
       ),
       const AppGlassNavItem(
@@ -2304,7 +2243,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     final pageTitle = switch (_activeSection) {
       AdminSection.dashboardKomplain || AdminSection.laporanKomplain =>
         'Dashboard Komplain',
-      AdminSection.listPermintaan => isAdmin ? 'Daftar Tiket' : 'Daftar Permintaan',
+      AdminSection.listPermintaan => 'Daftar Tiket',
       AdminSection.laporanRating => 'Laporan Rating',
       AdminSection.monitoringSmart => 'Monitoring Smart',
       AdminSection.monitoringSerenic => 'Monitoring Serenic',
@@ -2467,8 +2406,12 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             width: 48,
                             height: 48,
                             borderRadius: BorderRadius.circular(24),
-                            tooltip: 'Keluar Admin',
-                            semanticLabel: 'Keluar Admin',
+                            tooltip: session.isTechnician
+                                ? 'Keluar Teknisi'
+                                : 'Keluar Admin',
+                            semanticLabel: session.isTechnician
+                                ? 'Keluar Teknisi'
+                                : 'Keluar Admin',
                             onTap: () async {
                               LiquidHaptics.tap();
                               final confirmed = await showLogoutConfirmDialog(
@@ -2519,7 +2462,9 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              'PANEL ADMIN IT',
+                              session.isTechnician
+                                  ? 'PANEL TEKNISI IT'
+                                  : 'PANEL ADMIN IT',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -2648,20 +2593,6 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     ),
                   ),
 
-                  if (isAdmin && _activeSection == AdminSection.listPermintaan) ...[
-                    const SizedBox(height: 12),
-                    Wrap(spacing: 8, children: [
-                      for (final section in const ['Komplain', 'Permintaan', 'Laporan'])
-                        GlassChip(
-                          label: section,
-                          selected: _ticketSection == section,
-                          onSelected: (_) => setState(() {
-                            _ticketSection = section;
-                            _requestQuery = '';
-                          }),
-                        ),
-                    ]),
-                  ],
                   if (activeSubTabs != null) ...[
                     const SizedBox(height: 12),
                     Wrap(
@@ -2690,16 +2621,6 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                             context,
                             isDark,
                             complaints,
-                          )
-                        else if (_activeSection == AdminSection.listPermintaan &&
-                            isAdmin && _ticketSection == 'Laporan')
-                          const ComplaintReport()
-                        else if (_activeSection == AdminSection.listPermintaan && isAdmin && _showRequests)
-                          AdminRequestList(
-                            key: ValueKey(_requestQuery),
-                            initialQuery: _requestQuery,
-                            requests: adminState.tickets.where((t) => t.jenis == 'Permintaan').toList(),
-                            card: _buildTicketCard,
                           )
                         else if (_activeSection == AdminSection.listPermintaan)
                           ..._buildTicketsTab(
@@ -3075,6 +2996,9 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         index: 4,
         child: AdminReliabilityToolsStrip(
           isDark: isDark,
+          title: ref.watch(authSessionProvider).isTechnician
+              ? 'Tools & Kendali Teknisi'
+              : 'Pusat Kendali & Keandalan Admin',
           slaAlertCount: _slaAlertCount,
           onOpenSlaAlerts: FeatureFlags.enableSlaAlerts
               ? () {
@@ -3083,7 +3007,6 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     context,
                     api: ref.read(apiServiceProvider),
                     onEscalateTicket: (ticketNo) {
-                      _ticketSection = 'Komplain';
                       _searchController.text = ticketNo;
                       _controller.setSearchQuery(ticketNo);
                       _controller.setStatusFilter('Semua Status');
@@ -3104,8 +3027,8 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   );
                 }
               : null,
-          onOpenToolsBackdate: (ref.watch(authSessionProvider).isAdmin &&
-                  !ref.watch(authSessionProvider).isTechnician)
+          onOpenToolsBackdate: (ref.watch(authSessionProvider).isAdmin ||
+                  ref.watch(authSessionProvider).isTechnician)
               ? () {
                   LiquidHaptics.tap();
                   showToolsFinishBackdateSheet(
@@ -3388,16 +3311,17 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     List<AdminTicket> filtered,
   ) {
     final session = ref.watch(authSessionProvider);
-    final activeTab = adminState.selectedKomplainTab;
+    final isStaff = session.isAdmin || session.isTechnician;
+    final activeTab = adminState.selectedKomplainTab == 'histori'
+        ? 'semua'
+        : adminState.selectedKomplainTab;
     final tabOptions = <(String key, String label, int count)>[
       ('open', 'Open', adminState.openTabCount),
       ('ditugaskan', 'Ditugaskan', adminState.ditugaskanTabCount),
       ('proses', 'Proses', adminState.prosesTabCount),
-      ('histori', 'Histori', adminState.myHistoryTabCount),
-      if (session.isAdmin) ('semua', 'Semua', adminState.allTabCount),
+      ('semua', 'Semua', adminState.allTabCount),
     ];
-    final showStatusDropdown =
-        activeTab == 'histori' || activeTab == 'semua';
+    final showStatusDropdown = activeTab == 'semua';
 
     final (listHeading, listHint) = switch (activeTab) {
       'open' => (
@@ -3406,35 +3330,47 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         ),
       'ditugaskan' => (
           'Tiket Ditugaskan (${filtered.length})',
-          session.isAdmin ? 'Tugas saya hari ini' : 'Semua teknisi dapat lihat & gabung',
+          'Semua tiket ditugaskan lintas tim IT',
         ),
       'proses' => (
           'Tiket Berjalan (${filtered.length})',
-          session.isAdmin ? 'Tugas saya hari ini' : 'Semua teknisi dapat lihat & gabung',
-        ),
-      'histori' => (
-          session.isAdmin ? 'Histori komplain (${filtered.length})' : 'Riwayat Tugas Saya (${filtered.length})',
-          session.isAdmin ? 'Termasuk tiket pending' : 'Khusus tiket yang pernah Anda kerjakan',
+          'Termasuk tiket proses & pending',
         ),
       _ => (
           'Semua Tiket (${filtered.length})',
-          'Monitoring seluruh tim IT',
+          'Seluruh tiket & status lintas tim IT',
         ),
     };
 
     final emptyTitle = switch (activeTab) {
-      'open' => 'Belum ada tiket baru yang menunggu penugasan',
+      'open' => session.isTechnician
+          ? 'Belum ada tiket baru saat ini'
+          : 'Belum ada tiket baru yang menunggu penugasan',
       'ditugaskan' => 'Tidak ada tiket berstatus Ditugaskan',
       'proses' => 'Tidak ada tiket yang sedang berjalan',
-      'histori' => 'Belum ada riwayat tiket',
       _ => 'Tidak ada tiket sesuai filter',
     };
 
     final hasActiveCustomFilter =
-        adminState.selectedStatusFilter != 'Semua Status' ||
+        adminState.selectedJenisFilter != 'Semua' ||
+            adminState.selectedStatusFilter != 'Semua Status' ||
             adminState.selectedUnitFilter != 'Semua Unit' ||
             adminState.selectedKategoriFilter != 'Semua Kategori' ||
             adminState.searchQuery.isNotEmpty;
+
+    final jenisOptions = <(String key, String label, int count)>[
+      ('Semua', 'Semua', adminState.tickets.length),
+      (
+        'Komplain',
+        'Komplain',
+        adminState.tickets.where((t) => t.jenis == 'Komplain').length,
+      ),
+      (
+        'Permintaan',
+        'Permintaan',
+        adminState.tickets.where((t) => t.jenis == 'Permintaan').length,
+      ),
+    ];
 
     return [
       // Card Pencarian & Filter (BackdropFilter aktif #1/2)
@@ -3471,14 +3407,103 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                 ),
               ),
               const SizedBox(height: 10),
+              // Segmented Tab Jenis Tiket (Semua | Komplain | Permintaan)
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: (isDark ? Colors.white : const Color(0xFF0F294A))
+                      .withValues(alpha: isDark ? 0.08 : 0.06),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: jenisOptions.map((opt) {
+                    final isSelected =
+                        adminState.selectedJenisFilter == opt.$1;
+                    final accent = DashboardV2Tokens.primaryIcon(context);
+                    return Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: '${opt.$2} (${opt.$3})',
+                        child: GestureDetector(
+                          key: ValueKey(
+                            'admin-jenis-tab-${opt.$1.toLowerCase()}',
+                          ),
+                          onTap: () {
+                            LiquidHaptics.selection();
+                            _controller.setJenisFilter(opt.$1);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? (isDark
+                                      ? accent.withValues(alpha: 0.28)
+                                      : Colors.white)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                              border: isSelected
+                                  ? Border.all(
+                                      color: accent.withValues(
+                                        alpha: isDark ? 0.55 : 0.24,
+                                      ),
+                                    )
+                                  : null,
+                              boxShadow: isSelected && !isDark
+                                  ? const [
+                                      BoxShadow(
+                                        color: Color.fromRGBO(
+                                          15,
+                                          41,
+                                          74,
+                                          0.08,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: Offset(0, 2),
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Text(
+                              '${opt.$2} (${opt.$3})',
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: isSelected
+                                    ? accent
+                                    : DashboardV2Tokens.subtitleText(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 10),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: tabOptions.map((tab) {
                     final isSelected = activeTab == tab.$1;
                     final chipLabel = '${tab.$2} (${tab.$3})';
                     return Padding(
-                      padding: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.only(right: 8),
                       child: GlassChip(
                         label: chipLabel,
                         selected: isSelected,
@@ -3491,7 +3516,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   }).toList(),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final unitDropdown = GlassDropdownTrigger(
@@ -3504,23 +3529,63 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     onTap: () => _showUnitFilterSheet(adminState),
                   );
 
-                  final dynamicKategoriOptions = <String>{
-                    ..._kategoriOptions,
-                    ...adminState.tickets
+                  final seenKategori = <String>{};
+                  final dynamicKategoriOptions = <String>[];
+                  void addKategori(String raw) {
+                    final clean = raw.trim();
+                    if (clean.isEmpty || clean == '-') return;
+                    if (seenKategori.add(clean.toLowerCase())) {
+                      dynamicKategoriOptions.add(clean);
+                    }
+                  }
+
+                  final activeJenis = adminState.selectedJenisFilter;
+                  if (activeJenis == 'Permintaan') {
+                    addKategori('Semua Kategori');
+                  } else {
+                    for (final opt in _kategoriOptions) {
+                      addKategori(opt);
+                    }
+                    final extraKomplain = adminState.tickets
+                        .where((t) => t.jenis == 'Komplain')
                         .map((t) => t.kategori.trim())
-                        .where((k) => k.isNotEmpty),
-                  }.toList();
+                        .where((k) => k.isNotEmpty && k != '-')
+                        .toList()
+                      ..sort(
+                        (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
+                      );
+                    for (final k in extraKomplain) {
+                      addKategori(k);
+                    }
+                  }
+                  if (activeJenis != 'Komplain') {
+                    final extraPermintaan = adminState.tickets
+                        .where((t) => t.jenis == 'Permintaan')
+                        .map((t) => t.kategori.trim())
+                        .where((k) => k.isNotEmpty && k != '-')
+                        .toList()
+                      ..sort(
+                        (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
+                      );
+                    for (final k in extraPermintaan) {
+                      addKategori(k);
+                    }
+                  }
+
+                  final safeKategori = dynamicKategoriOptions.firstWhere(
+                    (opt) =>
+                        opt.toLowerCase() ==
+                        adminState.selectedKategoriFilter.trim().toLowerCase(),
+                    orElse: () => 'Semua Kategori',
+                  );
 
                   final kategoriDropdown = GlassDropdownField<String>(
                     fieldKey: const ValueKey('admin-filter-kategori-dropdown'),
-                    value: dynamicKategoriOptions
-                            .contains(adminState.selectedKategoriFilter)
-                        ? adminState.selectedKategoriFilter
-                        : 'Semua Kategori',
+                    value: safeKategori,
                     items: dynamicKategoriOptions,
                     prefixIcon: Icons.category_outlined,
-                    isActive:
-                        adminState.selectedKategoriFilter != 'Semua Kategori',
+                    isActive: safeKategori != 'Semua Kategori',
+                    menuMaxHeight: 340,
                     onChanged: (val) {
                       if (val == null) return;
                       _controller.setKategoriFilter(val);
@@ -3528,7 +3593,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                   );
 
                   if (!showStatusDropdown) {
-                    if (constraints.maxWidth < 280) {
+                    if (constraints.maxWidth < 400) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -3547,14 +3612,16 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     );
                   }
 
-                  final statusItems = <String>{
+                  final statusItems = <String>[
                     'Semua Status',
                     ..._statusOptions,
-                  }.toList();
-                  final safeStatus =
-                      statusItems.contains(adminState.selectedStatusFilter)
-                          ? adminState.selectedStatusFilter
-                          : 'Semua Status';
+                  ];
+                  final safeStatus = statusItems.firstWhere(
+                    (opt) =>
+                        opt.toLowerCase() ==
+                        adminState.selectedStatusFilter.trim().toLowerCase(),
+                    orElse: () => 'Semua Status',
+                  );
 
                   final statusDropdown = GlassDropdownField<String>(
                     fieldKey: const ValueKey('admin-filter-status-dropdown'),
@@ -3562,16 +3629,29 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     items: statusItems,
                     prefixIcon: Icons.flag_outlined,
                     isActive: safeStatus != 'Semua Status',
+                    menuMaxHeight: 340,
                     onChanged: (val) {
                       if (val == null) return;
                       _controller.setStatusFilter(val);
                     },
                   );
 
+                  if (constraints.maxWidth >= 580) {
+                    return Row(
+                      children: [
+                        Expanded(child: statusDropdown),
+                        const SizedBox(width: 10),
+                        Expanded(child: unitDropdown),
+                        const SizedBox(width: 10),
+                        Expanded(child: kategoriDropdown),
+                      ],
+                    );
+                  }
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (constraints.maxWidth < 280) ...[
+                      if (constraints.maxWidth < 400) ...[
                         statusDropdown,
                         const SizedBox(height: 10),
                         unitDropdown,
@@ -3590,12 +3670,13 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                 },
               ),
               if (hasActiveCustomFilter) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     onPressed: _resetFilters,
                     style: TextButton.styleFrom(
+                      foregroundColor: DashboardV2Tokens.primaryIcon(context),
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -3603,7 +3684,13 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                       ),
                     ),
                     icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                    label: const Text('Reset Filter'),
+                    label: const Text(
+                      'Reset Filter',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -3614,43 +3701,60 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
 
       const SizedBox(height: 18),
 
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 4,
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              listHeading,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: DashboardV2Tokens.primaryText(context),
-                letterSpacing: -0.2,
-              ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    listHeading,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: DashboardV2Tokens.primaryText(context),
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  listHint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: DashboardV2Tokens.subtitleText(context),
+                  ),
+                ),
+              ],
             ),
           ),
-          Text(
-            listHint,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: DashboardV2Tokens.subtitleText(context),
+          if (isStaff) ...[
+            const SizedBox(width: 10),
+            GlassChip(
+              key: const ValueKey('admin-open-laporan-btn'),
+              label: 'Laporan',
+              icon: Icons.assessment_outlined,
+              selected: false,
+              onSelected: (_) => _showComplaintReportSheet(),
             ),
-          ),
+          ],
         ],
       ),
 
       const SizedBox(height: 12),
 
       LiquidContentTransition(
-        child: (adminState.isRefreshing ||
-                (activeTab == 'histori' &&
-                    adminState.isLoadingHistoryTab &&
-                    filtered.isEmpty))
+        child: adminState.isRefreshing
             ? Skeletonizer(
                 key: const ValueKey('admin-skeleton'),
                 enabled: true,
@@ -3681,9 +3785,7 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
                     child: Column(
                       children: [
                         Icon(
-                          activeTab == 'histori'
-                              ? Icons.history_rounded
-                              : Icons.inbox_outlined,
+                          Icons.inbox_outlined,
                           size: 40,
                           color: DashboardV2Tokens.primaryIcon(context),
                         ),
@@ -3985,6 +4087,24 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
     );
   }
 
+  Future<void> _showComplaintReportSheet() async {
+    LiquidHaptics.tap();
+    await showGlassBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final maxH = MediaQuery.sizeOf(ctx).height * 0.88;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: ComplaintReport(
+            showHeader: true,
+            inModalSheet: true,
+            onClose: () => Navigator.pop(ctx),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildTicketCard(AdminTicket ticket) {
     final session = ref.read(authSessionProvider);
     final isAdminOnly = session.isAdminOnly;
@@ -3994,12 +4114,14 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
         isKomplain &&
         ticket.canStartProcess &&
         !ticket.isExpired;
+    // Server 8002 hanya mengizinkan tambah teknisi (status_id=8) sebelum tiket
+    // masuk ke Proses (2) atau Pending (3).
     final canJoin = !isAdminOnly &&
         isKomplain &&
         !ticket.isExpired &&
         session.isTechnician &&
         !isMyTicket &&
-        (ticket.canJoin || [2, 3, 8].contains(ticket.statusId));
+        ticket.statusId == 8;
     final canComplete = !isAdminOnly &&
         isKomplain &&
         !canStart &&
@@ -4031,6 +4153,348 @@ class _AdminDashboardViewState extends ConsumerState<_AdminDashboardView>
       onStartProcess: canStart ? () => _confirmStartProcess(ticket) : null,
       onMarkComplete: canComplete ? () => _confirmCompleteTicket(ticket) : null,
       onPendingNote: canPending ? () => _showPendingNoteDialog(ticket) : null,
+    );
+  }
+}
+
+/// Bottom sheet Filter Unit Kerja dengan fitur pencarian & kontras tinggi
+/// namun tetap selaras dengan estetika Liquid Glass v2.
+class _UnitFilterSheet extends StatefulWidget {
+  const _UnitFilterSheet({
+    required this.units,
+    required this.selectedUnit,
+  });
+
+  final List<String> units;
+  final String selectedUnit;
+
+  @override
+  State<_UnitFilterSheet> createState() => _UnitFilterSheetState();
+}
+
+class _UnitFilterSheetState extends State<_UnitFilterSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark
+        ? LiquidGlassTokens.kemenkesTurquoiseMedium
+        : LiquidGlassTokens.kemenkesTeal;
+    final primaryText =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final secondaryText =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final sheetFill =
+        isDark ? const Color(0xED101F35) : const Color(0xF5F8FCFF);
+    final itemSurface = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.white.withValues(alpha: 0.82);
+    final itemBorder = isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : const Color(0xFF0F294A).withValues(alpha: 0.08);
+
+    final q = _query.trim().toLowerCase();
+    final filtered = widget.units.where((unit) {
+      if (q.isEmpty) return true;
+      return unit.toLowerCase().contains(q);
+    }).toList();
+
+    final maxSheetHeight = MediaQuery.sizeOf(context).height * 0.78;
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboardInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          decoration: BoxDecoration(
+            color: sheetFill,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.18)
+                  : Colors.white.withValues(alpha: 0.96),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: isDark
+                    ? Colors.black.withValues(alpha: 0.35)
+                    : const Color(0xFF0F294A).withValues(alpha: 0.10),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 10, 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: isDark ? 0.24 : 0.12),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(
+                          Icons.apartment_rounded,
+                          size: 20,
+                          color: accent,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Filter Unit Kerja',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
+                                color: primaryText,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              '${filtered.length} pilihan tersedia',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: secondaryText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tutup',
+                        icon: Icon(Icons.close_rounded, color: primaryText),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Search Bar
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: GlassTextFormField(
+                    key: const ValueKey('unit-filter-search-field'),
+                    controller: _searchCtrl,
+                    onChanged: (val) => setState(() => _query = val),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: primaryText,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Cari unit kerja atau ruangan...',
+                      hintStyle: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: secondaryText,
+                      ),
+                      filled: true,
+                      fillColor: isDark
+                          ? Colors.white.withValues(alpha: 0.10)
+                          : Colors.white.withValues(alpha: 0.94),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: accent,
+                      ),
+                      suffixIcon: _query.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Hapus pencarian',
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 19,
+                                color: secondaryText,
+                              ),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _query = '');
+                              },
+                            )
+                          : null,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.22)
+                              : const Color(0xFF0F294A).withValues(alpha: 0.14),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: accent, width: 1.5),
+                      ),
+                    ),
+                  ),
+                ),
+
+                Divider(height: 1, color: itemBorder),
+
+                // List Unit Kerja
+                Flexible(
+                  child: filtered.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.search_off_rounded,
+                                size: 36,
+                                color: secondaryText,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Unit kerja "$_query" tidak ditemukan',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: primaryText,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextButton.icon(
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() => _query = '');
+                                },
+                                style: TextButton.styleFrom(
+                                  foregroundColor: accent,
+                                ),
+                                icon: const Icon(
+                                  Icons.restart_alt_rounded,
+                                  size: 17,
+                                ),
+                                label: const Text(
+                                  'Hapus Pencarian',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 6),
+                          itemBuilder: (ctx, index) {
+                            final unit = filtered[index];
+                            final isSelected = widget.selectedUnit == unit;
+                            final isAllOption = unit == 'Semua Unit';
+                            return Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                splashColor: accent.withValues(alpha: 0.14),
+                                onTap: () => Navigator.pop(ctx, unit),
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 50,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 11,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? accent.withValues(
+                                            alpha: isDark ? 0.24 : 0.13,
+                                          )
+                                        : itemSurface,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? accent.withValues(alpha: 0.50)
+                                          : itemBorder,
+                                      width: isSelected ? 1.2 : 0.9,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isAllOption
+                                            ? Icons.layers_outlined
+                                            : Icons.apartment_rounded,
+                                        size: 18,
+                                        color: isSelected
+                                            ? accent
+                                            : secondaryText,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          unit,
+                                          style: TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w700
+                                                : FontWeight.w600,
+                                            height: 1.25,
+                                            color: isSelected
+                                                ? (isDark
+                                                    ? Colors.white
+                                                    : LiquidGlassTokens
+                                                        .kemenkesTeal)
+                                                : primaryText,
+                                          ),
+                                        ),
+                                      ),
+                                      if (isSelected) ...[
+                                        const SizedBox(width: 8),
+                                        Icon(
+                                          Icons.check_circle_rounded,
+                                          color: accent,
+                                          size: 20,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

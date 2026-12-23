@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/di/providers.dart';
+import '../../../../core/ui/components/ticket_status_badge.dart';
 import '../../../../core/utils/display_name_formatter.dart';
 import '../../../../services/api_service.dart';
 
@@ -330,10 +331,10 @@ class DashboardReqController extends Notifier<DashboardReqState> {
             final ticketNo = raw['ticket_no']?.toString() ?? '-';
             final nama = cleanDisplayName(raw['pic']?.toString() ?? '-');
             final unit = raw['unit_kerja']?.toString() ?? '-';
-            final statusText =
-                (raw['status']?.toString().trim().isNotEmpty ?? false)
-                    ? raw['status'].toString().trim()
-                    : permintaanStatusLabelFromId(raw['status_id']);
+            final extractedStatus = extractStatusLabel(raw['status']);
+            final statusText = extractedStatus.isNotEmpty
+                ? extractedStatus
+                : permintaanStatusLabelFromId(raw['status_id']);
 
             if (queryNama.isNotEmpty &&
                 !nama.toLowerCase().contains(queryNama) &&
@@ -467,10 +468,16 @@ class DashboardReqController extends Notifier<DashboardReqState> {
       'teknisi': cleanDisplayNameList(
         extractValue(raw, const ['teknisi', 'nama_teknisi']),
       ),
-      'status': extractValue(
-        raw,
-        const ['display_status', 'status', 'status_name', 'nama_status'],
-      ),
+      'status': () {
+        final label = extractStatusLabel(
+          raw['display_status'] ??
+              raw['status'] ??
+              raw['status_name'] ??
+              raw['nama_status'],
+        );
+        if (label.isNotEmpty) return label;
+        return statusLabelFromId(raw['status_id']);
+      }(),
       'tanggal': parseApiDate(dateValue),
       'tanggalRaw': dateValue,
       'keterangan': item.keterangan.isNotEmpty ? item.keterangan : '-',
@@ -508,22 +515,42 @@ class DashboardReqController extends Notifier<DashboardReqState> {
         final names = value
             .map((e) {
               if (e is Map) {
-                return (e['name'] ?? e['nama'] ?? e['label'] ?? '')
+                return (e['status'] ??
+                        e['nama_status'] ??
+                        e['name'] ??
+                        e['nama'] ??
+                        e['label'] ??
+                        '')
                     .toString()
                     .trim();
               }
-              return e?.toString().trim() ?? '';
+              return extractStatusLabel(e);
             })
-            .where((e) => e.isNotEmpty)
+            .where((e) => e.isNotEmpty && e.toLowerCase() != 'null')
             .toList();
         if (names.isNotEmpty) return names.join(', ');
       } else if (value is Map) {
-        final nested = value['name'] ?? value['nama'] ?? value['label'];
-        if (nested != null && nested.toString().isNotEmpty) {
-          return nested.toString();
+        final nested = value['status'] ??
+            value['nama_status'] ??
+            value['name'] ??
+            value['nama'] ??
+            value['label'];
+        if (nested != null &&
+            nested is! Map &&
+            nested is! List &&
+            nested.toString().trim().isNotEmpty &&
+            nested.toString().trim().toLowerCase() != 'null') {
+          return nested.toString().trim();
         }
-      } else if (value != null && value.toString().isNotEmpty) {
-        return value.toString();
+      } else if (value != null) {
+        final rawText = value.toString().trim();
+        if (rawText.isEmpty || rawText.toLowerCase() == 'null') continue;
+        if (rawText.startsWith('{') && rawText.endsWith('}')) {
+          final safe = extractStatusLabel(rawText);
+          if (safe.isNotEmpty) return safe;
+          continue;
+        }
+        return rawText;
       }
     }
     return fallback;

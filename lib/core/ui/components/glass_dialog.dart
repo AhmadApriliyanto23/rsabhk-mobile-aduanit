@@ -36,55 +36,62 @@ class GlassDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Container(
-        decoration: BoxDecoration(
-          color: surfaceBg,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: surfaceBorder, width: 1.1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.18),
-              blurRadius: 28,
-              offset: const Offset(0, 12),
-            ),
-          ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (icon != null) ...[
-              Center(child: icon!),
-              const SizedBox(height: 16),
-            ],
-            DefaultTextStyle(
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: titleColor,
-                letterSpacing: -0.3,
-              ),
-              textAlign: TextAlign.center,
-              child: title,
-            ),
-            const SizedBox(height: 12),
-            DefaultTextStyle(
-              style: TextStyle(
-                fontSize: 13.5,
-                color: bodyColor,
-                height: 1.45,
-              ),
-              child: content,
-            ),
-            if (actions != null && actions!.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: actions!,
+        child: Container(
+          decoration: BoxDecoration(
+            color: surfaceBg,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: surfaceBorder, width: 1.1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.18),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
               ),
             ],
-          ],
+          ),
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (icon != null) ...[
+                Center(child: icon!),
+                const SizedBox(height: 16),
+              ],
+              DefaultTextStyle(
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: titleColor,
+                  letterSpacing: -0.3,
+                ),
+                textAlign: TextAlign.center,
+                child: title,
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: DefaultTextStyle(
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: bodyColor,
+                    height: 1.45,
+                  ),
+                  child: content,
+                ),
+              ),
+              if (actions != null && actions!.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: actions!,
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

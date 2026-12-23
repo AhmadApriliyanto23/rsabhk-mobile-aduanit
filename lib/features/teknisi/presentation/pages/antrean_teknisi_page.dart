@@ -188,22 +188,49 @@ class _AntreanTeknisiViewState extends ConsumerState<_AntreanTeknisiView> {
 
   Future<void> _claim(Map<String, dynamic> ticket) async {
     final no = ticket['ticket_no']?.toString() ?? '';
+    final komplainId = int.tryParse('${ticket['komplain_id'] ?? ticket['id']}');
+    final uid = ref.read(authSessionProvider).userId;
     await _runAction(
       key: _ticketKey(ticket),
       successMessage: 'Tiket #$no berhasil diklaim.',
-      action: () =>
-          ref.read(apiServiceProvider).claimKomplain(no).then((_) {}),
+      action: () => ref
+          .read(apiServiceProvider)
+          .claimKomplain(
+            no,
+            komplainId: komplainId,
+            userId: uid > 0 ? uid : null,
+          )
+          .then((_) {}),
     );
   }
 
   Future<void> _join(Map<String, dynamic> ticket) async {
     final no = ticket['ticket_no']?.toString() ?? '';
+    final komplainId = int.tryParse('${ticket['komplain_id'] ?? ticket['id']}');
+    final statusId = int.tryParse('${ticket['status_id']}');
+    final uid = ref.read(authSessionProvider).userId;
+    final existingIds = <int>{
+      for (final rawId in (ticket['assigned_teknisi_ids'] as List? ?? const []))
+        if ((int.tryParse('$rawId') ?? 0) > 0) int.parse('$rawId'),
+      for (final rec in (ticket['assign_records'] as List? ?? const []))
+        if (rec is Map &&
+            (int.tryParse('${rec['user_id'] ?? rec['id']}') ?? 0) > 0)
+          int.parse('${rec['user_id'] ?? rec['id']}'),
+    }.toList();
     await _runAction(
       key: _ticketKey(ticket),
       successMessage:
           'Anda bergabung menangani tiket #$no (tercatat untuk evaluasi rating 10 menit).',
-      action: () =>
-          ref.read(apiServiceProvider).joinKomplain(no).then((_) {}),
+      action: () => ref
+          .read(apiServiceProvider)
+          .joinKomplain(
+            no,
+            komplainId: komplainId,
+            userId: uid > 0 ? uid : null,
+            currentStatusId: statusId,
+            existingAssignIds: existingIds,
+          )
+          .then((_) {}),
     );
   }
 

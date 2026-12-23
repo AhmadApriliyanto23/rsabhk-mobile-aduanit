@@ -46,7 +46,8 @@ class _HistoryEmailButtonState extends ConsumerState<HistoryEmailButton> {
           ],
         ),
       );
-      if (!mounted || confirm != true || !ref.read(authSessionProvider).isAdmin)
+      final staff = ref.read(authSessionProvider);
+      if (!mounted || confirm != true || !(staff.isAdmin || staff.isTechnician))
         return;
       result = await ref.read(adminRepositoryProvider).sendHistoryEmail(id);
     } on ApiException catch (e) {
@@ -63,7 +64,8 @@ class _HistoryEmailButtonState extends ConsumerState<HistoryEmailButton> {
     final id = int.tryParse(
       '${widget.history['history_id'] ?? widget.history['id']}',
     );
-    if (id == null || id <= 0 || !ref.watch(authSessionProvider).isAdmin) {
+    final staff = ref.watch(authSessionProvider);
+    if (id == null || id <= 0 || !(staff.isAdmin || staff.isTechnician)) {
       return const SizedBox.shrink();
     }
     return Column(

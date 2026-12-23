@@ -352,11 +352,31 @@ class ApiService {
   Future<TechnicianHistoryResult> getTechnicianHistory({int? limit}) =>
       technician.getHistory(limit: limit);
 
-  Future<Map<String, dynamic>> claimKomplain(String ticketNo) =>
-      technician.claimKomplain(ticketNo);
+  Future<Map<String, dynamic>> claimKomplain(
+    String ticketNo, {
+    int? komplainId,
+    int? userId,
+  }) =>
+      technician.claimKomplain(
+        ticketNo,
+        komplainId: komplainId,
+        userId: userId,
+      );
 
-  Future<Map<String, dynamic>> joinKomplain(String ticketNo) =>
-      technician.joinKomplain(ticketNo);
+  Future<Map<String, dynamic>> joinKomplain(
+    String ticketNo, {
+    int? komplainId,
+    int? userId,
+    int? currentStatusId,
+    List<int>? existingAssignIds,
+  }) =>
+      technician.joinKomplain(
+        ticketNo,
+        komplainId: komplainId,
+        userId: userId,
+        currentStatusId: currentStatusId,
+        existingAssignIds: existingAssignIds,
+      );
 
   Future<Map<String, dynamic>> resumeKomplain(
     String ticketNo, {

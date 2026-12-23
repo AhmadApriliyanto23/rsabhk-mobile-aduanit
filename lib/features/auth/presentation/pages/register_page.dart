@@ -267,14 +267,25 @@ class _RegisterViewState extends ConsumerState<_RegisterView> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  _label('No. Extension (Opsional)'),
+                  _label('No. Extension'),
                   GlassTextFormField(
                     controller: _extCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      hintText: 'Contoh: 1204',
+                      hintText: 'Contoh: 1204 (isi 0 jika tidak ada)',
                       prefixIcon: Icon(Icons.dialpad_rounded),
                     ),
+                    validator: (v) {
+                      final text = v?.trim() ?? '';
+                      if (text.isEmpty) {
+                        return 'No. extension wajib diisi (isi 0 jika tidak ada)';
+                      }
+                      final numVal = int.tryParse(text);
+                      if (numVal == null || numVal < 0) {
+                        return 'No. extension harus berupa angka >= 0';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 12),
                   _label('Password'),

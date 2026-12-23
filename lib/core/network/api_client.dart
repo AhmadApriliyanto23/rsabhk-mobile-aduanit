@@ -412,6 +412,8 @@ class MobileApiClient {
     return Map<String, dynamic>.from(decoded);
   }
 
+  ApiException mapDioException(DioException e) => _mapDioException(e);
+
   ApiException _mapDioException(DioException e) {
     switch (e.type) {
       case DioExceptionType.connectionTimeout:

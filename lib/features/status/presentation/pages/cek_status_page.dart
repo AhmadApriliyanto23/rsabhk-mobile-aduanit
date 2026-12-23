@@ -666,13 +666,22 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage>
             const SizedBox(height: 12),
             ...ticketDetail!.history.asMap().entries.map((entry) {
               final item = entry.value;
-              final status = item['status'] ??
-                  item['status_name'] ??
-                  item['nama_status'] ??
-                  'Pembaruan';
-              final note = item['keterangan'] ?? item['catatan'] ?? '';
-              final date = item['created_at'] ?? item['tanggal'] ?? '';
-              final author = item['user_name']?.toString().trim() ?? '';
+              final status = extractStatusLabel(
+                item['status'] ?? item['status_name'] ?? item['nama_status'],
+                fallback: 'Pembaruan',
+              );
+              final rawNote = item['keterangan'] ?? item['catatan'];
+              final note = (rawNote is Map || rawNote is List)
+                  ? ''
+                  : (rawNote?.toString().trim() ?? '');
+              final rawDate = item['created_at'] ?? item['tanggal'];
+              final date = (rawDate is Map || rawDate is List)
+                  ? ''
+                  : (rawDate?.toString().trim() ?? '');
+              final rawAuthor = item['user_name'];
+              final author = (rawAuthor is Map || rawAuthor is List)
+                  ? ''
+                  : (rawAuthor?.toString().trim() ?? '');
 
               return LiquidStaggeredEntrance(
                 index: entry.key,
@@ -762,14 +771,12 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage>
     if (detail == null) return false;
     var statusId = int.tryParse('${detail['status_id'] ?? detail['status_form']}') ?? 0;
     if (statusId == 0) {
-      final st = (detail['display_status'] ??
-              detail['status_name'] ??
-              detail['nama_status'] ??
-              detail['status'] ??
-              '')
-          .toString()
-          .trim()
-          .toLowerCase();
+      final st = extractStatusLabel(
+        detail['display_status'] ??
+            detail['status_name'] ??
+            detail['nama_status'] ??
+            detail['status'],
+      ).toLowerCase();
       if (st.contains('batal') || st.contains('tolak')) {
         statusId = 5;
       } else if (st.contains('selesai') || st.contains('ulasan') || st.contains('dinilai')) {

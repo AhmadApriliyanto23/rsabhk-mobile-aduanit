@@ -26,6 +26,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
     this.onOpenQrRuangan,
     this.onOpenBroadcast,
     this.onOpenAuditLogs,
+    this.title = 'Tools & Kendali Cepat',
   });
 
   final bool isDark;
@@ -39,6 +40,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
   final VoidCallback? onOpenQrRuangan;
   final VoidCallback? onOpenBroadcast;
   final VoidCallback? onOpenAuditLogs;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +140,7 @@ class AdminReliabilityToolsStrip extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: 10),
           child: Text(
-            'Pusat Kendali & Keandalan Admin',
+            title,
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -815,7 +817,7 @@ Future<void> showSlaAlertsSheet(
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Status: ${item['status'] ?? '-'} • Teknisi: ${teknisi.isEmpty ? "Belum di-assign" : teknisi}',
+                              'Status: ${extractStatusLabel(item['status'], fallback: '-')} • Teknisi: ${teknisi.isEmpty ? "Belum di-assign" : teknisi}',
                               style: TextStyle(fontSize: 11.5, color: textMuted),
                             ),
                             if (onEscalateTicket != null) ...[
@@ -1375,7 +1377,7 @@ Future<void> showAuditLogsSheet(
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    '${log['actor_name'] ?? 'Sistem'} • ${log['status'] ?? '-'}',
+                                    '${log['actor_name'] ?? 'Sistem'} • ${extractStatusLabel(log['status'], fallback: '-')}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -1955,7 +1957,7 @@ class _ToolsFinishBackdateSheetState extends State<_ToolsFinishBackdateSheet> {
       context: context,
       icon: Icons.build_circle_outlined,
       iconColor: const Color(0xFF0E7490),
-      title: 'Tools Admin: Selesai Tiket',
+      title: 'Tools: Selesai Tiket (Backdate)',
       subtitle: _items == null
           ? 'Memuat penugasan belum ditutup...'
           : '${_items!.length} penugasan teknisi berstatus belum ditutup (is_end = 0)',

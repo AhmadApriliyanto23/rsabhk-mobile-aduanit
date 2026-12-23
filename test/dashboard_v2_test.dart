@@ -428,11 +428,11 @@ void main() {
       expect(find.text('Master User'), findsOneWidget);
       expect(find.text('Aplikasi SIMRS'), findsOneWidget);
 
-      // Pindah ke tab Permintaan (live API mode: tab Open, Ditugaskan, Proses, Histori, Semua)
+      // Pindah ke tab Daftar Tiket (live API mode: tab Open, Ditugaskan, Proses, Histori, Semua)
       await tester.tap(
         find.descendant(
           of: find.byType(AppGlassNavBar),
-          matching: find.text('Permintaan'),
+          matching: find.text('Daftar Tiket'),
         ),
       );
       await tester.pumpAndSettle();
@@ -445,7 +445,7 @@ void main() {
       await tester.ensureVisible(prosesTabChip);
       await tester.tap(prosesTabChip);
       await tester.pumpAndSettle();
-      expect(find.text('Daftar Permintaan'), findsOneWidget);
+      expect(find.text('Daftar Tiket'), findsWidgets);
     },
   );
 

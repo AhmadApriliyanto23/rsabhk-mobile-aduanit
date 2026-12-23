@@ -297,7 +297,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               const SizedBox(height: 26),
 
                               // 2. Input Nama Unit (Test ident: Nama Unit)
-                              buildLabel('Nama Unit'),
+                              buildLabel('Username'),
                               GlassTextFormField(
                                 controller: unitController,
                                 textInputAction: TextInputAction.next,

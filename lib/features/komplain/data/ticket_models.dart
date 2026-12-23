@@ -58,7 +58,15 @@ class KomplainItem {
 
   String get ticketNo => raw['ticket_no']?.toString() ?? '';
   int get statusId => (raw['status_id'] as num?)?.toInt() ?? 1;
-  String get status => raw['status']?.toString() ?? '';
+  String get status {
+    final s = raw['status'];
+    if (s is Map) {
+      return (s['status'] ?? s['name'] ?? s['nama'] ?? s['nama_status'] ?? '')
+          .toString()
+          .trim();
+    }
+    return s?.toString() ?? '';
+  }
   String get displayStatus {
     final ds = raw['display_status']?.toString().trim() ?? '';
     return ds.isNotEmpty ? ds : status;

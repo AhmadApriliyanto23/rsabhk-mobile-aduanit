@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import '../../../../core/ui/components/ticket_attachment.dart';
+import '../../../../core/ui/components/ticket_status_badge.dart';
 import '../../../../services/api_service.dart';
 import '../models/admin_models.dart';
 import 'history_email_button.dart';
@@ -87,7 +88,12 @@ class RequestDetail extends StatelessWidget {
                   children: [
                     row(
                       '${item['created_at'] ?? item['tanggal'] ?? ''}',
-                      '${item['status_name'] ?? item['nama_status'] ?? item['status'] ?? 'Perubahan status'}',
+                      extractStatusLabel(
+                        item['status_name'] ??
+                            item['nama_status'] ??
+                            item['status'],
+                        fallback: 'Perubahan status',
+                      ),
                     ),
                     if (item['user_name'] != null || item['user_input'] != null)
                       Text('${item['user_name'] ?? item['user_input']}'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/features/status/presentation/pages/cek_status_page.dart';
 import 'package:req_rsab/features/komplain/presentation/pages/komplain_form_page.dart';
 import 'package:req_rsab/features/permintaan/presentation/pages/request_form_page.dart';
@@ -38,6 +39,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(child: const MaterialApp(home: KomplainFormPage())),
     );
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Form Komplain IT'), findsOneWidget);
     expect(find.text('Hardware'), findsOneWidget);
@@ -101,11 +103,12 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(child: const MaterialApp(home: RequestFormPage())),
     );
+    await tester.pump(const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
 
     expect(find.text('Form Permintaan Layanan IT'), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
-    expect(find.text('Captcha'), findsOneWidget);
+    expect(find.byType(GlassDropdownField<String>), findsOneWidget);
+    expect(find.text('Captcha', findRichText: true), findsOneWidget);
     expect(find.text('Masukkan captcha'), findsOneWidget);
     expect(find.text('Kirim Permintaan'), findsOneWidget);
   });

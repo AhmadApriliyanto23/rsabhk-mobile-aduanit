@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/display_name_formatter.dart';
 import 'ticket_models.dart';
 
 export 'ticket_models.dart';
@@ -19,7 +23,61 @@ class TicketRepository {
 
   static String _digitsOnly(String raw) => raw.replaceAll(RegExp(r'\D'), '');
 
-  static String _normalizePerson(String raw) => raw
+  static const String _prefsPermintaanKey = 'unit_submitted_permintaans_v1';
+  static const String _prefsKomplainKey = 'unit_submitted_komplains_v1';
+
+  /// Bersihkan cache tiket lokal saat logout agar aman di perangkat bersama RS.
+  Future<void> clearLocalTicketCache() async {
+    _submittedPermintaans.clear();
+    _submittedKomplainNos.clear();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_prefsPermintaanKey);
+      await prefs.remove(_prefsKomplainKey);
+    } catch (_) {}
+  }
+
+  Future<void> _saveSubmittedTicket({
+    required bool isPermintaan,
+    required Map<String, dynamic> entry,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = isPermintaan ? _prefsPermintaanKey : _prefsKomplainKey;
+      final existingRaw = prefs.getString(key);
+      final list = existingRaw != null && existingRaw.isNotEmpty
+          ? (jsonDecode(existingRaw) as List? ?? [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList()
+          : <Map<String, dynamic>>[];
+      final no = entry['ticket_no']?.toString().trim() ?? '';
+      if (no.isEmpty) return;
+      list.removeWhere((e) => e['ticket_no']?.toString().trim() == no);
+      list.insert(0, entry);
+      if (list.length > 50) list.removeRange(50, list.length);
+      await prefs.setString(key, jsonEncode(list));
+    } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> _loadPersistedTickets({
+    required bool isPermintaan,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = isPermintaan ? _prefsPermintaanKey : _prefsKomplainKey;
+      final raw = prefs.getString(key);
+      if (raw == null || raw.isEmpty) return const [];
+      return (jsonDecode(raw) as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static String _normalizePerson(String raw) => cleanDisplayName(raw)
       .trim()
       .toLowerCase()
       .replaceAll(RegExp(r'\s+'), ' ');
@@ -311,6 +369,23 @@ class TicketRepository {
         .where((r) => ids.contains(int.tryParse('${r['status_id']}') ?? 0))
         .length;
 
+    bool isRatedRow(Map<String, dynamic> r) {
+      if ((num.tryParse('${r['rating']}') ?? 0) > 0) return true;
+      if (r['ulasan_at']?.toString().trim().isNotEmpty ?? false) return true;
+      return false;
+    }
+
+    final menungguUlasanCount = komplains
+        .where((r) =>
+            (int.tryParse('${r['status_id']}') ?? 0) == 4 && !isRatedRow(r))
+        .length;
+    final selesaiRatedCount = komplains.where((r) {
+      final sid = int.tryParse('${r['status_id']}') ?? 0;
+      if (sid == 7) return true;
+      if (sid == 4) return isRatedRow(r);
+      return false;
+    }).length;
+
     return DashboardData(
       raw: {
         'summary': {
@@ -321,8 +396,8 @@ class TicketRepository {
           'ditugaskan': countBy({8}),
           'proses': countBy({2}),
           'pending': countBy({3}),
-          'menunggu_ulasan': countBy({4, 6}),
-          'selesai': countBy({4, 6, 7}),
+          'menunggu_ulasan': menungguUlasanCount,
+          'selesai': selesaiRatedCount,
           'batal': countBy({5}),
         },
         'total': komplainTotal,
@@ -330,8 +405,8 @@ class TicketRepository {
         'ditugaskan': countBy({8}),
         'proses': countBy({2}),
         'pending': countBy({3}),
-        'menunggu_ulasan': countBy({4, 6}),
-        'selesai': countBy({4, 6, 7}),
+        'menunggu_ulasan': menungguUlasanCount,
+        'selesai': selesaiRatedCount,
         'batal': countBy({5}),
         'latest_komplains': komplains.take(10).toList(),
         'latest_permintaans': permintaans.take(10).toList(),
@@ -464,14 +539,19 @@ class TicketRepository {
     final data = decoded['data'] as Map<String, dynamic>;
     final ticketNo = data['ticket_no']?.toString() ?? '';
     if (ticketNo.isNotEmpty) {
-      _submittedPermintaans.insert(0, {
+      final entry = {
         'ticket_no': ticketNo,
         'permintaan': permintaan,
         'unit_kerja': fields['unit_kerja'] ?? unitKerja,
         'pic': pic,
+        'email': email,
+        'no_telpon': noTelpon,
         'status_id': 1,
         'created_at': DateTime.now().toIso8601String(),
-      });
+      };
+      _submittedPermintaans.removeWhere((e) => e['ticket_no'] == ticketNo);
+      _submittedPermintaans.insert(0, entry);
+      await _saveSubmittedTicket(isPermintaan: true, entry: entry);
     }
     return TicketResult(
       ticketNo: ticketNo,
@@ -577,6 +657,10 @@ class TicketRepository {
     final ticketNo = data['ticket_no']?.toString() ?? '';
     if (ticketNo.isNotEmpty) {
       _submittedKomplainNos.add(ticketNo);
+      await _saveSubmittedTicket(
+        isPermintaan: false,
+        entry: {'ticket_no': ticketNo, 'pic': pic},
+      );
     }
     return TicketResult(
       ticketNo: ticketNo,
@@ -633,6 +717,16 @@ class TicketRepository {
     final detail = Map<String, dynamic>.from(data['detail'] as Map? ?? data);
     if (data['teknisi'] != null && detail['teknisi'] == null) {
       detail['teknisi'] = data['teknisi'];
+    }
+    final sid = _inferStatusId(detail, isPermintaan: false);
+    if (sid > 0) detail['status_id'] = sid;
+    final rated = (num.tryParse('${detail['rating']}') ?? 0) > 0 ||
+        (detail['ulasan_at']?.toString().trim().isNotEmpty ?? false);
+    detail['can_review'] = sid == 4 && !rated;
+    if (sid == 4) {
+      detail['display_status'] = rated ? 'Selesai' : 'Menunggu Rating';
+    } else if (sid == 7) {
+      detail['display_status'] = 'Selesai oleh User';
     }
     return TicketDetail(
       detail: detail,
@@ -784,18 +878,39 @@ class TicketRepository {
     return Map<String, dynamic>.from(res['data'] as Map? ?? {});
   }
 
+  static String _extractStatusString(dynamic raw) {
+    if (raw == null) return '';
+    if (raw is Map) {
+      return (raw['status'] ??
+              raw['name'] ??
+              raw['nama'] ??
+              raw['nama_status'] ??
+              '')
+          .toString()
+          .trim();
+    }
+    final text = raw.toString().trim();
+    return text.toLowerCase() == 'null' ? '' : text;
+  }
+
   static int _inferStatusId(Map<String, dynamic> row, {required bool isPermintaan}) {
     final direct = int.tryParse('${row['status_id'] ?? row['status_form']}');
     if (direct != null && direct > 0) return direct;
-    final rawStatus = row['status'] is Map
-        ? (row['status']['name'] ?? row['status']['nama'] ?? '').toString()
-        : (row['display_status'] ?? row['status'] ?? row['status_name'] ?? '')
-            .toString();
+    final rawStatus = _extractStatusString(
+      row['display_status'] ?? row['status_name'] ?? row['status'],
+    );
     final st = rawStatus.trim().toLowerCase();
     if (st.isEmpty) return 1;
-    if (st.contains('batal') || st.contains('tolak')) return 5;
-    if (st.contains('sudah dinilai') || st.contains('dinilai')) return 7;
-    if (st.contains('menunggu ulasan') || st.contains('ulasan')) return 6;
+    if (st.contains('tolak')) return isPermintaan ? 4 : 5;
+    if (st.contains('batal')) return 5;
+    if (st.contains('selesai oleh user') || st.contains('selesai by user')) {
+      return 7;
+    }
+    if (st.contains('menunggu rating') ||
+        st.contains('menunggu ulasan') ||
+        st.contains('sudah dinilai')) {
+      return 4;
+    }
     if (st.contains('selesai')) return isPermintaan ? 3 : 4;
     if (st.contains('pending')) return 3;
     if (st.contains('tugas') || st.contains('assign')) return 8;
@@ -818,17 +933,35 @@ class TicketRepository {
     final query = <String, dynamic>{if (page > 1) 'page': page};
     if (statusId != null && statusId.isNotEmpty) query['status_id'] = statusId;
 
+    final persistedKomplains = await _loadPersistedTickets(isPermintaan: false);
+    for (final k in persistedKomplains) {
+      final no = k['ticket_no']?.toString().trim() ?? '';
+      if (no.isNotEmpty) _submittedKomplainNos.add(no);
+    }
+
     final res = await _api.get('komplain', query: query);
     final komplains = _extractList(res['data'])
         .whereType<Map>()
         .map((raw) {
           final t = Map<String, dynamic>.from(raw);
           final sid = _inferStatusId(t, isPermintaan: false);
-          final rated = (num.tryParse('${t['rating']}') ?? 0) > 0;
+          final statusText = _extractStatusString(t['status']);
+          if (statusText.isNotEmpty) {
+            t['status'] = statusText;
+          } else {
+            t.remove('status');
+          }
+          final rated = (num.tryParse('${t['rating']}') ?? 0) > 0 ||
+              (t['ulasan_at']?.toString().trim().isNotEmpty ?? false);
           t['jenis'] = 'Komplain';
           if (sid > 0) t['status_id'] = sid;
-          t['can_review'] = (sid == 4 || sid == 6) && !rated;
+          t['can_review'] = sid == 4 && !rated;
           t['can_user_complete'] = sid == 1;
+          if (sid == 4) {
+            t['display_status'] = rated ? 'Selesai' : 'Menunggu Rating';
+          } else if (sid == 7) {
+            t['display_status'] = 'Selesai oleh User';
+          }
           return t;
         })
         .where(
@@ -862,22 +995,40 @@ class TicketRepository {
             continue;
           }
           final sid = _inferStatusId(p, isPermintaan: true);
+          final statusText = _extractStatusString(p['status']);
+          if (statusText.isNotEmpty) {
+            p['status'] = statusText;
+          } else {
+            p.remove('status');
+          }
           p['jenis'] = 'Permintaan';
           if (sid > 0) p['status_id'] = sid;
           permintaanByNo[no] = p;
         }
       } catch (_) {
-        // Fallback ke permintaan yang diajukan pada sesi ini jika GET /admin/permintaan 403.
+        // Fallback ke permintaan yang diajukan pada sesi/perangkat ini jika GET /admin/permintaan 403.
       }
-      for (final local in _submittedPermintaans) {
+      final persistedPerms = await _loadPersistedTickets(isPermintaan: true);
+      for (final local in [..._submittedPermintaans, ...persistedPerms]) {
         final no = local['ticket_no']?.toString().trim() ?? '';
-        if (no.isNotEmpty && !permintaanByNo.containsKey(no)) {
-          permintaanByNo[no] = {
-            ...local,
-            'jenis': 'Permintaan',
-            'status_id': _inferStatusId(local, isPermintaan: true),
-          };
+        if (no.isEmpty || permintaanByNo.containsKey(no)) continue;
+        if (!_belongsToAccount(
+          local,
+          userId: userId,
+          accountName: accountName,
+          accountPhone: accountPhone,
+          accountEmail: accountEmail,
+          accountUsername: accountUsername,
+        )) {
+          continue;
         }
+        var merged = <String, dynamic>{...local, 'jenis': 'Permintaan'};
+        try {
+          final live = await getPermintaanStatus(no);
+          merged = {...merged, ...live.detail, 'jenis': 'Permintaan'};
+        } catch (_) {}
+        merged['status_id'] = _inferStatusId(merged, isPermintaan: true);
+        permintaanByNo[no] = merged;
       }
     }
 
@@ -892,7 +1043,11 @@ class TicketRepository {
 
     final needsRating = komplains.where((t) => t['can_review'] == true).length;
     final ratedCount = komplains
-        .where((t) => (num.tryParse('${t['rating']}') ?? 0) > 0)
+        .where(
+          (t) =>
+              (num.tryParse('${t['rating']}') ?? 0) > 0 ||
+              (t['ulasan_at']?.toString().trim().isNotEmpty ?? false),
+        )
         .length;
     final inProgress = tickets.where((t) {
       final isPerm = t['jenis'] == 'Permintaan';

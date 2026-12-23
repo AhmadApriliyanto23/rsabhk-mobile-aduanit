@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'unit_request_detail.dart';
 import 'package:req_rsab/app/di/providers.dart';
@@ -19,7 +21,8 @@ class CekStatusPage extends ConsumerStatefulWidget {
   ConsumerState<CekStatusPage> createState() => _CekStatusPageState();
 }
 
-class _CekStatusPageState extends ConsumerState<CekStatusPage> {
+class _CekStatusPageState extends ConsumerState<CekStatusPage>
+    with WidgetsBindingObserver {
   final TextEditingController trackingController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -27,6 +30,127 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
   TicketDetail? ticketDetail;
   String? ticketType;
   bool isSearching = false;
+  bool _isLoadingList = false;
+  List<Map<String, dynamic>> _ticketList = const [];
+  Timer? _autoRefreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    Future.microtask(_loadTicketList);
+    _autoRefreshTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _loadTicketList(silent: true),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadTicketList(silent: true);
+    }
+  }
+
+  Future<void> _loadTicketList({bool silent = false}) async {
+    if (!mounted) return;
+    final session = ref.read(authSessionProvider);
+    if (!session.isAuthenticated) return;
+    if (!silent) {
+      setState(() => _isLoadingList = true);
+    }
+    try {
+      final api = ref.read(apiServiceProvider);
+      final combined = <Map<String, dynamic>>[];
+
+      if (session.isAdmin) {
+        final results = await Future.wait<dynamic>([
+          api.admin
+              .complaints(page: 1, perPage: 50)
+              .then((r) => r.items.map((e) => e.raw).toList())
+              .catchError((_) => <Map<String, dynamic>>[]),
+          api
+              .getAdminPermintaanList()
+              .catchError((_) => <Map<String, dynamic>>[]),
+        ]);
+        for (final row in results[0] as List<Map<String, dynamic>>) {
+          combined.add({...row, 'jenis': 'Komplain'});
+        }
+        for (final row in results[1] as List<Map<String, dynamic>>) {
+          combined.add({...row, 'jenis': 'Permintaan'});
+        }
+      } else {
+        final res = await api.getMyTickets(
+          page: 1,
+          userId: session.userId,
+          accountName: (session.profile?.name.isNotEmpty ?? false)
+              ? session.profile!.name
+              : session.displayName,
+          accountPhone: session.profile?.noTelepon,
+          accountEmail: (session.profile?.email.isNotEmpty ?? false)
+              ? session.profile!.email
+              : session.email,
+          accountUsername: session.username,
+        );
+        combined.addAll(res.tickets);
+      }
+
+      combined.sort((a, b) {
+        final da = DateTime.tryParse('${a['created_at'] ?? ''}');
+        final db = DateTime.tryParse('${b['created_at'] ?? ''}');
+        if (da != null && db != null) return db.compareTo(da);
+        return 0;
+      });
+
+      if (!mounted) return;
+      setState(() {
+        _ticketList = combined;
+        _isLoadingList = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingList = false);
+    }
+  }
+
+  String _listStatusLabel(Map<String, dynamic> t) {
+    final isPerm =
+        (t['jenis']?.toString().toLowerCase() ?? '') == 'permintaan';
+    final sid = int.tryParse('${t['status_id'] ?? t['status_form']}');
+    if (!isPerm && sid == 4) {
+      final isRated = (num.tryParse('${t['rating']}') ?? 0) > 0 ||
+          (t['ulasan_at']?.toString().trim().isNotEmpty ?? false);
+      return isRated ? 'Selesai' : 'Menunggu Rating';
+    }
+    if (!isPerm && sid == 7) return 'Selesai oleh User';
+    final display = extractStatusLabel(
+      t['display_status'] ?? t['status_name'] ?? t['status'],
+    );
+    if (display.isNotEmpty) {
+      if (display.toLowerCase().contains('batal')) return 'Dibatalkan';
+      return display;
+    }
+    return switch (sid) {
+      1 => 'Dibuat',
+      2 => 'Proses',
+      3 => isPerm ? 'Selesai' : 'Pending',
+      4 => isPerm ? 'Ditolak' : 'Menunggu Rating',
+      5 => 'Dibatalkan',
+      6 => 'Hangus',
+      7 => 'Selesai oleh User',
+      8 => 'Ditugaskan',
+      _ => '-',
+    };
+  }
+
+  Future<void> _selectTicketFromList(Map<String, dynamic> ticket) async {
+    final code = (ticket['ticket_no'] ?? ticket['no_tiket'] ?? '')
+        .toString()
+        .trim();
+    if (code.isEmpty) return;
+    LiquidHaptics.selection();
+    trackingController.text = code;
+    await submitTracking();
+  }
 
   Future<void> submitTracking() async {
     if (_formKey.currentState!.validate()) {
@@ -93,6 +217,8 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _autoRefreshTimer?.cancel();
     trackingController.dispose();
     super.dispose();
   }
@@ -253,6 +379,9 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                           ),
               ),
 
+              const SizedBox(height: 18),
+              _buildAutoTicketListSection(context, isDark, accent),
+
               if (!widget.embedded) ...[
                 const SizedBox(height: 28),
 
@@ -298,6 +427,7 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
   Widget buildTextField() {
     return GlassTextFormField(
       controller: trackingController,
+      onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
         hintText: 'Masukkan nomor tiket (contoh: A00000004)',
         prefixIcon: Icon(
@@ -325,14 +455,18 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
 
   Widget buildTrackingResultCard({bool isDummy = false}) {
     if (!isDummy && ticketType == 'Permintaan' && ticketDetail != null) {
-      return UnitRequestDetail(code: searchedCode!, result: ticketDetail!);
+      return UnitRequestDetail(
+        code: searchedCode!,
+        result: ticketDetail!,
+        onCancel: _canUserCancelCurrentTicket() ? _showUserCancelDialog : null,
+      );
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = DashboardV2Tokens.primaryIcon(context);
     final statusText = isDummy
         ? 'Sedang Diproses'
         : _ticketValue(
-            const ['status', 'status_name', 'nama_status'],
+            const ['display_status', 'status', 'status_name', 'nama_status'],
             'Status tidak tersedia',
           );
 
@@ -372,12 +506,7 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
                   ],
                 ),
               ),
-              GlassChip(
-                label: statusText,
-                selected: true,
-                onSelected: null,
-                icon: Icons.lens,
-              ),
+              TicketStatusBadge(status: statusText),
             ],
           ),
           const SizedBox(height: 16),
@@ -481,12 +610,31 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
             ),
           ],
           if (!isDummy && _canUserCancelCurrentTicket()) ...[
-            const SizedBox(height: 12),
-            GlassButton(
-              variant: GlassButtonVariant.destructive,
-              icon: Icons.cancel_outlined,
-              label: 'Batalkan Tiket',
-              onPressed: () => _showUserCancelDialog(),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _showUserCancelDialog,
+                icon: const Icon(Icons.cancel_outlined, size: 19),
+                label: const Text(
+                  'Batalkan Tiket',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  foregroundColor: const Color(0xFFDC2626),
+                  backgroundColor: const Color(0xFFDC2626).withValues(
+                    alpha: isDark ? 0.16 : 0.08,
+                  ),
+                  side: const BorderSide(
+                    color: Color(0xFFDC2626),
+                    width: 1.4,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
             ),
           ],
 
@@ -612,7 +760,30 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
   bool _canUserCancelCurrentTicket() {
     final detail = ticketDetail?.detail;
     if (detail == null) return false;
-    final statusId = int.tryParse('${detail['status_id']}') ?? 0;
+    var statusId = int.tryParse('${detail['status_id'] ?? detail['status_form']}') ?? 0;
+    if (statusId == 0) {
+      final st = (detail['display_status'] ??
+              detail['status_name'] ??
+              detail['nama_status'] ??
+              detail['status'] ??
+              '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      if (st.contains('batal') || st.contains('tolak')) {
+        statusId = 5;
+      } else if (st.contains('selesai') || st.contains('ulasan') || st.contains('dinilai')) {
+        statusId = 4;
+      } else if (st.contains('pending')) {
+        statusId = 3;
+      } else if (st.contains('tugas') || st.contains('assign')) {
+        statusId = 8;
+      } else if (st.contains('proses')) {
+        statusId = 2;
+      } else if (st.contains('buat') || st.contains('baru') || st.contains('open')) {
+        statusId = 1;
+      }
+    }
     if (ticketType == 'Komplain') {
       return statusId == 1 || statusId == 3 || statusId == 8;
     }
@@ -768,8 +939,10 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
         ),
       ),
     );
-    phoneCtrl.dispose();
-    reasonCtrl.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      phoneCtrl.dispose();
+      reasonCtrl.dispose();
+    });
 
     if (cancelled == true && mounted) {
       showGlassSnackBar(
@@ -779,7 +952,200 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
         icon: Icons.check_circle_rounded,
       );
       await submitTracking();
+      await _loadTicketList();
     }
+  }
+
+  Widget _buildAutoTicketListSection(
+    BuildContext context,
+    bool isDark,
+    Color accent,
+  ) {
+    final session = ref.watch(authSessionProvider);
+    if (!session.isAuthenticated) return const SizedBox.shrink();
+
+    final query = trackingController.text.trim().toLowerCase();
+    final shown = query.isEmpty
+        ? _ticketList
+        : _ticketList.where((t) {
+            final hay = [
+              t['ticket_no'],
+              t['kerusakan'],
+              t['permintaan'],
+              t['unit_kerja'],
+              t['pic'],
+              t['jenis'],
+            ].map((v) => v?.toString().toLowerCase() ?? '').join(' ');
+            return hay.contains(query);
+          }).toList();
+
+    final sectionTitle = session.isAdmin
+        ? 'Semua Tiket (${shown.length})'
+        : 'Tiket Akun Anda (${shown.length})';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                sectionTitle,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: DashboardV2Tokens.primaryText(context),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Muat ulang daftar tiket',
+              onPressed: _isLoadingList ? null : _loadTicketList,
+              icon: Icon(Icons.refresh_rounded, size: 20, color: accent),
+            ),
+          ],
+        ),
+        if (_isLoadingList)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: LinearProgressIndicator(minHeight: 3),
+          )
+        else if (shown.isEmpty)
+          GlassSurface(
+            variant: GlassSurfaceVariant.frosted,
+            tier: GlassSurfaceTier.simulated,
+            borderRadius: BorderRadius.circular(18),
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              query.isNotEmpty
+                  ? 'Tidak ada tiket yang cocok dengan "$query".'
+                  : (session.isAdmin
+                      ? 'Belum ada data tiket.'
+                      : 'Belum ada tiket yang terdaftar pada akun Anda.'),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: DashboardV2Tokens.subtitleText(context),
+              ),
+            ),
+          )
+        else
+          for (final item in shown) ...[
+            Builder(
+              builder: (context) {
+                final isPerm =
+                    (item['jenis']?.toString().toLowerCase() ?? '') ==
+                        'permintaan';
+                final badgeColor = isPerm
+                    ? const Color(0xFF0284C7)
+                    : const Color(0xFFD97706);
+                final ticketNo =
+                    (item['ticket_no'] ?? item['no_tiket'] ?? '-').toString();
+                final judul = (item['kerusakan'] ??
+                        item['judul'] ??
+                        item['permintaan'] ??
+                        'Tiket IT')
+                    .toString();
+                final unit = (item['unit_kerja'] ?? '-').toString();
+                final created = (item['created_at'] ?? '').toString();
+                final isActive = searchedCode == ticketNo;
+
+                return GlassSurface(
+                  variant: GlassSurfaceVariant.frosted,
+                  tier: GlassSurfaceTier.simulated,
+                  borderRadius: BorderRadius.circular(18),
+                  padding: const EdgeInsets.all(14),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  onTap: () => _selectTicketFromList(item),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeColor.withValues(
+                                alpha: isDark ? 0.22 : 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: badgeColor.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isPerm
+                                      ? Icons.description_outlined
+                                      : Icons.build_outlined,
+                                  size: 13,
+                                  color: badgeColor,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  isPerm ? 'Permintaan' : 'Komplain',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: badgeColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '#$ticketNo',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: isActive
+                                    ? accent
+                                    : DashboardV2Tokens.primaryText(context),
+                              ),
+                            ),
+                          ),
+                          TicketStatusBadge(
+                            status: _listStatusLabel(item),
+                            compact: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        judul,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: DashboardV2Tokens.primaryText(context),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        [unit, if (created.isNotEmpty) created].join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: DashboardV2Tokens.subtitleText(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+      ],
+    );
   }
 
   Future<void> _showRatingDialog() async {
@@ -986,6 +1352,7 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
         icon: Icons.check_circle_rounded,
       );
       await submitTracking();
+      unawaited(_loadTicketList(silent: true));
     }
   }
 
@@ -993,7 +1360,11 @@ class _CekStatusPageState extends ConsumerState<CekStatusPage> {
     final detail = ticketDetail?.detail;
     for (final key in keys) {
       final value = detail?[key];
-      if (value != null && value.toString().isNotEmpty) return value.toString();
+      if (value == null) continue;
+      final text = value is Map
+          ? extractStatusLabel(value)
+          : value.toString().trim();
+      if (text.isNotEmpty && text.toLowerCase() != 'null') return text;
     }
     return fallback;
   }

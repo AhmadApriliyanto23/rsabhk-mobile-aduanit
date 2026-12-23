@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,26 +24,23 @@ Future<void> main() async {
 
   // Non-blocking / graceful fallback bila konfigurasi Firebase masih placeholder.
   await FirebaseBootstrap.initialize();
-  await _loadApiAduan();
+  await _loadCachedApiAduan();
+  unawaited(_syncApiAduanInBackground());
 
   runApp(MyApp(prefs: prefs));
 }
 
-/// Ambil `api_aduan` dari Firestore (`mobile/mobile`) sebagai base URL API.
-///
-/// Alur (sumber kebenaran base URL adalah Firestore):
-/// 1. SELALU muat cache SharedPreferences dulu, juga saat Firebase belum siap,
-///    agar aplikasi tetap memakai URL terakhir yang diketahui saat offline.
-/// 2. Bila Firebase aktif, ambil nilai terbaru dari Firestore (timeout 5 detik)
-///    lalu perbarui cache.
-/// Seluruh kegagalan non-fatal: aplikasi jatuh ke [ApiConfig.baseUrl].
-Future<void> _loadApiAduan() async {
+Future<void> _loadCachedApiAduan() async {
   try {
     ApiConfig.setRemoteBaseUrl(await FirestoreService.readCachedApiAduan());
   } catch (error) {
     debugPrint('Gagal membaca cache api_aduan: $error');
   }
+}
 
+/// Sinkronisasi `api_aduan` dari Firestore (`mobile/mobile`) di background
+/// agar cold-start aplikasi instan tanpa tertahan hingga 5 detik saat jaringan lambat.
+Future<void> _syncApiAduanInBackground() async {
   if (!FirebaseBootstrap.isReady) return;
 
   try {

@@ -1,8 +1,6 @@
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
-import '../glass/glass_surface.dart';
 import '../motion/liquid_motion.dart';
-import '../tokens/dashboard_v2_tokens.dart';
 import '../tokens/liquid_glass_tokens.dart';
 import 'glass_button.dart';
 
@@ -24,15 +22,34 @@ class GlassDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceBg = isDark
+        ? const Color(0xFF0F1E2E).withValues(alpha: 0.96)
+        : Colors.white.withValues(alpha: 0.96);
+    final surfaceBorder = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : const Color(0xFFCBD5E1);
+    final titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final bodyColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: GlassSurface(
-        variant: GlassSurfaceVariant.frosted,
-        tier: GlassSurfaceTier.premium,
-        borderRadius: BorderRadius.circular(28),
-        padding: const EdgeInsets.all(24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Container(
+        decoration: BoxDecoration(
+          color: surfaceBg,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: surfaceBorder, width: 1.1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.18),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -44,8 +61,8 @@ class GlassDialog extends StatelessWidget {
             DefaultTextStyle(
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: DashboardV2Tokens.primaryText(context),
+                fontWeight: FontWeight.w800,
+                color: titleColor,
                 letterSpacing: -0.3,
               ),
               textAlign: TextAlign.center,
@@ -54,14 +71,14 @@ class GlassDialog extends StatelessWidget {
             const SizedBox(height: 12),
             DefaultTextStyle(
               style: TextStyle(
-                fontSize: 14,
-                color: DashboardV2Tokens.subtitleText(context),
-                height: 1.4,
+                fontSize: 13.5,
+                color: bodyColor,
+                height: 1.45,
               ),
               child: content,
             ),
             if (actions != null && actions!.isNotEmpty) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: actions!,
@@ -85,7 +102,7 @@ Future<T?> showGlassDialog<T>({
   return showModal<T>(
     context: context,
     configuration: FadeScaleTransitionConfiguration(
-      barrierColor: Colors.black.withValues(alpha: 0.45),
+      barrierColor: Colors.black.withValues(alpha: 0.56),
       transitionDuration: LiquidMotion.duration(
         context,
         const Duration(milliseconds: 260),

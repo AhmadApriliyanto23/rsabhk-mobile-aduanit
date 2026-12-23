@@ -3,11 +3,14 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:req_rsab/app/di/providers.dart';
 import 'package:req_rsab/core/config/feature_flags.dart';
 import 'package:req_rsab/core/network/api_client.dart';
 import 'package:req_rsab/core/network/api_error_formatter.dart';
 import 'package:req_rsab/features/admin/data/admin_monitoring_repository.dart';
 import 'package:req_rsab/features/admin/data/admin_repository.dart';
+import 'package:req_rsab/features/admin/presentation/models/admin_models.dart';
+import 'package:req_rsab/features/admin/presentation/providers/admin_dashboard_controller.dart';
 import 'package:req_rsab/features/auth/data/auth_repository.dart';
 import 'package:req_rsab/features/komplain/data/ticket_repository.dart';
 import 'package:req_rsab/features/teknisi/data/technician_repository.dart';
@@ -325,6 +328,131 @@ void main() {
         formatUserFriendlyError(const ApiException(0, 'timeout', isTimeout: true)),
         contains('terlalu lama'),
       );
+    });
+  });
+
+  group('Production Flows — Menunggu Rating, RBAC & Technician Ranking', () {
+    test('Komplain status 4 transitions from Menunggu Rating to Selesai after rating', () {
+      final unrated = AdminTicket(
+        ticketNo: 'A00000010',
+        jenis: 'Komplain',
+        unitKerja: 'IGD',
+        pelapor: 'Rina',
+        noTelepon: '081234567890',
+        judul: 'Printer macet',
+        keterangan: 'Tidak bisa cetak',
+        tanggal: '17-12-2026',
+        status: 'Selesai',
+        statusId: 4,
+      );
+      expect(unrated.isAwaitingRating, isTrue);
+      expect(unrated.effectiveStatus, 'Menunggu Rating');
+
+      final rated = AdminTicket(
+        ticketNo: 'A00000010',
+        jenis: 'Komplain',
+        unitKerja: 'IGD',
+        pelapor: 'Rina',
+        noTelepon: '081234567890',
+        judul: 'Printer macet',
+        keterangan: 'Tidak bisa cetak',
+        tanggal: '17-12-2026',
+        status: 'Selesai',
+        statusId: 4,
+        rating: 5.0,
+        ulasanAt: '2026-12-17 09:00:00',
+      );
+      expect(rated.isAwaitingRating, isFalse);
+      expect(rated.isRated, isTrue);
+      expect(rated.effectiveStatus, 'Selesai');
+
+      final userDone = AdminTicket(
+        ticketNo: 'A00000011',
+        jenis: 'Komplain',
+        unitKerja: 'IGD',
+        pelapor: 'Rina',
+        noTelepon: '081234567890',
+        judul: 'Kabel longgar',
+        keterangan: 'Sudah beres sendiri',
+        tanggal: '17-12-2026',
+        status: 'Selesai oleh User',
+        statusId: 7,
+      );
+      expect(userDone.isAwaitingRating, isFalse);
+      expect(userDone.effectiveStatus, 'Selesai oleh User');
+    });
+
+    test('AuthSession RBAC distinguishes Admin-only, Technician, and Unit cleanly', () {
+      const adminOnly = AuthSession(
+        isAuthenticated: true,
+        isAdmin: true,
+        isTeknisi: 0,
+        displayName: 'Admin IT',
+        username: 'admin',
+      );
+      const technician = AuthSession(
+        isAuthenticated: true,
+        isAdmin: true,
+        isTeknisi: 1,
+        displayName: 'Teknisi Budi',
+        username: 'budi',
+      );
+      const unitUser = AuthSession(
+        isAuthenticated: true,
+        isAdmin: false,
+        isTeknisi: 0,
+        displayName: 'Ns. Rina',
+        username: 'rina',
+      );
+
+      expect(adminOnly.isAdminOnly, isTrue);
+      expect(adminOnly.isTechnician, isFalse);
+      expect(technician.isAdminOnly, isFalse);
+      expect(technician.isTechnician, isTrue);
+      expect(unitUser.isAdminOnly, isFalse);
+      expect(unitUser.isTechnician, isFalse);
+    });
+
+    test('AdminDashboardState sorts technicianPerfRows by highest rating then reviews', () {
+      final state = AdminDashboardState(
+        draftMonth: DateTime(2026, 12),
+        appliedMonth: DateTime(2026, 12),
+        syncedFromApi: true,
+        remoteDashboard: const AdminDashboardKomplainData(
+          bulan: '2026-12',
+          dibuat: 0,
+          ditugaskan: 0,
+          proses: 0,
+          pending: 0,
+          menungguUlasan: 0,
+          selesai: 5,
+          total: 5,
+          teknisiPerforma: [
+            {
+              'name': 'Teknisi C',
+              'total_komplain': 10,
+              'rating_rata_rata': 4.2,
+              'jumlah_ulasan': 5,
+            },
+            {
+              'name': 'Teknisi A',
+              'total_komplain': 4,
+              'rating_rata_rata': 5.0,
+              'jumlah_ulasan': 3,
+            },
+            {
+              'name': 'Teknisi B',
+              'total_komplain': 6,
+              'rating_rata_rata': 4.8,
+              'jumlah_ulasan': 4,
+            },
+          ],
+          teknisiList: [],
+          statuses: [],
+        ),
+      );
+      final ranked = state.technicianPerfRows.map((r) => r.namaTeknisi).toList();
+      expect(ranked, ['Teknisi A', 'Teknisi B', 'Teknisi C']);
     });
   });
 }

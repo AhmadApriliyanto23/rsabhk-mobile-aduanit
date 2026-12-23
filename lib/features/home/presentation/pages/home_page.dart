@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,7 +42,8 @@ class _HomePageView extends ConsumerStatefulWidget {
   ConsumerState<_HomePageView> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<_HomePageView> {
+class _HomePageState extends ConsumerState<_HomePageView>
+    with WidgetsBindingObserver {
   int _currentNavIndex = 0;
   bool _isNavVisible = true;
   bool _logoPrecached = false;
@@ -59,13 +62,49 @@ class _HomePageState extends ConsumerState<_HomePageView> {
   List<_RecentTicketPreview> _recentTickets = const [];
   List<Map<String, dynamic>> _announcements = const [];
   final Set<int> _dismissedAnnouncementIds = <int>{};
+  Timer? _liveRefreshTimer;
 
   static const String _logoAsset = 'icons/logo-fullname.png';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadLiveSummary();
+    _startLiveRefreshTimer();
+  }
+
+  void _startLiveRefreshTimer() {
+    _liveRefreshTimer?.cancel();
+    _liveRefreshTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) {
+        if (mounted && _currentNavIndex == 0) {
+          _loadLiveSummary();
+        }
+      },
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startLiveRefreshTimer();
+      if (mounted && _currentNavIndex == 0) {
+        _loadLiveSummary();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _liveRefreshTimer?.cancel();
+      _liveRefreshTimer = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _liveRefreshTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -584,12 +623,42 @@ class _HomePageState extends ConsumerState<_HomePageView> {
                                       embedded: true,
                                     ))
                           : (_currentNavIndex == 1
-                              ? const RequestFormPage(embedded: true)
+                              ? RequestFormPage(
+                                  embedded: true,
+                                  onSubmitted: (ticketNo) {
+                                    if (!mounted) return;
+                                    setState(() => _currentNavIndex = 0);
+                                    _loadLiveSummary();
+                                    showGlassSnackBar(
+                                      context,
+                                      message:
+                                          'Permintaan berhasil dikirim (No. Tiket: $ticketNo).',
+                                      backgroundColor: LiquidGlassTokens
+                                          .accentGreenAccessible,
+                                      icon: Icons.check_circle_rounded,
+                                    );
+                                  },
+                                )
                               : _currentNavIndex == 2
                                   ? const MyTicketsPage(embedded: true)
                                   : _currentNavIndex == 3
                                       ? const CekStatusPage(embedded: true)
-                                      : const KomplainFormPage(embedded: true)),
+                                      : KomplainFormPage(
+                                          embedded: true,
+                                          onSubmitted: (ticketNo) {
+                                            if (!mounted) return;
+                                            setState(() => _currentNavIndex = 0);
+                                            _loadLiveSummary();
+                                            showGlassSnackBar(
+                                              context,
+                                              message:
+                                                  'Komplain berhasil dikirim (No. Tiket: $ticketNo).',
+                                              backgroundColor: LiquidGlassTokens
+                                                  .accentGreenAccessible,
+                                              icon: Icons.check_circle_rounded,
+                                            );
+                                          },
+                                        )),
                     )
                   else ...[
                   // 2. Blok Judul

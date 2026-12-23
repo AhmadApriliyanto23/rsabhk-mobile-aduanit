@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -31,17 +33,49 @@ class _RatingReportView extends ConsumerStatefulWidget {
   ConsumerState<_RatingReportView> createState() => _RatingReportViewState();
 }
 
-class _RatingReportViewState extends ConsumerState<_RatingReportView> {
+class _RatingReportViewState extends ConsumerState<_RatingReportView>
+    with WidgetsBindingObserver {
   DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
 
   bool _isLoading = true;
   String? _error;
   Map<String, dynamic> _report = const {};
+  Timer? _autoRefreshTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(_load);
+    _startAutoRefresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _autoRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startAutoRefresh();
+      _load(silent: true);
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _autoRefreshTimer?.cancel();
+      _autoRefreshTimer = null;
+    }
+  }
+
+  void _startAutoRefresh() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && !_isLoading) {
+        _load(silent: true);
+      }
+    });
   }
 
   Future<void> _selectMonth(DateTime month) async {
@@ -66,12 +100,14 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
     if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
       final report = await ref
           .read(apiServiceProvider)
@@ -80,16 +116,19 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
       setState(() {
         _report = report;
         _isLoading = false;
+        _error = null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _error = formatUserFriendlyError(
-          e,
-          fallback: 'Gagal memuat laporan rating. Silakan coba lagi.',
-        );
-        _isLoading = false;
-      });
+      if (!silent) {
+        setState(() {
+          _error = formatUserFriendlyError(
+            e,
+            fallback: 'Gagal memuat laporan rating. Silakan coba lagi.',
+          );
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -112,13 +151,93 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
       final detail = await ref
           .read(apiServiceProvider)
           .getAdminAssignKomplainDetail(assignId);
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-
       final komplain = _asMap(detail['komplain']);
       final teknisi = _asMap(detail['teknisi']);
       final ulasanText =
           (detail['ulasan_isi'] ?? detail['ulasan'] ?? '-').toString().trim();
+
+      String pickDate(dynamic value) {
+        final s = value?.toString().trim() ?? '';
+        return (s.isEmpty || s.toLowerCase() == 'null') ? '' : s;
+      }
+
+      DateTime? parseDate(String raw) {
+        if (raw.isEmpty) return null;
+        return DateTime.tryParse(raw.replaceFirst(' ', 'T'));
+      }
+
+      final prosesAtRaw = pickDate(
+        detail['proses_at'] ?? komplain['proses_at'] ?? detail['created_at'],
+      );
+      var selesaiAtRaw = pickDate(
+        detail['selesai_at'] ?? komplain['selesai_at'],
+      );
+
+      // Jika `assign_komplains.selesai_at` null di server, ambil waktu selesai
+      // dari detail / histori komplain (`status_id == 4` / `Selesai`).
+      if (selesaiAtRaw.isEmpty) {
+        final komplainId = int.tryParse('${komplain['id'] ?? ''}');
+        if (komplainId != null && komplainId > 0) {
+          try {
+            final full = await ref
+                .read(apiServiceProvider)
+                .admin
+                .complaintDetail(komplainId);
+            selesaiAtRaw = pickDate(full.detail['selesai_at']);
+            if (selesaiAtRaw.isEmpty) {
+              for (final h in full.history) {
+                final sid = int.tryParse('${h['status_id'] ?? ''}');
+                final st =
+                    (h['status'] ?? h['status_name'] ?? h['nama_status'] ?? '')
+                        .toString()
+                        .toLowerCase();
+                if (sid == 4 ||
+                    (st.contains('selesai') && !st.contains('user'))) {
+                  selesaiAtRaw = pickDate(h['created_at'] ?? h['tanggal']);
+                  if (selesaiAtRaw.isNotEmpty) break;
+                }
+              }
+            }
+            if (selesaiAtRaw.isEmpty) {
+              selesaiAtRaw = pickDate(full.detail['updated_at']);
+            }
+          } catch (_) {}
+        }
+      }
+      if (selesaiAtRaw.isEmpty) {
+        selesaiAtRaw = pickDate(komplain['updated_at'] ?? detail['ulasan_at']);
+      }
+
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+
+      String formatDuration() {
+        final serverMinutes = num.tryParse('${detail['durasi_menit'] ?? ''}');
+        if (serverMinutes != null && serverMinutes >= 0) {
+          final mins = serverMinutes.round();
+          if (mins >= 60) {
+            final h = mins ~/ 60;
+            final m = mins % 60;
+            return m == 0 ? '$h jam' : '$h jam $m menit';
+          }
+          return '$mins menit';
+        }
+        final start = parseDate(prosesAtRaw);
+        final end = parseDate(selesaiAtRaw);
+        if (start != null && end != null && !end.isBefore(start)) {
+          final diff = end.difference(start);
+          if (diff.inMinutes < 1) {
+            return diff.inSeconds > 0 ? '${diff.inSeconds} detik' : '< 1 menit';
+          }
+          if (diff.inMinutes >= 60) {
+            final h = diff.inHours;
+            final m = diff.inMinutes % 60;
+            return m == 0 ? '$h jam' : '$h jam $m menit';
+          }
+          return '${diff.inMinutes} menit';
+        }
+        return '-';
+      }
 
       await showGlassDialog<void>(
         context: context,
@@ -140,14 +259,9 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView> {
               'Ulasan',
               ulasanText.isEmpty ? '-' : ulasanText,
             ),
-            _DetailRow(
-              'Durasi',
-              detail['durasi_menit'] != null
-                  ? '${detail['durasi_menit']} menit'
-                  : '-',
-            ),
-            _DetailRow('Diproses', '${detail['proses_at'] ?? '-'}'),
-            _DetailRow('Selesai', '${detail['selesai_at'] ?? '-'}'),
+            _DetailRow('Durasi', formatDuration()),
+            _DetailRow('Diproses', prosesAtRaw.isEmpty ? '-' : prosesAtRaw),
+            _DetailRow('Selesai', selesaiAtRaw.isEmpty ? '-' : selesaiAtRaw),
             _DetailRow('Dinilai Pada', '${detail['ulasan_at'] ?? '-'}'),
           ],
         ),

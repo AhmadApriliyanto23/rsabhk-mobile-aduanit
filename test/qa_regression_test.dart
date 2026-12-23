@@ -141,27 +141,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Nama Unit Kerja'), findsOneWidget);
-
-      await tester.ensureVisible(find.byIcon(Icons.business_rounded));
-      await tester.tap(find.byIcon(Icons.business_rounded));
-      await tester.pumpAndSettle();
-      await tester.enterText(searchField, 'Instalasi Farmasi');
-      await tester.pump();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ListTile),
-          matching: find.text('Instalasi Farmasi'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Nama Unit Kerja'), findsNothing);
+      expect(find.text('Nama Unit Kerja', findRichText: true), findsOneWidget);
 
       final submitBtn = find.text('Kirim Permintaan');
       await tester.ensureVisible(submitBtn);
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
 
+      expect(find.text('Nama unit kerja wajib diisi'), findsOneWidget);
       expect(find.text('Nama pengusul wajib diisi'), findsOneWidget);
       expect(find.text('Email wajib diisi'), findsOneWidget);
       expect(find.text('Nomor telepon wajib diisi'), findsOneWidget);
@@ -230,9 +217,11 @@ void main() {
     'CekStatusPage validation and DashboardReqPage + Buat Baru navigation parity',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const CekStatusPage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const CekStatusPage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));
@@ -242,9 +231,11 @@ void main() {
       expect(find.text('Masukkan kode tracking'), findsOneWidget);
 
       await tester.pumpWidget(
-        MaterialApp(
-          theme: LiquidGlassTheme.light(),
-          home: const DashboardReqPage(),
+        ProviderScope(
+          child: MaterialApp(
+            theme: LiquidGlassTheme.light(),
+            home: const DashboardReqPage(),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 350));

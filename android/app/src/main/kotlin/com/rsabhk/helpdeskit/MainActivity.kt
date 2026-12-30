@@ -1,4 +1,4 @@
-package com.example.req_rsab
+package com.rsabhk.helpdeskit
 
 import io.flutter.embedding.android.FlutterActivity
 

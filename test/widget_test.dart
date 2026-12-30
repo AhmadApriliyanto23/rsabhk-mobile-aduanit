@@ -136,7 +136,7 @@ void main() {
     );
 
     expect(find.text('Masuk ke Sistem'), findsOneWidget);
-    expect(find.text('Nama Unit'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Masuk ke Akun'), findsOneWidget);
   });

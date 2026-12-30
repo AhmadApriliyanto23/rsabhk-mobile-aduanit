@@ -7,7 +7,7 @@
       "android": {
         "default": {
           "projectId": "rsabhk-mobile-dev",
-          "appId": "1:1014755930948:android:f351e8052bf2839d859d11",
+          "appId": "1:1014755930948:android:656c068508ee2636859d11",
           "fileOutput": "android/app/google-services.json"
         }
       },
@@ -15,7 +15,7 @@
         "lib/firebase_options.dart": {
           "projectId": "rsabhk-mobile-dev",
           "configurations": {
-            "android": "1:1014755930948:android:f351e8052bf2839d859d11"
+            "android": "1:1014755930948:android:656c068508ee2636859d11"
           }
         }
       }

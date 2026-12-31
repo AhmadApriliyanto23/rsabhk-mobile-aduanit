@@ -6,6 +6,7 @@ import '../../core/auth/session_storage.dart';
 import '../../core/firebase/firebase_bootstrap.dart';
 import '../../core/sync/app_sync_providers.dart';
 import '../../core/utils/display_name_formatter.dart';
+import '../../features/notifications/data/push_notification_service.dart';
 import '../../services/api_service.dart';
 
 /// State sesi autentikasi terpusat untuk Role Guard, Bearer Token, Profil, & UI.
@@ -214,6 +215,14 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
       userId: userId,
       firebaseCustomToken: firebaseCustomToken,
     );
+    unawaited(
+      PushNotificationService.instance.syncSession(
+        userId: userId,
+        isAdmin: isAdmin,
+        isTechnician: isTeknisi == 1,
+        repository: ref.read(apiServiceProvider).notifications,
+      ),
+    );
   }
 
   void _syncFirebaseSession({
@@ -283,6 +292,7 @@ class AuthSessionNotifier extends Notifier<AuthSession> {
     ref.read(firestorePrefsRepositoryProvider).clearUserCache().catchError((_) => 0);
     ref.read(userPreferencesProvider.notifier).resetInMemory();
     ref.read(ticketRepositoryProvider).clearLocalTicketCache().catchError((_) {});
+    unawaited(PushNotificationService.instance.clearSession());
     state = const AuthSession.unauthenticated();
     if (revokeRemote && token.isNotEmpty) {
       // Fire-and-forget lewat authRepositoryProvider agar satu sumber DI Riverpod.

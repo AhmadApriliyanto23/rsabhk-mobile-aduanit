@@ -13,6 +13,12 @@ class FeatureFlags {
     defaultValue: false,
   );
 
+  /// `POST/DELETE /fcm-token` (registrasi token push notification FCM ke Laravel)
+  static const bool enableFcmTokenSync = bool.fromEnvironment(
+    'ENABLE_FCM_TOKEN_SYNC',
+    defaultValue: false,
+  );
+
   /// `GET/POST /qr/*` & `POST /admin/on-duty`
   static const bool enableQrFeatures = bool.fromEnvironment(
     'ENABLE_QR_FEATURES',

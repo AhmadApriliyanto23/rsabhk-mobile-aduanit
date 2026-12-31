@@ -309,6 +309,7 @@ class AdminRepository {
     final code = switch (status.trim().toLowerCase()) {
       'proses' || '2' => '2',
       'selesai' || '3' => '3',
+      'ditolak' || '4' => '4',
       'batal' || '5' => '5',
       _ => throw const ApiException(0, 'Status permintaan tidak dikenali.'),
     };
@@ -579,6 +580,7 @@ class AdminRepository {
       final tech = row['teknisi'] is Map
           ? Map<String, dynamic>.from(row['teknisi'] as Map)
           : const <String, dynamic>{};
+      final techId = int.tryParse('${tech['id'] ?? tech['user_id'] ?? ''}');
       final techName = (tech['nama'] ?? tech['name'] ?? '').toString().trim();
       final ulasanText =
           (row['ulasan_isi'] ?? row['ulasan'] ?? '').toString().trim();
@@ -589,6 +591,8 @@ class AdminRepository {
         'ulasan_kategori': cat.isEmpty ? '-' : cat,
         'ulasan': ulasanText,
         'teknisi': techName.isEmpty ? const <String>[] : <String>[techName],
+        'teknisi_ids':
+            techId != null && techId > 0 ? <int>[techId] : const <int>[],
         'ulasan_at': row['ulasan_at'],
         'durasi_menit': row['durasi_menit'],
       });
@@ -687,11 +691,16 @@ class AdminRepository {
     if (kategori != null && kategori.trim().isNotEmpty) {
       query['kategori'] = kategori.trim();
     }
-    final response = await _api.dio.get<List<int>>(
-      '$_base/export',
-      queryParameters: query,
-      options: Options(responseType: ResponseType.bytes),
-    );
+    final Response<List<int>> response;
+    try {
+      response = await _api.dio.get<List<int>>(
+        '$_base/export',
+        queryParameters: query,
+        options: Options(responseType: ResponseType.bytes),
+      );
+    } on DioException catch (e) {
+      throw _api.mapDioException(e);
+    }
     final bytes = Uint8List.fromList(response.data ?? const []);
     if (bytes.length >= 4 &&
         bytes[0] == 0x50 &&
@@ -703,11 +712,19 @@ class AdminRepository {
     if (bytes.length >= 4 && bytes[0] == 0xd0 && bytes[1] == 0xcf) {
       return {'excel': bytes, 'filename': 'komplain-$bulan.xls'};
     }
-    final result = jsonDecode(utf8.decode(bytes));
-    if (result is Map &&
-        result['data'] is Map &&
-        result['data']['csv_content'] != null) {
-      return Map<String, dynamic>.from(result['data']);
+    try {
+      final result = jsonDecode(utf8.decode(bytes));
+      if (result is Map) {
+        if (result['data'] is Map && result['data']['csv_content'] != null) {
+          return Map<String, dynamic>.from(result['data']);
+        }
+        final msg = (result['msg'] ?? result['message'])?.toString().trim();
+        if (msg != null && msg.isNotEmpty) {
+          throw ApiException(response.statusCode ?? 0, msg);
+        }
+      }
+    } on FormatException {
+      // Abaikan bila bukan JSON; jatuh ke pesan standar di bawah.
     }
     throw const ApiException(0, 'Server tidak mengembalikan file Excel.');
   }

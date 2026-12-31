@@ -17,6 +17,7 @@ class AdminDashboardState {
     this.selectedStatusFilter = 'Semua Status',
     this.selectedUnitFilter = 'Semua Unit',
     this.selectedKategoriFilter = 'Semua Kategori',
+    this.selectedJenisFilter = 'Semua',
     this.selectedKomplainTab = 'open',
     this.searchQuery = '',
     this.currentUserId = 0,
@@ -51,6 +52,7 @@ class AdminDashboardState {
   final String selectedStatusFilter;
   final String selectedUnitFilter;
   final String selectedKategoriFilter;
+  final String selectedJenisFilter;
   final String selectedKomplainTab;
   final String searchQuery;
   final int currentUserId;
@@ -278,55 +280,20 @@ class AdminDashboardState {
     return a.namaTeknisi.toLowerCase().compareTo(b.namaTeknisi.toLowerCase());
   }
 
-  bool _isRelatedToCurrentAccount(AdminTicket ticket) {
-    if (ticket.isAssignedToUser(currentUserId)) return true;
-    if (taskNumbers['ditugaskan']?.contains(ticket.ticketNo) == true ||
-        taskNumbers['proses']?.contains(ticket.ticketNo) == true) {
-      return true;
-    }
-    final me = cleanDisplayName(currentUserName).trim().toLowerCase();
-    if (me.isNotEmpty) {
-      if (cleanDisplayName(ticket.pelapor).trim().toLowerCase() == me) {
-        return true;
-      }
-      if (ticket.assignedTeknisiNames
-          .any((n) => cleanDisplayName(n).trim().toLowerCase() == me)) {
-        return true;
-      }
-      if (ticket.logs
-          .any((l) => cleanDisplayName(l.teknisi).trim().toLowerCase() == me)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   bool _matchesTab(AdminTicket ticket, String tab) {
     final st = ticket.status.toLowerCase();
     if (tab == 'histori') {
-      // Role Admin (bukan teknisi) dapat melihat semua data dari semua teknisi & unit.
-      if (isAdminOnly) return true;
-      if (currentUserId > 0 || currentUserName.trim().isNotEmpty) {
-        return _isRelatedToCurrentAccount(ticket);
-      }
+      // Tab Histori khusus tiket selesai / menunggu rating / batal / ditolak / hangus
+      // lintas teknisi dan unit; tab Semua menampilkan seluruh tiket aktif + histori.
       return ticket.isHistoryStatus;
-    }
-    if (adminQueue && !isAdminOnly) {
-      if (ticket.jenis != 'Komplain') return false;
-      final id = ticket.statusId;
-      if (tab == 'ditugaskan' || tab == 'proses') {
-        final mine = taskNumbers[tab]?.contains(ticket.ticketNo) ??
-            ticket.isAssignedToUser(currentUserId);
-        if (tab == 'proses') {
-          return mine && !ticket.isExpired && (id == 2 || id == 3);
-        }
-        return mine && !ticket.isExpired && id == 8;
-      }
     }
     switch (tab) {
       case 'open':
         return !ticket.isExpired &&
-            (ticket.statusId == 1 || st == 'dibuat' || st == 'baru');
+            (ticket.statusId == 1 ||
+                st == 'dibuat' ||
+                st == 'baru' ||
+                st == 'open');
       case 'ditugaskan':
         return !ticket.isExpired &&
             (ticket.statusId == 8 ||
@@ -335,7 +302,7 @@ class AdminDashboardState {
       case 'proses':
         return !ticket.isExpired &&
             (ticket.statusId == 2 ||
-                ticket.statusId == 3 ||
+                (ticket.jenis == 'Komplain' && ticket.statusId == 3) ||
                 st == 'proses' ||
                 st == 'diproses' ||
                 st == 'pending' ||
@@ -351,8 +318,14 @@ class AdminDashboardState {
   /// yang tampil saat tab itu dibuka.
   bool _matchesCommonFilters(AdminTicket ticket) {
     final query = searchQuery.trim().toLowerCase();
+    if (selectedJenisFilter != 'Semua' &&
+        ticket.jenis.trim().toLowerCase() !=
+            selectedJenisFilter.trim().toLowerCase()) {
+      return false;
+    }
     if (selectedKategoriFilter != 'Semua Kategori' &&
-        ticket.kategori.toLowerCase() != selectedKategoriFilter.toLowerCase()) {
+        ticket.kategori.trim().toLowerCase() !=
+            selectedKategoriFilter.trim().toLowerCase()) {
       return false;
     }
     if (selectedUnitFilter != 'Semua Unit' &&
@@ -447,6 +420,7 @@ class AdminDashboardState {
     String? selectedStatusFilter,
     String? selectedUnitFilter,
     String? selectedKategoriFilter,
+    String? selectedJenisFilter,
     String? selectedKomplainTab,
     String? searchQuery,
     int? currentUserId,
@@ -482,6 +456,7 @@ class AdminDashboardState {
       selectedUnitFilter: selectedUnitFilter ?? this.selectedUnitFilter,
       selectedKategoriFilter:
           selectedKategoriFilter ?? this.selectedKategoriFilter,
+      selectedJenisFilter: selectedJenisFilter ?? this.selectedJenisFilter,
       selectedKomplainTab: selectedKomplainTab ?? this.selectedKomplainTab,
       searchQuery: searchQuery ?? this.searchQuery,
       currentUserId: currentUserId ?? this.currentUserId,
@@ -549,6 +524,14 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     state = state.copyWith(selectedKategoriFilter: kategori);
   }
 
+  void setJenisFilter(String jenis) {
+    if (state.selectedJenisFilter == jenis) return;
+    state = state.copyWith(
+      selectedJenisFilter: jenis,
+      selectedKategoriFilter: 'Semua Kategori',
+    );
+  }
+
   void setKomplainTab(String tab) {
     state = state.copyWith(
       selectedKomplainTab: tab,
@@ -568,6 +551,7 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       selectedStatusFilter: 'Semua Status',
       selectedUnitFilter: 'Semua Unit',
       selectedKategoriFilter: 'Semua Kategori',
+      selectedJenisFilter: 'Semua',
       selectedKomplainTab: 'open',
       searchQuery: '',
     );
@@ -697,7 +681,11 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       status: statusRaw,
       statusId: parsedStatusId,
       displayStatus: computedDisplayStatus,
-      kategori: (raw['permintaan'] ?? raw['permintaan_komplain'])?.toString() ?? '',
+      kategori: _readRaw(
+        raw,
+        const ['kategori', 'permintaan_komplain', 'permintaan'],
+        '',
+      ),
       myAssignId: int.tryParse('${raw['my_assign_id'] ?? raw['assign_id']}'),
       myIsEnd: (raw['my_is_end'] as num?)?.toInt(),
       canStartProcess: raw['can_start_process'] == true,
@@ -1175,10 +1163,11 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
     if (state.syncedFromApi) {
       try {
         if (isPermintaan) {
+          final session = ref.read(authSessionProvider);
           final res = await _api.updateAdminPermintaanStatus(
             permintaanId: ticket.permintaanId,
             assignTo: ticket.assignTo,
-            sendEmail: ref.read(authSessionProvider).isAdmin,
+            sendEmail: session.isAdmin || session.isTechnician,
             ticketNo: ticket.ticketNo,
             status: result.status,
             tanggalEstimasi: result.tanggalEstimasi,
@@ -1391,7 +1380,23 @@ class AdminDashboardController extends Notifier<AdminDashboardState> {
       return null;
     }
     try {
-      await _api.joinKomplain(ticket.ticketNo);
+      final uid = ref.read(authSessionProvider).userId;
+      if (ticket.statusId == 2 || ticket.statusId == 3) {
+        return 'Tiket sudah berstatus ${ticket.effectiveStatus}. Server saat ini hanya mengizinkan gabung teknisi pada tiket berstatus Ditugaskan (sebelum mulai diproses).';
+      }
+      final existingIds = <int>{
+        ...ticket.assignedTeknisiIds.where((id) => id > 0),
+        for (final rec in ticket.assignRecords)
+          if ((int.tryParse('${rec['user_id'] ?? rec['id']}') ?? 0) > 0)
+            int.parse('${rec['user_id'] ?? rec['id']}'),
+      }.toList();
+      await _api.joinKomplain(
+        ticket.ticketNo,
+        komplainId: ticket.komplainId,
+        userId: uid > 0 ? uid : null,
+        currentStatusId: ticket.statusId,
+        existingAssignIds: existingIds,
+      );
       if (!ref.mounted) return null;
       await loadAdminData(showFeedback: false, force: true);
       return null;

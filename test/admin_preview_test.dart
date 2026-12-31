@@ -8,7 +8,8 @@ import 'package:req_rsab/features/admin/presentation/widgets/complaint_report.da
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:req_rsab/features/admin/presentation/widgets/admin_request_list.dart';
+import 'package:req_rsab/features/admin/presentation/widgets/admin_request_list.dart'
+    show requestDay;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:req_rsab/main_admin_preview.dart' as preview;
@@ -179,7 +180,7 @@ void main() {
       await settle();
       expect(find.text('Hari ini'), findsOneWidget);
       expect(find.text('Rata-rata'), findsOneWidget);
-      expect(find.text('Daftar komplain (5)'), findsOneWidget);
+      expect(find.text('Daftar Komplain (5)'), findsOneWidget);
       final save = _SavePreview();
       FilePicker.platform = save;
       final export = find.text('Export Excel');
@@ -188,14 +189,14 @@ void main() {
       await tester.tap(export);
       await settle();
       expect(save.saved?.take(4), [80, 75, 3, 4]);
-      final filter = find.text('Kategori').first;
+      final filter = find.byKey(const ValueKey('report-filter-kategori'));
       await tester.ensureVisible(filter);
       await settle();
       await tester.tap(filter);
       await settle();
       await tester.tap(find.text('Jaringan').last);
       await settle();
-      expect(find.text('Daftar komplain (2)'), findsOneWidget);
+      expect(find.text('Daftar Komplain (2)'), findsOneWidget);
     },
   );
 
@@ -221,28 +222,63 @@ void main() {
         .filteredTickets
         .map((t) => t.ticketNo)
         .toList();
-    expect(numbers('open'), ['DEMO-K01']);
+    expect(numbers('open'), containsAll(['DEMO-K01', 'DEMO-A021']));
     expect(numbers('ditugaskan'), ['DEMO-K08']);
-    expect(numbers('proses'), ['DEMO-K02']);
-    expect(numbers('histori'), containsAll(['DEMO-K03', 'DEMO-K04']));
-    expect(numbers('semua'), isNot(contains('DEMO-A021')));
+    expect(numbers('proses'), ['DEMO-K02', 'DEMO-K03']);
+    expect(numbers('histori'), ['DEMO-K04']);
+    expect(numbers('semua'), containsAll(['DEMO-K01', 'DEMO-A021']));
     await tester.tap(find.byIcon(Icons.assignment_outlined).last);
     await settle();
-    await tester.tap(find.text('Permintaan').first);
+    expect(find.byKey(const ValueKey('admin-filter-kategori-dropdown')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('admin-open-laporan-btn')), findsOneWidget);
+    // Segmented tab Jenis Tiket: Semua | Komplain | Permintaan
+    expect(find.byKey(const ValueKey('admin-jenis-tab-semua')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('admin-jenis-tab-komplain')), findsOneWidget);
+    expect(find.byKey(const ValueKey('admin-jenis-tab-permintaan')),
+        findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('admin-jenis-tab-permintaan')));
     await settle();
-    expect(find.byType(AdminRequestList), findsOneWidget);
+    expect(find.text('#DEMO-A021'), findsOneWidget);
+    expect(find.text('#DEMO-K01'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('admin-jenis-tab-komplain')));
+    await settle();
+    expect(find.text('#DEMO-K01'), findsOneWidget);
+    expect(find.text('#DEMO-A021'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('admin-jenis-tab-semua')));
+    await settle();
+    // Buka filter kategori & pastikan dropdown berjalan tanpa duplikasi / error
+    await tester.tap(find.byKey(const ValueKey('admin-filter-kategori-dropdown')));
+    await settle();
+    expect(find.text('Hardware'), findsWidgets);
+    await tester.tapAt(const Offset(10, 10));
+    await settle();
+    // Buka filter Unit Kerja & uji pencarian unit
+    await tester.tap(find.byKey(const ValueKey('admin-filter-unit-dropdown')));
+    await settle();
+    expect(find.byKey(const ValueKey('unit-filter-search-field')),
+        findsOneWidget);
     await tester.enterText(
-      find.descendant(
-        of: find.byType(AdminRequestList),
-        matching: find.byType(TextField),
-      ),
-      'tidak cocok',
+      find.byKey(const ValueKey('unit-filter-search-field')),
+      'Farmasi',
     );
     await settle();
-    expect(find.text('Tidak ada permintaan yang sesuai.'), findsOneWidget);
-    await tester.tap(find.text('Reset filter'));
+    expect(find.text('Farmasi'), findsWidgets);
+    await tester.tap(find.text('Farmasi').last);
     await settle();
-    expect(find.text('Permintaan aplikasi dan data (1)'), findsOneWidget);
+    expect(find.text('Reset Filter'), findsOneWidget);
+    await tester.tap(find.text('Reset Filter').first);
+    await settle();
+    // Cari tiket permintaan langsung di daftar terpadu
+    await tester.enterText(find.byType(TextFormField).first, 'tidak cocok');
+    await settle();
+    expect(find.text('Belum ada tiket baru yang menunggu penugasan'),
+        findsOneWidget);
+    await tester.tap(find.text('Reset Filter').first);
+    await settle();
+    await tester.enterText(find.byType(TextFormField).first, 'DEMO-A021');
+    await settle();
     final detail = find.text('Detail & Histori').first;
     await tester.ensureVisible(detail);
     await settle();

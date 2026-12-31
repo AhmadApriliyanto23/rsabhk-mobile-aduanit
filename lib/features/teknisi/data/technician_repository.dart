@@ -178,7 +178,7 @@ class TechnicianRepository {
     final all = _extractRows(res['data']);
     final completed = all.where((row) {
       final sid = int.tryParse('${row['status_id']}') ?? 0;
-      return sid == 4 || sid == 6 || sid == 7;
+      return sid == 4 || sid == 7;
     }).toList();
 
     final ratings = completed
@@ -225,7 +225,7 @@ class TechnicianRepository {
       _updateStatus(
         ticketNo: ticketNo,
         komplainId: komplainId,
-        statusId: 2,
+        statusId: userId != null && userId > 0 ? 8 : 2,
         assignTo: userId != null && userId > 0 ? [userId] : null,
       );
 
@@ -233,13 +233,26 @@ class TechnicianRepository {
     String ticketNo, {
     int? komplainId,
     int? userId,
-  }) =>
-      _updateStatus(
-        ticketNo: ticketNo,
-        komplainId: komplainId,
-        statusId: userId != null && userId > 0 ? 8 : 2,
-        assignTo: userId != null && userId > 0 ? [userId] : null,
+    int? currentStatusId,
+    List<int>? existingAssignIds,
+  }) {
+    if (currentStatusId == 2 || currentStatusId == 3) {
+      throw const ApiException(
+        400,
+        'Tiket sudah berstatus Proses/Pending. Saat ini server hanya mengizinkan gabung teknisi pada tiket berstatus Ditugaskan (sebelum mulai diproses).',
       );
+    }
+    final mergedAssignTo = <int>{
+      ...?existingAssignIds?.where((id) => id > 0),
+      if (userId != null && userId > 0) userId,
+    }.toList();
+    return _updateStatus(
+      ticketNo: ticketNo,
+      komplainId: komplainId,
+      statusId: mergedAssignTo.isNotEmpty ? 8 : 2,
+      assignTo: mergedAssignTo.isNotEmpty ? mergedAssignTo : null,
+    );
+  }
 
   Future<Map<String, dynamic>> resumeKomplain(
     String ticketNo, {

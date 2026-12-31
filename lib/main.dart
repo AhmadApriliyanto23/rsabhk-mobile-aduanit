@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +12,7 @@ import 'core/network/api_client.dart';
 import 'core/sync/app_sync_providers.dart';
 import 'core/ui/shell/app_boot_splash.dart';
 import 'core/ui/theme/liquid_glass_theme.dart';
+import 'features/notifications/data/push_notification_service.dart';
 import 'services/firestore_service.dart';
 
 Future<void> main() async {
@@ -24,6 +27,10 @@ Future<void> main() async {
 
   // Non-blocking / graceful fallback bila konfigurasi Firebase masih placeholder.
   await FirebaseBootstrap.initialize();
+  if (FirebaseBootstrap.isReady && !kIsWeb) {
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    unawaited(PushNotificationService.instance.initialize());
+  }
   await _loadCachedApiAduan();
   unawaited(_syncApiAduanInBackground());
 

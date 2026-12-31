@@ -322,11 +322,13 @@ class MobileApiClient {
 
   Future<Map<String, dynamic>> deleteJson(
     String path, {
+    Object? data,
     CancelToken? cancelToken,
   }) async {
     try {
       final response = await _dio.delete<dynamic>(
         path,
+        data: data,
         cancelToken: cancelToken,
       );
       return decodeResponse(response);
@@ -409,6 +411,8 @@ class MobileApiClient {
 
     return Map<String, dynamic>.from(decoded);
   }
+
+  ApiException mapDioException(DioException e) => _mapDioException(e);
 
   ApiException _mapDioException(DioException e) {
     switch (e.type) {

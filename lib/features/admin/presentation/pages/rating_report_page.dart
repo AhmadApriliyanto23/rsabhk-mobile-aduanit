@@ -10,6 +10,7 @@ import 'package:req_rsab/core/ui/components/components.dart';
 import 'package:req_rsab/core/ui/shell/glass_app_bar.dart';
 import 'package:req_rsab/core/ui/shell/glass_scaffold.dart';
 import 'package:req_rsab/core/ui/tokens/liquid_glass_tokens.dart';
+import 'package:req_rsab/core/utils/display_name_formatter.dart';
 
 /// Helpdesk v3 — Laporan Rating Admin IT.
 class RatingReportPage extends StatelessWidget {
@@ -291,17 +292,102 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final session = ref.watch(authSessionProvider);
+    final currentUserId = session.userId;
+    final currentUserNameLower =
+        cleanDisplayName(session.displayName).trim().toLowerCase();
+
+    bool isSelfTech({int? userId, String? name}) {
+      if (currentUserId > 0 && userId != null && userId == currentUserId) {
+        return true;
+      }
+      if (currentUserNameLower.isNotEmpty && name != null) {
+        return cleanDisplayName(name).trim().toLowerCase() ==
+            currentUserNameLower;
+      }
+      return false;
+    }
+
+    bool isSelfReview(Map<String, dynamic> row) {
+      final techIds = (row['teknisi_ids'] as List? ?? const [])
+          .map((e) => int.tryParse('$e'))
+          .whereType<int>()
+          .toList();
+      if (currentUserId > 0 && techIds.contains(currentUserId)) return true;
+      final techNames = (row['teknisi'] as List? ?? const [])
+          .map((e) => cleanDisplayName(e.toString()).trim().toLowerCase())
+          .where((n) => n.isNotEmpty);
+      if (currentUserNameLower.isNotEmpty &&
+          techNames.contains(currentUserNameLower)) {
+        return true;
+      }
+      return false;
+    }
+
     final distribution = _asMap(_report['distribution']);
     final totalRated = (_report['total_rated'] as num?)?.toDouble() ?? 0;
     final perTeknisi = (_report['per_teknisi'] as List? ?? [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+
+    perTeknisi.sort((a, b) {
+      final aSelf = isSelfTech(
+        userId: int.tryParse('${a['user_id'] ?? ''}'),
+        name: a['name']?.toString(),
+      );
+      final bSelf = isSelfTech(
+        userId: int.tryParse('${b['user_id'] ?? ''}'),
+        name: b['name']?.toString(),
+      );
+      if (aSelf != bSelf) return aSelf ? -1 : 1;
+      final aAvg = num.tryParse('${a['average_rating'] ?? ''}') ?? 0;
+      final bAvg = num.tryParse('${b['average_rating'] ?? ''}') ?? 0;
+      final avgCmp = bAvg.compareTo(aAvg);
+      if (avgCmp != 0) return avgCmp;
+      final aCnt = int.tryParse('${a['count'] ?? ''}') ?? 0;
+      final bCnt = int.tryParse('${b['count'] ?? ''}') ?? 0;
+      final cntCmp = bCnt.compareTo(aCnt);
+      if (cntCmp != 0) return cntCmp;
+      return (a['name']?.toString() ?? '')
+          .toLowerCase()
+          .compareTo((b['name']?.toString() ?? '').toLowerCase());
+    });
+
+    final hasSelfInList = perTeknisi.any(
+      (r) => isSelfTech(
+        userId: int.tryParse('${r['user_id'] ?? ''}'),
+        name: r['name']?.toString(),
+      ),
+    );
+    if (session.isTechnician &&
+        currentUserNameLower.isNotEmpty &&
+        !hasSelfInList) {
+      perTeknisi.insert(0, <String, dynamic>{
+        'user_id': currentUserId > 0 ? currentUserId : null,
+        'name': cleanDisplayName(session.displayName),
+        'count': 0,
+        'average_rating': null,
+      });
+    }
+
     final categories = _asMap(_report['categories']);
     final recent = (_report['recent'] as List? ?? [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+    recent.sort((a, b) {
+      final da = DateTime.tryParse(
+        (a['ulasan_at']?.toString() ?? '').replaceFirst(' ', 'T'),
+      );
+      final db = DateTime.tryParse(
+        (b['ulasan_at']?.toString() ?? '').replaceFirst(' ', 'T'),
+      );
+      if (da != null && db != null) return db.compareTo(da);
+      if (da != null) return -1;
+      if (db != null) return 1;
+      return 0;
+    });
 
     final accent = DashboardV2Tokens.primaryIcon(context);
     final children = <Widget>[
@@ -516,39 +602,103 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView>
                     ),
                   ),
                 ]
-              : perTeknisi
-                  .map(
-                    (row) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.person_outline_rounded, size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              row['name']?.toString() ?? '-',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+              : perTeknisi.map((row) {
+                  final isSelf = isSelfTech(
+                    userId: int.tryParse('${row['user_id'] ?? ''}'),
+                    name: row['name']?.toString(),
+                  );
+                  final count = int.tryParse('${row['count'] ?? 0}') ?? 0;
+                  final avgRaw = row['average_rating'];
+                  final scoreText = (avgRaw == null || count == 0)
+                      ? 'Belum ada ulasan (0)'
+                      : '${_num(avgRaw)} / 5 ($count)';
+                  return Container(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isSelf ? 10 : 4,
+                      vertical: isSelf ? 8 : 4,
+                    ),
+                    decoration: isSelf
+                        ? BoxDecoration(
+                            color: accent.withValues(
+                              alpha: isDark ? 0.18 : 0.10,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: accent.withValues(
+                                alpha: isDark ? 0.45 : 0.35,
                               ),
                             ),
+                          )
+                        : null,
+                    child: Row(
+                      children: [
+                        Icon(
+                          isSelf
+                              ? Icons.person_rounded
+                              : Icons.person_outline_rounded,
+                          size: 18,
+                          color: isSelf
+                              ? accent
+                              : DashboardV2Tokens.subtitleText(context),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  row['name']?.toString() ?? '-',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: isSelf
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              if (isSelf) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: accent,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'Anda',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${_num(row['average_rating'])} / 5 '
-                            '(${_num(row['count'])})',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: DashboardV2Tokens.subtitleText(context),
-                            ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          scoreText,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                isSelf ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelf
+                                ? accent
+                                : DashboardV2Tokens.subtitleText(context),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  )
-                  .toList(),
+                  );
+                }).toList(),
         ),
         const SizedBox(height: 12),
         _SectionCard(
@@ -584,7 +734,7 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView>
         ),
         const SizedBox(height: 12),
         _SectionCard(
-          title: 'Ulasan Terbaru',
+          title: 'Ulasan Terbaru (Semua Akun)',
           children: recent.isEmpty
               ? [
                   Text(
@@ -602,6 +752,7 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView>
                   final isDark =
                       Theme.of(context).brightness == Brightness.dark;
                   final assignId = int.tryParse('${row['assign_id']}');
+                  final isMine = isSelfReview(row);
                   return InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: assignId != null && assignId > 0
@@ -624,6 +775,28 @@ class _RatingReportViewState extends ConsumerState<_RatingReportView>
                                   ),
                                 ),
                               ),
+                              if (isMine)
+                                Container(
+                                  margin: const EdgeInsets.only(right: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(
+                                      alpha: isDark ? 0.28 : 0.14,
+                                    ),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    'Anda',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: accent,
+                                    ),
+                                  ),
+                                ),
                               if (assignId != null && assignId > 0)
                                 Icon(
                                   Icons.chevron_right_rounded,

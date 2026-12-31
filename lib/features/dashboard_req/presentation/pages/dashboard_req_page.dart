@@ -250,32 +250,47 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                   ], item['ruangan'].toString()),
                 ),
                 buildDetailRow(
-                  'Kategori Komplain',
+                  isPermintaan ? 'Jenis Permintaan' : 'Kategori Komplain',
                   read(const [
                     'permintaan',
                     'kategori',
                   ], item['kategori'].toString()),
                 ),
-                buildDetailRow(
-                  'Kerusakan',
-                  read(const [
-                    'kerusakan',
-                  ], item['kerusakan'].toString()),
-                ),
-                buildDetailRow(
-                  'Teknisi',
-                  read(const [
-                    'teknisi',
-                    'nama_teknisi',
-                  ], item['teknisi'].toString()),
-                ),
+                if (!isPermintaan) ...[
+                  buildDetailRow(
+                    'Kerusakan',
+                    read(const [
+                      'kerusakan',
+                    ], item['kerusakan'].toString()),
+                  ),
+                  buildDetailRow(
+                    'Teknisi',
+                    read(const [
+                      'teknisi',
+                      'nama_teknisi',
+                    ], item['teknisi'].toString()),
+                  ),
+                ],
                 buildDetailRow(
                   'Status',
-                  read(const [
-                    'status',
-                    'status_name',
-                    'nama_status',
-                  ], item['status'].toString()),
+                  () {
+                    final fromDetail = extractStatusLabel(
+                      detail['display_status'] ??
+                          detail['status'] ??
+                          detail['status_name'] ??
+                          detail['nama_status'],
+                    );
+                    if (fromDetail.isNotEmpty) return fromDetail;
+                    final fromItem = extractStatusLabel(item['status']);
+                    if (fromItem.isNotEmpty && fromItem != '-') return fromItem;
+                    return isPermintaan
+                        ? DashboardReqController.permintaanStatusLabelFromId(
+                            detail['status_form'] ?? detail['status_id'],
+                          )
+                        : DashboardReqController.statusLabelFromId(
+                            detail['status_id'],
+                          );
+                  }(),
                 ),
                 buildDetailRow(
                   'Tanggal Dibuat',
@@ -298,19 +313,76 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                   ),
                   const SizedBox(height: 8),
                   ...snapshot.data!.history.map((entry) {
-                    final status = entry['status'] ??
-                        entry['status_name'] ??
-                        entry['nama_status'] ??
-                        'Pembaruan';
-                    final note = entry['keterangan'] ?? entry['catatan'] ?? '';
-                    final date = entry['created_at'] ?? entry['tanggal'] ?? '';
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        [status, date, note]
-                            .where((value) => value.toString().isNotEmpty)
-                            .join(' • '),
-                        style: const TextStyle(fontSize: 12),
+                    final status = extractStatusLabel(
+                      entry['status'] ??
+                          entry['status_name'] ??
+                          entry['nama_status'],
+                      fallback: 'Pembaruan',
+                    );
+                    final note = DashboardReqController.extractValue(
+                      entry,
+                      const ['keterangan', 'catatan'],
+                      '',
+                    );
+                    final date = DashboardReqController.extractValue(
+                      entry,
+                      const ['created_at', 'tanggal'],
+                      '',
+                    );
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: DashboardV2Tokens.primaryText(context)
+                            .withValues(alpha: 0.04),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: DashboardV2Tokens.primaryText(context)
+                              .withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  status,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        DashboardV2Tokens.primaryText(context),
+                                  ),
+                                ),
+                              ),
+                              if (date.isNotEmpty)
+                                Text(
+                                  date,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: DashboardV2Tokens.subtitleText(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (note.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              note,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: DashboardV2Tokens.subtitleText(context),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     );
                   }),
@@ -1151,8 +1223,10 @@ class _DashboardReqViewState extends ConsumerState<_DashboardReqView> {
                                 (item['kerusakan'] ?? '-').toString();
                             final teknisi =
                                 (item['teknisi'] ?? '-').toString();
-                            final status =
-                                (item['status'] ?? 'Dibuat').toString();
+                            final status = extractStatusLabel(
+                              item['status'],
+                              fallback: 'Dibuat',
+                            );
                             final tanggal = item['tanggal'] is DateTime
                                 ? item['tanggal'] as DateTime
                                 : DashboardReqController.parseApiDate(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:req_rsab/app/di/ensure_provider_scope.dart';
 import 'package:req_rsab/app/di/providers.dart';
@@ -91,20 +92,96 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
     _extCtrl.text = profile?.extension ?? '';
   }
 
+  static String _jenisPrefKeyFor(int userId, String username) {
+    final idPart = userId > 0
+        ? '$userId'
+        : (username.trim().isNotEmpty
+            ? username.trim().toLowerCase()
+            : 'default');
+    return 'profile_jenis_pelapor_$idPart';
+  }
+
+  Future<String?> _readSavedJenisPelapor(
+    AuthSession session, {
+    int? profileId,
+    String? profileUsername,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final effectiveId =
+          (profileId != null && profileId > 0) ? profileId : session.userId;
+      final effectiveUsername = (profileUsername?.trim().isNotEmpty ?? false)
+          ? profileUsername!.trim()
+          : session.username;
+      final candidates = <String>{
+        if (effectiveId > 0) _jenisPrefKeyFor(effectiveId, ''),
+        if (effectiveUsername.isNotEmpty)
+          _jenisPrefKeyFor(0, effectiveUsername),
+        _jenisPrefKeyFor(session.userId, session.username),
+      };
+      for (final key in candidates) {
+        final val = prefs.getString(key);
+        if (val == 'External' || val == 'Internal') return val;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _persistJenisPelapor(
+    AuthSession session,
+    String jenis, {
+    int? profileId,
+    String? profileUsername,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final effectiveId =
+          (profileId != null && profileId > 0) ? profileId : session.userId;
+      final effectiveUsername = (profileUsername?.trim().isNotEmpty ?? false)
+          ? profileUsername!.trim()
+          : session.username;
+      if (effectiveId > 0) {
+        await prefs.setString(_jenisPrefKeyFor(effectiveId, ''), jenis);
+      }
+      if (effectiveUsername.isNotEmpty) {
+        await prefs.setString(_jenisPrefKeyFor(0, effectiveUsername), jenis);
+      }
+      await prefs.setString(
+        _jenisPrefKeyFor(session.userId, session.username),
+        jenis,
+      );
+    } catch (_) {}
+  }
+
   Future<void> _hydrateProfileFromServer() async {
     if (!mounted) return;
 
     try {
+      final sessionBefore = ref.read(authSessionProvider);
       final remote = await ref.read(apiServiceProvider).getProfile();
       if (!mounted) return;
-      final existingJenis =
-          ref.read(authSessionProvider).profile?.jenisPelapor ?? _jenisPelapor;
+      final savedJenis = await _readSavedJenisPelapor(
+        sessionBefore,
+        profileId: remote.id,
+        profileUsername: remote.username,
+      );
+      if (!mounted) return;
+      // Server 8002 belum menyimpan field `jenis_pelapor`, sehingga prioritasnya:
+      // 1) nilai yang sudah dipersist lokal untuk akun ini,
+      // 2) nilai dari sesi/profil yang sedang aktif,
+      // 3) default `Internal`.
+      final resolvedJenis = savedJenis ??
+          (sessionBefore.profile?.jenisPelapor == 'External'
+              ? 'External'
+              : (remote.jenisPelapor == 'External'
+                  ? 'External'
+                  : _jenisPelapor));
       final merged = UserProfile(
         id: remote.id,
         name: remote.name,
         username: remote.username,
         email: remote.email,
-        jenisPelapor: existingJenis == 'External' ? 'External' : 'Internal',
+        jenisPelapor: resolvedJenis == 'External' ? 'External' : 'Internal',
         unitKerja: remote.unitKerja,
         ruangan: remote.ruangan,
         noTelepon: remote.noTelepon,
@@ -145,9 +222,11 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
+    FocusScope.of(context).unfocus();
     setState(() => _isSaving = true);
 
     try {
+      final session = ref.read(authSessionProvider);
       final updated = await ref.read(apiServiceProvider).updateProfile(
             name: _nameCtrl.text.trim(),
             jenisPelapor: _jenisPelapor,
@@ -157,7 +236,27 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
             extension: _extCtrl.text.trim(),
           );
       if (!mounted) return;
-      ref.read(authSessionProvider.notifier).updateProfile(updated);
+      final persistedProfile = UserProfile(
+        id: updated.id,
+        name: updated.name,
+        username: updated.username,
+        email: updated.email,
+        jenisPelapor: _jenisPelapor == 'External' ? 'External' : 'Internal',
+        unitKerja: updated.unitKerja,
+        ruangan: updated.ruangan,
+        noTelepon: updated.noTelepon,
+        extension: updated.extension,
+        isOnDuty: updated.isOnDuty,
+        profileCompleted: updated.profileCompleted || updated.hasCompleteIdentity,
+      );
+      await _persistJenisPelapor(
+        session,
+        persistedProfile.jenisPelapor,
+        profileId: persistedProfile.id,
+        profileUsername: persistedProfile.username,
+      );
+      if (!mounted) return;
+      ref.read(authSessionProvider.notifier).updateProfile(persistedProfile);
       LiquidHaptics.confirm();
       showGlassSnackBar(
         context,
@@ -174,7 +273,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
         }
       }
       if (Navigator.canPop(context)) {
-        Navigator.pop(context, updated);
+        Navigator.pop(context, persistedProfile);
       }
     } catch (e) {
       if (!mounted) return;
@@ -248,7 +347,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                       return GlassChip(
                         label: type,
                         selected: _jenisPelapor == type,
-                        onSelected: (_) => setState(() => _jenisPelapor = type),
+                        onSelected: (_) => setState(() {
+                          _hasUserEdited = true;
+                          _jenisPelapor = type;
+                        }),
                       );
                     }).toList(),
                   ),
@@ -257,6 +359,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                   GlassTextFormField(
                     controller: _nameCtrl,
                     onChanged: (_) => _hasUserEdited = true,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(255),
+                    ],
                     decoration: const InputDecoration(
                       hintText: 'Contoh: Ns. Rina Kusuma',
                       prefixIcon: Icon(Icons.person_outline_rounded),
@@ -322,6 +427,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                       final trimmed = v?.trim() ?? '';
                       if (trimmed.isEmpty) return 'No. telepon wajib diisi';
                       if (trimmed.length < 10) return 'Minimal 10 angka';
+                      if (trimmed.length > 13) return 'Maksimal 13 angka';
                       return null;
                     },
                   ),
@@ -331,10 +437,23 @@ class _ProfileViewState extends ConsumerState<_ProfileView> {
                     controller: _extCtrl,
                     onChanged: (_) => _hasUserEdited = true,
                     keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(9),
+                    ],
                     decoration: const InputDecoration(
                       hintText: 'Contoh: 1204',
                       prefixIcon: Icon(Icons.dialpad_rounded),
                     ),
+                    validator: (v) {
+                      final text = v?.trim() ?? '';
+                      if (text.isEmpty) return null;
+                      final parsed = int.tryParse(text);
+                      if (parsed == null || parsed < 0) {
+                        return 'No. extension harus berupa angka >= 0';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 22),
                   GlassButton(
